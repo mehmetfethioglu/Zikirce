@@ -2090,7 +2090,6 @@ class WorldMapPainter extends CustomPainter {
       }
     } else {
       // Single isolated tile: neat grid of cut slabs
-      final m1 = Offset.lerp(pTop, pBottom, 0.5)!;
       canvas.drawLine(Offset.lerp(pLeft, pRight, 0.2)!, Offset.lerp(pLeft, pRight, 0.8)!, mortarPaint);
     }
 
