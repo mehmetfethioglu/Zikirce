@@ -1,10 +1,9 @@
-import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/app_colors.dart';
 import '../../../isometric_map/providers/ancient_garden_provider.dart';
-import '../../models/daily_streak_model.dart';
 import '../../providers/daily_streak_provider.dart';
+
 
 class DailyStreakCelebrationDialog extends ConsumerStatefulWidget {
   final int streakDays;
