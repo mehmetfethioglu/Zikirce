@@ -1,0 +1,24 @@
+{
+  "compressionlevel": -1,
+  "height": 8,
+  "width": 8,
+  "tileheight": 32,
+  "tilewidth": 64,
+  "orientation": "isometric",
+  "renderorder": "right-down",
+  "type": "map",
+  "version": "1.10",
+  "layers": [
+    {
+      "id": 1,
+      "name": "FloorLayer",
+      "type": "tilelayer",
+      "visible": true,
+      "width": 8,
+      "height": 8,
+      "opacity": 1,
+      "data": [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+    }
+  ],
+  "tilesets": []
+}

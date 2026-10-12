@@ -1,0 +1,537 @@
+{
+  "levels": [
+    {
+      "id": 1,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Damla damla göl olur ve emek zayi olmaz.",
+      "sentence_words": [
+        {"word": "DAMLA", "type": "main"},
+        {"word": "GÖL", "type": "main"},
+        {"word": "OLUR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "EMEK", "type": "main"},
+        {"word": "ZAYİ", "type": "main"},
+        {"word": "OLMAZ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Sabır & Birikim #1",
+        "description": "Küçük ve sürekli gayretler büyük birikimlerin kaynağıdır.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 100,
+        "reward_gems": 5
+      }
+    },
+    {
+      "id": 2,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Sabır ile koruk helva olur ve azim dağı deler.",
+      "sentence_words": [
+        {"word": "SABIR", "type": "main"},
+        {"word": "ile", "type": "auxiliary"},
+        {"word": "KORUK", "type": "main"},
+        {"word": "HELVA", "type": "main"},
+        {"word": "OLUR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "AZİM", "type": "main"},
+        {"word": "DAĞI", "type": "main"},
+        {"word": "DELER", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Sabır & Birikim #2",
+        "description": "Sabır ve kararlılık en zor işlerin bile üstesinden gelmeyi sağlar.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 110,
+        "reward_gems": 6
+      }
+    },
+    {
+      "id": 3,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Akıl akıldan üstündür ve danışan dağları aşar.",
+      "sentence_words": [
+        {"word": "AKIL", "type": "main"},
+        {"word": "AKILDAN", "type": "main"},
+        {"word": "ÜSTÜNDÜR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "DANIŞAN", "type": "main"},
+        {"word": "DAĞLARI", "type": "main"},
+        {"word": "AŞAR", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Akıl & Danışma #3",
+        "description": "Ortak akıl ve başkalarının tecrübesinden faydalanmak engelleri aşmayı kolaylaştırır.",
+        "mascot_id": "einstein",
+        "category": "Türk Atasözleri",
+        "reward_coins": 120,
+        "reward_gems": 7
+      }
+    },
+    {
+      "id": 4,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Tatlı dil yılanı deliğinden çıkarır ve dost kazandırır.",
+      "sentence_words": [
+        {"word": "TATLI", "type": "main"},
+        {"word": "DİL", "type": "main"},
+        {"word": "YILANI", "type": "main"},
+        {"word": "ÇIKARIR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "DOST", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "İletişim & Nezaket #4",
+        "description": "Güzel ve nazik konuşma en katı kalpleri bile yumuşatır.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 130,
+        "reward_gems": 8
+      }
+    },
+    {
+      "id": 5,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Ağaç yaş iken eğilir ve bilgi gençken işlenir.",
+      "sentence_words": [
+        {"word": "AĞAÇ", "type": "main"},
+        {"word": "YAŞ", "type": "main"},
+        {"word": "İKEN", "type": "main"},
+        {"word": "EĞİLİR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "BİLGİ", "type": "main"},
+        {"word": "GENÇKEN", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Eğitim & Öğrenme #5",
+        "description": "İnsanlar küçük yaşlarda eğitilmeye ve biçimlendirilmeye daha elverişlidir.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 140,
+        "reward_gems": 9
+      }
+    },
+    {
+      "id": 6,
+      "category": "Tarih & Felsefe",
+      "full_sentence": "İşleyen demir ışıldar ve emek karşılıksız kalmaz.",
+      "sentence_words": [
+        {"word": "İŞLEYEN", "type": "main"},
+        {"word": "DEMİR", "type": "main"},
+        {"word": "IŞILDAR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "EMEK", "type": "main"},
+        {"word": "KALMAZ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Çalışkanlık #6",
+        "description": "Sürekli çalışan ve hareket halinde olan zihin ve beden zindeliğini korur.",
+        "mascot_id": "einstein",
+        "category": "Tarih & Felsefe",
+        "reward_coins": 150,
+        "reward_gems": 10
+      }
+    },
+    {
+      "id": 7,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Güneş girmeyen eve doktor girer ve sağlık esastır.",
+      "sentence_words": [
+        {"word": "GÜNEŞ", "type": "main"},
+        {"word": "GİRMEYEN", "type": "main"},
+        {"word": "EVE", "type": "main"},
+        {"word": "DOKTOR", "type": "main"},
+        {"word": "GİRER", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "SAĞLIK", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Sağlık & Yaşam #7",
+        "description": "Güneş ve temiz hava hastalıklardan korunmanın temel şartıdır.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 160,
+        "reward_gems": 11
+      }
+    },
+    {
+      "id": 8,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Bakarsan bağ olur bakmazsan dağ olur.",
+      "sentence_words": [
+        {"word": "BAKARSAN", "type": "main"},
+        {"word": "BAĞ", "type": "main"},
+        {"word": "OLUR", "type": "main"},
+        {"word": "BAKMAZSAN", "type": "main"},
+        {"word": "DAĞ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Özen & Bakım #8",
+        "description": "Emek verilen ve bakımı yapılan şeyler gelişir ve ürün verir.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 170,
+        "reward_gems": 12
+      }
+    },
+    {
+      "id": 9,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Bir elin nesi var iki elin sesi var.",
+      "sentence_words": [
+        {"word": "BİR", "type": "main"},
+        {"word": "ELİN", "type": "main"},
+        {"word": "NESİ", "type": "main"},
+        {"word": "VAR", "type": "main"},
+        {"word": "İKİ", "type": "main"},
+        {"word": "SESİ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Birlik & Dayanışma #9",
+        "description": "Başarılar tek başına değil, birlik ve beraberlik içinde daha kolay elde edilir.",
+        "mascot_id": "einstein",
+        "category": "Türk Atasözleri",
+        "reward_coins": 180,
+        "reward_gems": 13
+      }
+    },
+    {
+      "id": 10,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Aslan yattığı yerden belli olur ve duruş önemlidir.",
+      "sentence_words": [
+        {"word": "ASLAN", "type": "main"},
+        {"word": "YATTIĞI", "type": "main"},
+        {"word": "YERDEN", "type": "main"},
+        {"word": "BELLİ", "type": "main"},
+        {"word": "OLUR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "DURUŞ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Düzen & Kişilik #10",
+        "description": "Bir insanın yaşadığı ve çalıştığı ortam onun karakterini ve düzenini yansıtır.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 190,
+        "reward_gems": 14
+      }
+    },
+    {
+      "id": 11,
+      "category": "Sağlık & Tıp",
+      "full_sentence": "Rüzgar eken fırtına biçer ve hareket sonuç doğurur.",
+      "sentence_words": [
+        {"word": "RÜZGAR", "type": "main"},
+        {"word": "EKEN", "type": "main"},
+        {"word": "FIRTINA", "type": "main"},
+        {"word": "BİÇER", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "SONUÇ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Sebep & Sonuç #11",
+        "description": "Kötülük veya huzursuzluk eken kimse çok daha büyük tepkilerle karşılaşır.",
+        "mascot_id": "ibn_sina",
+        "category": "Sağlık & Tıp",
+        "reward_coins": 200,
+        "reward_gems": 15
+      }
+    },
+    {
+      "id": 12,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Sakla samanı gelir zamanı ve tedbir hayat kurtarır.",
+      "sentence_words": [
+        {"word": "SAKLA", "type": "main"},
+        {"word": "SAMANI", "type": "main"},
+        {"word": "GELİR", "type": "main"},
+        {"word": "ZAMANI", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "TEDBİR", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Tasarruf & Tedbir #12",
+        "description": "Değersiz görünen şeyler bile günü geldiğinde ihtiyaç haline gelebilir.",
+        "mascot_id": "einstein",
+        "category": "Türk Atasözleri",
+        "reward_coins": 210,
+        "reward_gems": 16
+      }
+    },
+    {
+      "id": 13,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Ne ekersen onu biçersin ve adalet yerini bulur.",
+      "sentence_words": [
+        {"word": "NE", "type": "main"},
+        {"word": "EKERSEN", "type": "main"},
+        {"word": "ONU", "type": "main"},
+        {"word": "BİÇERSİN", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "ADALET", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Adalet & İyilik #13",
+        "description": "İnsan çevresine nasıl davranırsa kendisi de aynı muameleyi görür.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 220,
+        "reward_gems": 17
+      }
+    },
+    {
+      "id": 14,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Gülme komşuna gelir başına ve nezaket esastır.",
+      "sentence_words": [
+        {"word": "GÜLME", "type": "main"},
+        {"word": "KOMŞUNA", "type": "main"},
+        {"word": "GELİR", "type": "main"},
+        {"word": "BAŞINA", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "NEZAKET", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Empati #14",
+        "description": "Başkalarının felaketine sevinilmemeli, durumun kendi başına da gelebileceği unutulmamalıdır.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 230,
+        "reward_gems": 18
+      }
+    },
+    {
+      "id": 15,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Yalnız taş duvar olmaz ve birlikten kuvvet doğar.",
+      "sentence_words": [
+        {"word": "YALNIZ", "type": "main"},
+        {"word": "TAŞ", "type": "main"},
+        {"word": "DUVAR", "type": "main"},
+        {"word": "OLMAZ", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "KUVVET", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Birlik #15",
+        "description": "Büyük ve kalıcı işler tek başına değil, dayanışma ile başarılır.",
+        "mascot_id": "einstein",
+        "category": "Türk Atasözleri",
+        "reward_coins": 240,
+        "reward_gems": 19
+      }
+    },
+    {
+      "id": 16,
+      "category": "Uzay & Fizik",
+      "full_sentence": "Doğru söyleyeni dokuz köyden kovarlar ama hak değişmez.",
+      "sentence_words": [
+        {"word": "DOĞRU", "type": "main"},
+        {"word": "DOKUZ", "type": "main"},
+        {"word": "KÖYDEN", "type": "main"},
+        {"word": "KOVARLAR", "type": "main"},
+        {"word": "ama", "type": "auxiliary"},
+        {"word": "HAK", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Dürüstlük #16",
+        "description": "Sözünü sakınmadan doğruyu söyleyenler sevilmese de doğrudan vazgeçilmemelidir.",
+        "mascot_id": "sokrates",
+        "category": "Uzay & Fizik",
+        "reward_coins": 250,
+        "reward_gems": 20
+      }
+    },
+    {
+      "id": 17,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Acele işe şeytan karışır ve sabır başarı getirir.",
+      "sentence_words": [
+        {"word": "ACELE", "type": "main"},
+        {"word": "İŞE", "type": "main"},
+        {"word": "ŞEYTAN", "type": "main"},
+        {"word": "KARIŞIR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "SABIR", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Sükunet & Dikkat #17",
+        "description": "Düşünülmeden ve telaşla yapılan işlerde hata ihtimali yüksektir.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 260,
+        "reward_gems": 21
+      }
+    },
+    {
+      "id": 18,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Emek olmadan yemek olmaz ve alın teri değerlidir.",
+      "sentence_words": [
+        {"word": "EMEK", "type": "main"},
+        {"word": "OLMADAN", "type": "main"},
+        {"word": "YEMEK", "type": "main"},
+        {"word": "OLMAZ", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "ALIN", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Alın Teri #18",
+        "description": "Çalışıp çabalamadan, emek harcamadan nimetlere ulaşılamaz.",
+        "mascot_id": "einstein",
+        "category": "Türk Atasözleri",
+        "reward_coins": 270,
+        "reward_gems": 22
+      }
+    },
+    {
+      "id": 19,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Bir fincan kahvenin kırk yıl hatırı vardır.",
+      "sentence_words": [
+        {"word": "BİR", "type": "main"},
+        {"word": "FİNCAN", "type": "main"},
+        {"word": "KAHVENİN", "type": "main"},
+        {"word": "KIRK", "type": "main"},
+        {"word": "YIL", "type": "main"},
+        {"word": "HATIRI", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Vefa #19",
+        "description": "Yapılan küçük bir iyilik ve samimiyet uzun yıllar unutulmaz.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 280,
+        "reward_gems": 23
+      }
+    },
+    {
+      "id": 20,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Söz gümüşse sükut altındır ve bilgelik az konuşmaktır.",
+      "sentence_words": [
+        {"word": "SÖZ", "type": "main"},
+        {"word": "GÜMÜŞSE", "type": "main"},
+        {"word": "SÜKUT", "type": "main"},
+        {"word": "ALTINDIR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "AZ", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Hikmet & Sükut #20",
+        "description": "Yersiz ve lüzumsuz konuşmaktansa susmak ve dinlemek daha kıymetlidir.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 290,
+        "reward_gems": 24
+      }
+    },
+    {
+      "id": 21,
+      "category": "Bilgelik & Hikmet",
+      "full_sentence": "Ayağını yorganına göre uzat ve denk yaşa.",
+      "sentence_words": [
+        {"word": "AYAĞINI", "type": "main"},
+        {"word": "YORGANINA", "type": "main"},
+        {"word": "GÖRE", "type": "main"},
+        {"word": "UZAT", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "DENK", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Ölçü #21",
+        "description": "Harcamalar ve istekler gelire ve imkanlara uygun ayarlanmalıdır.",
+        "mascot_id": "einstein",
+        "category": "Bilgelik & Hikmet",
+        "reward_coins": 300,
+        "reward_gems": 25
+      }
+    },
+    {
+      "id": 22,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Sütten ağzı yanan yoğurdu üfleyerek yer.",
+      "sentence_words": [
+        {"word": "SÜTTEN", "type": "main"},
+        {"word": "AĞZI", "type": "main"},
+        {"word": "YANAN", "type": "main"},
+        {"word": "YOĞURDU", "type": "main"},
+        {"word": "ÜFLEYEREK", "type": "main"},
+        {"word": "YER", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Ders Alma #22",
+        "description": "Bir olaydan zarar gören kimse benzer durumlarda aşırı tedbirli davranır.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 310,
+        "reward_gems": 26
+      }
+    },
+    {
+      "id": 23,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Dereyi görmeden paçaları sıvama ve zamanını bekle.",
+      "sentence_words": [
+        {"word": "DEREYİ", "type": "main"},
+        {"word": "GÖRMEDEN", "type": "main"},
+        {"word": "PAÇALARI", "type": "main"},
+        {"word": "SIVAMA", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "ZAMANINI", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Zamanlama #23",
+        "description": "Henüz vakti gelmemiş veya kesinleşmemiş durumlar için erken davranılmamalıdır.",
+        "mascot_id": "ibn_sina",
+        "category": "Türk Atasözleri",
+        "reward_coins": 320,
+        "reward_gems": 27
+      }
+    },
+    {
+      "id": 24,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Dost kara günde belli olur ve vefa unutulmaz.",
+      "sentence_words": [
+        {"word": "DOST", "type": "main"},
+        {"word": "KARA", "type": "main"},
+        {"word": "GÜNDE", "type": "main"},
+        {"word": "BELLİ", "type": "main"},
+        {"word": "OLUR", "type": "main"},
+        {"word": "ve", "type": "auxiliary"},
+        {"word": "VEFA", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "Gerçek Dostluk #24",
+        "description": "Gerçek dostlar insanın zor ve sıkıntılı zamanlarında yanında olanlardır.",
+        "mascot_id": "einstein",
+        "category": "Türk Atasözleri",
+        "reward_coins": 330,
+        "reward_gems": 28
+      }
+    },
+    {
+      "id": 25,
+      "category": "Türk Atasözleri",
+      "full_sentence": "Mermeri delen suyun gücü değil damlaların sürekliliğidir.",
+      "sentence_words": [
+        {"word": "MERMERİ", "type": "main"},
+        {"word": "DELEN", "type": "main"},
+        {"word": "SUYUN", "type": "main"},
+        {"word": "GÜCÜ", "type": "main"},
+        {"word": "DEĞİL", "type": "main"},
+        {"word": "DAMLANIN", "type": "main"}
+      ],
+      "knowledge": {
+        "title": "İstikrar #25",
+        "description": "Büyük sonuçları getiren şey şok darbeler değil, kesintisiz ve kararlı takiptir.",
+        "mascot_id": "sokrates",
+        "category": "Türk Atasözleri",
+        "reward_coins": 350,
+        "reward_gems": 30
+      }
+    }
+  ]
+}

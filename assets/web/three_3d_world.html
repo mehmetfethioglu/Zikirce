@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>3D Kadim Şehir - In-Place FBX Animasyonlu Halil</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body, html { width: 100%; height: 100%; overflow: hidden; background-color: #0B0F19; font-family: sans-serif; }
+    #canvas-container { width: 100%; height: 100%; position: absolute; top: 0; left: 0; }
+    #loading-overlay {
+      position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+      background: radial-gradient(circle, #1E293B 0%, #0F172A 100%);
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      color: #FFF; z-index: 99; transition: opacity 0.5s ease;
+    }
+    .spinner {
+      width: 44px; height: 44px; border: 4px solid rgba(245, 158, 11, 0.2);
+      border-top-color: #F59E0B; border-radius: 50%; animation: spin 1s infinite linear;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    #loading-text { margin-top: 14px; font-weight: bold; font-size: 13px; color: #F59E0B; }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fflate@0.7.4/umd/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/FBXLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+  <div id="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loading-text">🌌 3D Kadim Harita Yükleniyor...</div>
+  </div>
+
+  <div id="canvas-container"></div>
+
+  <script>
+    const GRID_SIZE = 35;
+    const TILE_SPACING = 2.0;
+    const CENTER_OFFSET = (GRID_SIZE * TILE_SPACING) / 2 - (TILE_SPACING / 2);
+    const GROUND_SURFACE_Y = 1.0;
+
+    const BUILDINGS_DATA = [
+      { id: 'balikligol', name: 'Balıklıgöl & Aynzeliha', gx: 17, gz: 17, modelKey: 'balikligol', isCenter: true },
+      { id: 'gobeklitepe', name: 'Göbeklitepe Tapınağı', gx: 7, gz: 7, modelKey: 'gobeklitepe' },
+      { id: 'cami', name: 'Halil-ür Rahman Camii', gx: 27, gz: 7, modelKey: 'cami' },
+      { id: 'harrankulliye', name: 'Harran Külliyesi', gx: 7, gz: 27, modelKey: 'harrankulliye' },
+      { id: 'rasathane', name: 'Rasathane (Gözlemevi)', gx: 27, gz: 27, modelKey: 'rasathane' },
+      { id: 'kumbet', name: 'Harran Kümbet Evleri', gx: 17, gz: 31, modelKey: 'kumbet' }
+    ];
+
+    const pathGridSet = new Set();
+    function addPathSegment(x1, z1, x2, z2) {
+      let x = x1, z = z1;
+      while (x !== x2 || z !== z2) {
+        pathGridSet.add(`${x},${z}`);
+        if (x !== x2) x += Math.sign(x2 - x);
+        else if (z !== z2) z += Math.sign(z2 - z);
+      }
+      pathGridSet.add(`${x2},${z2}`);
+    }
+
+    BUILDINGS_DATA.forEach(b => addPathSegment(17, 17, b.gx, b.gz));
+
+    // Three.js Scene Setup
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x0B0F19);
+    scene.fog = new THREE.FogExp2(0x0B0F19, 0.005);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 1000);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.maxPolarAngle = Math.PI / 2.15;
+    controls.minDistance = 8;
+    controls.maxDistance = 90;
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0xFFFFFF, 1.1);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xFFF7ED, 1.5);
+    dirLight.position.set(60, 90, 40);
+    dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 2048;
+    dirLight.shadow.mapSize.height = 2048;
+    scene.add(dirLight);
+
+    function gridToWorld(gx, gz) {
+      return {
+        x: gx * TILE_SPACING - CENTER_OFFSET,
+        z: gz * TILE_SPACING - CENTER_OFFSET
+      };
+    }
+
+    // Halil Character Group & Animation Setup
+    const characterGroup = new THREE.Group();
+    scene.add(characterGroup);
+
+    let charGridX = 17, charGridZ = 17;
+    const startWorldPos = gridToWorld(charGridX, charGridZ);
+    characterGroup.position.set(startWorldPos.x, GROUND_SURFACE_Y, startWorldPos.z);
+
+    const clock = new THREE.Clock();
+    const fbxLoader = new THREE.FBXLoader();
+    const animClips = {};
+    let mixer = null;
+    let activeAction = null;
+    let isJoystickMoving = false;
+
+    // Default 3D Halil Mesh Fallback
+    const halilBodyMat = new THREE.MeshStandardMaterial({ color: 0xF59E0B, roughness: 0.3 });
+    const halilBody = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 0.8, 2.2, 16), halilBodyMat);
+    halilBody.position.y = 1.1;
+    halilBody.castShadow = true;
+    characterGroup.add(halilBody);
+
+    const turbanMat = new THREE.MeshStandardMaterial({ color: 0xFFFFFF });
+    const turban = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), turbanMat);
+    turban.position.y = 2.4;
+    turban.castShadow = true;
+    characterGroup.add(turban);
+
+    const camFollowOffset = new THREE.Vector3(0, 16, 20);
+    camera.position.copy(characterGroup.position).add(camFollowOffset);
+    controls.target.copy(characterGroup.position);
+
+    const gltfLoader = new THREE.GLTFLoader();
+    const loadedGlbStore = {};
+    let terrainGroup = null;
+    let pathGroup = null;
+
+    // Base64 GLB Loader Bridge
+    window.loadGlbFromBase64 = function(modelKey, base64Str) {
+      try {
+        const binaryStr = atob(base64Str);
+        const len = binaryStr.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+        
+        gltfLoader.parse(bytes.buffer, '', (gltf) => {
+          loadedGlbStore[modelKey] = gltf.scene;
+          onModelLoaded(modelKey);
+        });
+      } catch (err) {
+        console.error('Base64 GLB parse error:', err);
+      }
+    };
+
+    // Preserve Initial Rest Height (Prevents spine collapse & chicken pecking motion)
+    function sanitizeFBXAnimation(clip) {
+      if (!clip || !clip.tracks) return clip;
+      clip.tracks.forEach(track => {
+        if (track.name.includes('.position')) {
+          const restX = track.values[0] || 0;
+          const restY = track.values[1] || 0;
+          const restZ = track.values[2] || 0;
+          for (let i = 0; i < track.values.length; i += 3) {
+            track.values[i] = restX;     // Lock horizontal X drift
+            track.values[i + 1] = restY; // Lock vertical Y to natural hip height (Upright stance!)
+            track.values[i + 2] = restZ; // Lock horizontal Z drift
+          }
+        }
+      });
+      return clip;
+    }
+
+    // Base64 FBX Animation Loader Bridge
+    window.loadFbxAnimFromBase64 = function(animKey, base64Str) {
+      try {
+        const binaryStr = atob(base64Str);
+        const len = binaryStr.length;
+        const bytes = new Uint8Array(len);
+        for (let i = 0; i < len; i++) {
+          bytes[i] = binaryStr.charCodeAt(i);
+        }
+        
+        const fbx = fbxLoader.parse(bytes.buffer, '');
+        if (fbx.animations && fbx.animations.length > 0) {
+          const clip = sanitizeFBXAnimation(fbx.animations[0]);
+          animClips[animKey] = clip;
+        }
+      } catch (err) {
+        console.error('FBX Animation parse error:', err);
+      }
+    };
+
+    function onModelLoaded(key) {
+      if (key === 'zemin4' || key === 'zemin1') {
+        renderBaseGroundGrid();
+      } else if (key === 'zemin3') {
+        renderStonePathNetwork();
+      } else if (key === 'halil') {
+        render3DHalil();
+      } else if (BUILDINGS_DATA.some(b => b.modelKey === key)) {
+        renderBuilding(key);
+      }
+
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay && overlay.style.display !== 'none') {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.style.display = 'none', 400);
+      }
+    }
+
+    setTimeout(() => {
+      const overlay = document.getElementById('loading-overlay');
+      if (overlay) {
+        overlay.style.opacity = '0';
+        setTimeout(() => overlay.style.display = 'none', 400);
+      }
+    }, 2000);
+
+    function renderBaseGroundGrid() {
+      const baseMesh = loadedGlbStore['zemin4'] || loadedGlbStore['zemin1'] || loadedGlbStore['zemin3'];
+      if (!baseMesh) return;
+      if (terrainGroup) scene.remove(terrainGroup);
+
+      terrainGroup = new THREE.Group();
+      const box = new THREE.Box3().setFromObject(baseMesh);
+      const rawSizeX = Math.max(0.1, box.max.x - box.min.x);
+      const rawSizeZ = Math.max(0.1, box.max.z - box.min.z);
+      const targetScaleX = TILE_SPACING / rawSizeX;
+      const targetScaleZ = TILE_SPACING / rawSizeZ;
+
+      for (let gx = 0; gx < GRID_SIZE; gx++) {
+        for (let gz = 0; gz < GRID_SIZE; gz++) {
+          if (!pathGridSet.has(`${gx},${gz}`)) {
+            const tile = baseMesh.clone();
+            const pos = gridToWorld(gx, gz);
+            tile.position.set(pos.x, 0, pos.z);
+            tile.scale.set(targetScaleX, targetScaleX, targetScaleZ);
+            terrainGroup.add(tile);
+          }
+        }
+      }
+      scene.add(terrainGroup);
+    }
+
+    function renderStonePathNetwork() {
+      if (!loadedGlbStore['zemin3']) return;
+      if (pathGroup) scene.remove(pathGroup);
+
+      pathGroup = new THREE.Group();
+      const pathMesh = loadedGlbStore['zemin3'];
+
+      const box = new THREE.Box3().setFromObject(pathMesh);
+      const rawSizeX = Math.max(0.1, box.max.x - box.min.x);
+      const rawSizeZ = Math.max(0.1, box.max.z - box.min.z);
+      const targetScaleX = TILE_SPACING / rawSizeX;
+      const targetScaleZ = TILE_SPACING / rawSizeZ;
+
+      pathGridSet.forEach(key => {
+        const [gx, gz] = key.split(',').map(Number);
+        const pos = gridToWorld(gx, gz);
+        const tile = pathMesh.clone();
+        tile.position.set(pos.x, 0.05, pos.z);
+        tile.scale.set(targetScaleX, targetScaleX, targetScaleZ);
+        pathGroup.add(tile);
+      });
+      scene.add(pathGroup);
+    }
+
+    function render3DHalil() {
+      if (!loadedGlbStore['halil']) return;
+      characterGroup.clear();
+      const model = loadedGlbStore['halil'].clone();
+      
+      const box = new THREE.Box3().setFromObject(model);
+      const minY = box.min.y;
+      model.position.y = -minY;
+      model.scale.set(1.4, 1.4, 1.4);
+      model.traverse(child => { if (child.isMesh) child.castShadow = true; });
+      characterGroup.add(model);
+
+      characterGroup.position.y = GROUND_SURFACE_Y;
+      mixer = new THREE.AnimationMixer(characterGroup);
+    }
+
+    function renderBuilding(key) {
+      const b = BUILDINGS_DATA.find(item => item.modelKey === key);
+      if (!b || !loadedGlbStore[key]) return;
+
+      const pos = gridToWorld(b.gx, b.gz);
+      const model = loadedGlbStore[key].clone();
+      model.position.set(pos.x, GROUND_SURFACE_Y, pos.z);
+      model.scale.set(4.8, 4.8, 4.8);
+      model.traverse(child => {
+        if (child.isMesh) {
+          child.castShadow = true;
+          child.receiveShadow = true;
+        }
+      });
+      scene.add(model);
+    }
+
+    function playAnimation(animKey) {
+      if (!mixer || !animClips[animKey]) return;
+      const clip = animClips[animKey];
+      const newAction = mixer.clipAction(clip);
+      if (activeAction !== newAction) {
+        if (activeAction) activeAction.fadeOut(0.2);
+        newAction.reset().fadeIn(0.2).play();
+        activeAction = newAction;
+      }
+    }
+
+    // Touch Raycasting
+    const raycaster = new THREE.Raycaster();
+    const touchMouse = new THREE.Vector2();
+
+    window.addEventListener('pointerdown', (e) => {
+      touchMouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      touchMouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+      raycaster.setFromCamera(touchMouse, camera);
+      const intersects = raycaster.intersectObjects(scene.children, true);
+
+      if (intersects.length > 0) {
+        const point = intersects[0].point;
+        let closestGx = Math.round((point.x + CENTER_OFFSET) / TILE_SPACING);
+        let closestGz = Math.round((point.z + CENTER_OFFSET) / TILE_SPACING);
+
+        closestGx = Math.max(0, Math.min(GRID_SIZE - 1, closestGx));
+        closestGz = Math.max(0, Math.min(GRID_SIZE - 1, closestGz));
+
+        moveCharacterToGrid(closestGx, closestGz);
+      }
+    });
+
+    let isMoving = false;
+    let targetWorldPos = null;
+
+    function moveCharacterToGrid(gx, gz) {
+      charGridX = gx;
+      charGridZ = gz;
+      const targetPos = gridToWorld(gx, gz);
+      targetWorldPos = new THREE.Vector3(targetPos.x, GROUND_SURFACE_Y, targetPos.z);
+      isMoving = true;
+
+      const nearestBuilding = BUILDINGS_DATA.find(b => Math.hypot(b.gx - gx, b.gz - gz) <= 2.5);
+      if (nearestBuilding && window.FlutterChannel) {
+        window.FlutterChannel.postMessage(JSON.stringify({
+          type: 'buildingProximity',
+          buildingId: nearestBuilding.id,
+          gx: gx, gz: gz
+        }));
+      }
+    }
+
+    // Smooth Joystick Movement with Ground Clamping
+    window.moveHalilByDelta = function(dx, dz) {
+      if (!characterGroup) return;
+      
+      if (Math.abs(dx) > 0.05 || Math.abs(dz) > 0.05) {
+        isJoystickMoving = true;
+        characterGroup.position.x += dx * 0.18;
+        characterGroup.position.z += dz * 0.18;
+        characterGroup.position.y = GROUND_SURFACE_Y; // Enforce ground surface height!
+
+        // Smooth rotation angle towards movement direction
+        const targetAngle = Math.atan2(dx, dz);
+        characterGroup.rotation.y = THREE.MathUtils.lerp(characterGroup.rotation.y, targetAngle, 0.2);
+      } else {
+        isJoystickMoving = false;
+      }
+    };
+
+    window.focusBuildingById = function(buildingId) {
+      const b = BUILDINGS_DATA.find(item => item.id === buildingId);
+      if (b) {
+        moveCharacterToGrid(b.gx, b.gz);
+      }
+    };
+
+    // Smooth Follow Camera & Ground Clamped Animation Loop
+    function animate() {
+      requestAnimationFrame(animate);
+      const delta = clock.getDelta();
+
+      if (mixer) mixer.update(delta);
+
+      // ALWAYS enforce ground height Y position after animation update!
+      characterGroup.position.y = GROUND_SURFACE_Y;
+
+      // Trigger FBX Walking vs Idle Animation in place
+      if (isMoving || isJoystickMoving) {
+        playAnimation('walking_anim');
+      } else {
+        playAnimation('idle_anim');
+      }
+
+      if (isMoving && targetWorldPos) {
+        const dir = targetWorldPos.clone().sub(characterGroup.position);
+        if (dir.length() > 0.1) {
+          const targetAngle = Math.atan2(dir.x, dir.z);
+          characterGroup.rotation.y = THREE.MathUtils.lerp(characterGroup.rotation.y, targetAngle, 0.2);
+        }
+
+        characterGroup.position.lerp(targetWorldPos, 0.08);
+        characterGroup.position.y = GROUND_SURFACE_Y; // Lock Y height to ground!
+        if (characterGroup.position.distanceTo(targetWorldPos) < 0.2) {
+          isMoving = false;
+        }
+      }
+
+      // Third-Person Follow Camera
+      const desiredCamPos = characterGroup.position.clone().add(camFollowOffset);
+      camera.position.lerp(desiredCamPos, 0.08);
+      controls.target.lerp(characterGroup.position, 0.08);
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>
