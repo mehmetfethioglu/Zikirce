@@ -69,9 +69,9 @@ flutter:
     - assets/data/
     - assets/tiled/
     - assets/images/
-    - assets/models/
     - assets/web/
     - assets/icon/
+
 
 
   # For details regarding adding assets from package dependencies, see
