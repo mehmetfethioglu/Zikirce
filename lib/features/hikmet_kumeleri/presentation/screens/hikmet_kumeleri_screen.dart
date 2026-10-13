@@ -9,6 +9,7 @@ import 'package:lugat/features/hikmet_kumeleri/presentation/widgets/hikmet_tile_
 import 'package:lugat/features/hikmet_kumeleri/presentation/widgets/icazetname_modal.dart';
 import 'package:lugat/features/hikmet_kumeleri/presentation/widgets/solved_cluster_card.dart';
 import 'package:lugat/features/hikmet_kumeleri/providers/hikmet_kumeleri_provider.dart';
+import 'package:lugat/features/isometric_map/providers/ancient_garden_provider.dart';
 
 class HikmetKumeleriScreen extends ConsumerStatefulWidget {
   const HikmetKumeleriScreen({super.key});
@@ -25,10 +26,16 @@ class _HikmetKumeleriScreenState extends ConsumerState<HikmetKumeleriScreen> {
     final state = ref.watch(hikmetKumeleriProvider);
     final notifier = ref.read(hikmetKumeleriProvider.notifier);
     final streakState = ref.watch(dailyStreakProvider);
+    final gardenCoins = ref.watch(ancientGardenProvider.select((s) => s.coins));
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    // Tamamlandığında İcazetnâme Modalını Aç
+    // Tamamlandığında veya küme çözüldüğünde tetiklemeler
     ref.listen<HikmetKumeleriState>(hikmetKumeleriProvider, (previous, next) {
+      // Küme çözüldüğünde Kütüphane / Yerleşkeye Altın ve Hız Boost'u Aktar
+      if (next.solvedClusters.length > (previous?.solvedClusters.length ?? 0)) {
+        ref.read(ancientGardenProvider.notifier).applyWordSolvedBoost(isCritical: next.isCompleted);
+      }
+
       if (next.isCompleted && next.icazetname != null && !_hasShownCompletionModal) {
         _hasShownCompletionModal = true;
         // Günlük streak'i uzat
@@ -134,6 +141,31 @@ class _HikmetKumeleriScreenState extends ConsumerState<HikmetKumeleriScreen> {
                             ),
                           ],
                         ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+
+                    // Kadim Sikke / Kütüphane Hazinesi
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: AppColors.varakGold.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: AppColors.varakGold.withValues(alpha: 0.5)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Text('🪙', style: TextStyle(fontSize: 13)),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$gardenCoins',
+                            style: GoogleFonts.cinzel(
+                              color: AppColors.varakGold,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),

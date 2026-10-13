@@ -50,6 +50,7 @@ class HikmetKumeleriState {
     List<String>? shakingWords,
     KinshipCluster? lastSolvedCluster,
     String? hintMessage,
+    bool clearHintMessage = false,
     bool? isCompleted,
     IcazetnameModel? icazetname,
     bool? isSoundEnabled,
@@ -64,7 +65,7 @@ class HikmetKumeleriState {
       isShaking: isShaking ?? this.isShaking,
       shakingWords: shakingWords ?? this.shakingWords,
       lastSolvedCluster: lastSolvedCluster ?? this.lastSolvedCluster,
-      hintMessage: hintMessage,
+      hintMessage: clearHintMessage ? null : (hintMessage ?? this.hintMessage),
       isCompleted: isCompleted ?? this.isCompleted,
       icazetname: icazetname ?? this.icazetname,
       isSoundEnabled: isSoundEnabled ?? this.isSoundEnabled,
@@ -100,14 +101,17 @@ class HikmetKumeleriNotifier extends StateNotifier<HikmetKumeleriState> {
 
     state = state.copyWith(
       selectedWords: currentSelected,
-      hintMessage: null,
+      clearHintMessage: true,
     );
   }
 
   /// Seçimi sıfırla
   void clearSelection() {
     if (state.isShaking) return;
-    state = state.copyWith(selectedWords: const []);
+    state = state.copyWith(
+      selectedWords: const [],
+      clearHintMessage: true,
+    );
   }
 
   /// 4 kelimeyi doğrulamaya gönder
@@ -166,15 +170,34 @@ class HikmetKumeleriNotifier extends StateNotifier<HikmetKumeleriState> {
         isCompleted: isAllSolved,
         icazetname: icazet,
         completedHavzaIds: completedIds,
-        hintMessage: null,
+        clearHintMessage: true,
       );
     } else {
       // ❌ HATALI EŞLEŞME (Mürekkep dağılması & Cezasız nazik uyarı)
+      // 1. Semantik Yakınlık Denetimi: Acaba 3 kelime doğru bir kümeye ait mi?
+      String? oneAwayHint;
+      final selectedNormalized = state.selectedWords
+          .map((w) => w.trim().toUpperCase())
+          .toSet();
+
+      for (final cluster in unsolvedClusters) {
+        final clusterNormalized = cluster.words
+            .map((w) => w.trim().toUpperCase())
+            .toSet();
+        final matchCount = selectedNormalized.intersection(clusterNormalized).length;
+
+        if (matchCount == 3) {
+          oneAwayHint = 'Zarif bir yakınlık! Kelimelerden üçü "${cluster.title}" ikliminde, lakin biri başka bir fermanın sözü...';
+          break;
+        }
+      }
+
       final shakingList = List<String>.from(state.selectedWords);
       state = state.copyWith(
         mistakesCount: state.mistakesCount + 1,
         isShaking: true,
         shakingWords: shakingList,
+        hintMessage: oneAwayHint ?? 'Bu kelimeler birbiriyle ünsiyet kuramadı; lügatin derinliklerine nazar kıl.',
       );
 
       await Future.delayed(const Duration(milliseconds: 700));
@@ -182,7 +205,8 @@ class HikmetKumeleriNotifier extends StateNotifier<HikmetKumeleriState> {
       state = state.copyWith(
         isShaking: false,
         shakingWords: const [],
-        selectedWords: const [],
+        // Eğer 3 kelime doğruysa seçimleri koru; kullanıcı tek yanlış kelimeyi kolayca düzeltsin!
+        selectedWords: oneAwayHint != null ? state.selectedWords : const [],
       );
     }
   }
@@ -216,7 +240,7 @@ class HikmetKumeleriNotifier extends StateNotifier<HikmetKumeleriState> {
       mistakesCount: 0,
       isCompleted: false,
       icazetname: null,
-      hintMessage: null,
+      clearHintMessage: true,
       lastSolvedCluster: null,
     );
   }

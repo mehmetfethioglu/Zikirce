@@ -3,10 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lugat/core/constants/app_colors.dart';
 import 'package:lugat/features/hikmet_kumeleri/presentation/screens/hikmet_kumeleri_screen.dart';
-import 'package:lugat/features/knowledge_tree/presentation/screens/skill_tree_screen.dart';
+import 'package:lugat/features/isometric_map/presentation/screens/ancient_settlement_screen.dart';
 import 'package:lugat/features/lore_book/presentation/screens/lore_book_screen.dart';
-import 'package:lugat/features/swipe_cards/presentation/screens/swipe_cards_screen.dart';
-
 
 class MainNavigationScreen extends ConsumerStatefulWidget {
   const MainNavigationScreen({super.key});
@@ -21,8 +19,8 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
 
   final List<Widget> _screens = const [
     HikmetKumeleriScreen(),
-    LoreBookContainer(),
-    SkillTreeScreen(),
+    LoreBookScreen(),
+    AncientSettlementScreen(),
   ];
 
   @override
@@ -68,44 +66,10 @@ class _MainNavigationScreenState extends ConsumerState<MainNavigationScreen> {
               label: "Kadim Cönk",
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.workspace_premium_outlined),
-              activeIcon: Icon(Icons.workspace_premium),
-              label: "İcazetnameler",
+              icon: Icon(Icons.account_balance_outlined),
+              activeIcon: Icon(Icons.account_balance),
+              label: "Kütüphane",
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-
-}
-
-
-class LoreBookContainer extends StatelessWidget {
-  const LoreBookContainer({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          elevation: 0,
-          toolbarHeight: 48,
-          bottom: const TabBar(
-            indicatorColor: AppColors.emeraldGreen,
-            labelColor: AppColors.emeraldGreen,
-            tabs: [
-              Tab(icon: Icon(Icons.import_contacts), text: "Kadim Kitaplık"),
-              Tab(icon: Icon(Icons.style), text: "Günlük Bilgi Kartları"),
-            ],
-          ),
-        ),
-        body: const TabBarView(
-          children: [
-            LoreBookScreen(),
-            SwipeCardsScreen(),
           ],
         ),
       ),

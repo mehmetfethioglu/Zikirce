@@ -78,5 +78,20 @@ void main() {
       expect(notifier.state.hintMessage, isNotNull);
       expect(notifier.state.hintMessage, contains('Şerh Fısıltısı'));
     });
+
+    test('3 words matching triggers one-away whisper and preserves selected words', () async {
+      final notifier = HikmetKumeleriNotifier();
+      // Select 3 words from cluster 0 (VAHDET, TECELLİ, FENÂ) + 1 wrong word from cluster 1 (TEVEKKÜL)
+      notifier.toggleWordSelection('VAHDET');
+      notifier.toggleWordSelection('TECELLİ');
+      notifier.toggleWordSelection('FENÂ');
+      notifier.toggleWordSelection('TEVEKKÜL');
+
+      await notifier.submitSelection();
+
+      expect(notifier.state.hintMessage, contains('Zarif bir yakınlık'));
+      expect(notifier.state.selectedWords.length, equals(4));
+      expect(notifier.state.mistakesCount, equals(1));
+    });
   });
 }
