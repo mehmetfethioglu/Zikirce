@@ -22,4 +22,4 @@ Marginalia, Obsidian Export, QR Exchange & Quote Studio
 
 Offline TTS Karaoke, Procedural Soundscapes & Zero Tracking
 • Listen with live karaoke word tracking and procedural offline ambient audio (Rain, Fireplace, Library, Café, Ney) with automatic TTS audio ducking.
-• Full JSON library backup & restore, Files app integration, zero ads, and zero third-party telemetry.
+• Full JSON library backup & restore, Files app integration, zero banner ads, and zero third-party telemetry.
