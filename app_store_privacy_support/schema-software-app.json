@@ -8,9 +8,9 @@
       "operatingSystem": "Android, iOS",
       "applicationCategory": "LifestyleApplication",
       "applicationSubCategory": "Food & Drink",
-      "softwareVersion": "3.2.2",
+      "softwareVersion": "3.3.11",
       "description": "Kilerce is a smart kitchen inventory, barcode & receipt OCR food scanner, clean-label E-number/Halal analyzer, and 100-recipe regional Turkish home cooking assistant developed by Akarworks.",
-      "url": "https://akarworks.com/kilerce",
+      "url": "https://mehmetfethioglu.github.io/kilerce/",
       "inLanguage": [
         "tr-TR",
         "en-US"
@@ -18,7 +18,7 @@
       "author": {
         "@type": "Organization",
         "name": "Akarworks",
-        "url": "https://akarworks.com"
+        "url": "https://mehmetfethioglu.github.io/kilerce/"
       },
       "offers": {
         "@type": "Offer",
