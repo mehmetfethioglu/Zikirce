@@ -3,12 +3,88 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Cühela — Destek</title>
-  <meta http-equiv="refresh" content="0; url=index.html#destek">
+  <title>Cühela — Destek & Sıkça Sorulan Sorular</title>
+  <meta name="description" content="Cühela (com.akarworks.cuhela) destek merkezi, sıkça sorulan sorular ve geliştirici iletişim sayfası.">
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --gold-top: #F6C636; --gold-bot: #EDA61E; --canvas: #FCFBF8; --surface: #FFFFFF;
+      --muted-bg: #F4F1EA; --ink: #1B1917; --ink-muted: #6B655B; --accent: #53968C;
+      --coral: #EB5E37; --sand: #D5B184; --border: #E3DDD0;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: var(--canvas); color: var(--ink); line-height: 1.65; }
+    .arena { background: linear-gradient(180deg, var(--gold-top), var(--gold-bot)); border-bottom: 2px solid var(--ink); border-radius: 0 0 36px 36px; padding: 28px 20px 36px; text-align: center; }
+    .topbar { max-width: 960px; margin: 0 auto 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--ink); font-weight: 800; }
+    .brand img { width: 42px; height: 42px; border-radius: 12px; border: 2px solid var(--ink); }
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+    .tab-btn { display: inline-block; text-decoration: none; background: var(--surface); color: var(--ink); border: 2px solid var(--ink); border-radius: 14px; padding: 8px 16px; font: inherit; font-weight: 800; font-size: 14px; cursor: pointer; box-shadow: 0 3px 0 var(--ink); transition: transform .08s; }
+    .tab-btn.active { background: var(--accent); color: #fff; }
+    .tab-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+    .tiles { display: inline-flex; gap: 6px; margin-bottom: 14px; }
+    .tile { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 10px; border: 2px solid var(--ink); font-weight: 900; font-size: 19px; box-shadow: 0 2.5px 0 var(--ink); background: var(--surface); }
+    .tile.t2 { background: var(--accent); color: #fff; transform: rotate(3deg); }
+    .tile.t4 { background: var(--coral); color: #fff; transform: rotate(3deg); }
+    .tile.t5 { background: var(--sand); color: #fff; transform: rotate(-3deg); }
+    .tile.t1 { transform: rotate(-4deg); }
+    .hero-sub { max-width: 640px; margin: 0 auto; font-weight: 700; font-size: 16px; }
+    main { max-width: 920px; margin: 28px auto 48px; padding: 0 18px; }
+    h2 { font-family: 'Lora', serif; font-size: 26px; margin-bottom: 14px; }
+    .card { background: var(--surface); border: 2px solid var(--ink); border-radius: 20px; padding: 22px; box-shadow: 0 4px 0 var(--ink); margin-top: 16px; }
+    .card h3 { font-size: 17px; font-weight: 800; margin-bottom: 6px; }
+    .card p { color: var(--ink-muted); font-size: 14.5px; }
+    details { background: var(--surface); border: 1.8px solid var(--ink); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+    summary { font-weight: 800; cursor: pointer; }
+    details p { margin-top: 8px; color: var(--ink-muted); font-size: 14px; }
+    footer { text-align: center; padding: 20px; color: var(--ink-muted); font-size: 13px; border-top: 1px solid var(--border); }
+    a.cta { display: inline-block; margin-top: 12px; background: var(--coral); color: #fff; text-decoration: none; font-weight: 800; padding: 10px 18px; border-radius: 14px; border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+  </style>
 </head>
 <body>
-  <h1>Cühela Destek Merkezi</h1>
-  <p>Sorularınız ve geri bildirimleriniz için: <a href="mailto:theakar@windowslive.com">theakar@windowslive.com</a></p>
-  <p><a href="index.html#destek">Destek sekmesine git</a></p>
+  <header class="arena">
+    <nav class="topbar" aria-label="Ana menü">
+      <a class="brand" href="index.html">
+        <img src="icon.png" alt="Cühela logosu">
+        <span>Cühela</span>
+      </a>
+      <div class="tabs" role="navigation" aria-label="Sayfalar">
+        <a class="tab-btn" href="index.html">Anasayfa</a>
+        <a class="tab-btn" href="privacy.html">Gizlilik Politikası</a>
+        <a class="tab-btn active" href="support.html" aria-current="page">Destek</a>
+      </div>
+    </nav>
+    <div class="tiles" aria-label="Cühela">
+      <span class="tile t1">C</span><span class="tile t2">Ü</span><span class="tile">H</span>
+      <span class="tile t4">E</span><span class="tile t5">L</span><span class="tile">A</span>
+    </div>
+    <p class="hero-sub">Cühela (com.akarworks.cuhela) — Destek ve Sıkça Sorulan Sorular</p>
+  </header>
+
+  <main>
+    <h2>Destek &amp; Sıkça Sorulan Sorular</h2>
+    <details open>
+      <summary>Satın aldığım Cühela Plus aboneliğini yeni cihazda nasıl geri yüklerim?</summary>
+      <p>Profil &gt; Ayarlar &gt; Üyelik &amp; Mağaza &gt; <strong>Satın Alımları Geri Yükle</strong> seçeneğine dokunun. Aynı Google veya Apple hesabıyla oturum açtığınızda haklarınız otomatik eşleşir.</p>
+    </details>
+    <details>
+      <summary>Profil fotoğrafım sunucuya gidiyor mu?</summary>
+      <p>Hayır. Profil fotoğrafınız yalnızca cihazınızın uygulama belgeleri klasöründe saklanır. Ayrıntılar için <a href="privacy.html">Gizlilik Politikası</a> sayfasını inceleyebilirsiniz.</p>
+    </details>
+    <details>
+      <summary>Büyük yazı ve otomatik anlam yankısı ayarları nerede?</summary>
+      <p>Ayarlar &gt; Oynanış Tercihleri bölümünden varsayılan oturum uzunluğunu, büyük yazı boyutunu ve otomatik anlam yankısını dilediğiniz gibi açıp kapatabilirsiniz.</p>
+    </details>
+    <div class="card">
+      <h3>Geliştirici İletişim (AkarWorks)</h3>
+      <p>Hata bildirimi, öneri ve hesap talepleri için bizimle doğrudan iletişime geçebilirsiniz.</p>
+      <a class="cta" href="mailto:akarbilisimteknolojileri@gmail.com?subject=C%C3%BChela%20Destek">E-posta Gönder: akarbilisimteknolojileri@gmail.com</a>
+    </div>
+  </main>
+
+  <footer>© 2026 AkarWorks • Cühela (com.akarworks.cuhela) • <a href="index.html">Anasayfa</a> • <a href="privacy.html">Gizlilik Politikası</a> • <a href="support.html">Destek</a></footer>
 </body>
 </html>
