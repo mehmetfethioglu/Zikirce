@@ -401,9 +401,13 @@ jobs:
           existing_ail = {x["attributes"]["locale"]: x["id"] for x in ail_r.json().get("data", [])}
           print("Existing appInfoLocalizations:", list(existing_ail.keys()))
 
+          PRIVACY_URL = "https://mehmetfethioglu.github.io/kilerce/privacy.html"
+          SUPPORT_URL = "https://mehmetfethioglu.github.io/kilerce/support.html"
+          MARKETING_URL = "https://mehmetfethioglu.github.io/kilerce/"
+
           for loc_key, cfg in locales_cfg.items():
               matched = next((a for a in cfg["aliases"] if a in existing_ail), None)
-              attrs = {"name": cfg["name"], "subtitle": cfg["subtitle"]}
+              attrs = {"name": cfg["name"], "subtitle": cfg["subtitle"], "privacyPolicyUrl": PRIVACY_URL}
               if matched:
                   lid = existing_ail[matched]
                   resp = requests.patch(
@@ -440,6 +444,8 @@ jobs:
                   "keywords": cfg["keywords"],
                   "promotionalText": cfg["promotional_text"],
                   "description": cfg["description"],
+                  "supportUrl": SUPPORT_URL,
+                  "marketingUrl": MARKETING_URL,
               }
               attrs_with_whatsnew = {**base_attrs, "whatsNew": whatsnew_by_loc.get(loc_key, "")}
               if matched:
