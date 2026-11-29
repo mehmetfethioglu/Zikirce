@@ -9,15 +9,25 @@ import 'package:flutter/foundation.dart';
 class TahrirAdMobConfig {
   TahrirAdMobConfig._();
 
+  static const String _testAndroidRewardedId =
+      'ca-app-pub-3940256099942544/5224354917';
+  static const String _testIosRewardedId =
+      'ca-app-pub-3940256099942544/1712485313';
+
   static const String androidRewardedUnitId = String.fromEnvironment(
     'TAHRIR_ADMOB_ANDROID_REWARDED_ID',
-    defaultValue: 'ca-app-pub-3940256099942544/5224354917',
+    defaultValue: _testAndroidRewardedId,
   );
 
   static const String iosRewardedUnitId = String.fromEnvironment(
     'TAHRIR_ADMOB_IOS_REWARDED_ID',
-    defaultValue: 'ca-app-pub-3940256099942544/1712485313',
+    defaultValue: _testIosRewardedId,
   );
+
+  /// True when the active rewarded ad unit ID is still Google's test ID.
+  static bool get isUsingTestAdUnits =>
+      activeRewardedUnitId == _testAndroidRewardedId ||
+      activeRewardedUnitId == _testIosRewardedId;
 
   /// True when running natively on Android or iOS outside headless `flutter test`.
   static bool get isNativeMobileAdsSupported {

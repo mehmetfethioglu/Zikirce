@@ -200,6 +200,30 @@ class OpticalMaskCacheService {
     }
   }
 
+  /// Removes all cached optical alpha-mask PNGs and manifests for [filePath].
+  Future<int> deleteMasksForFile(String filePath) async {
+    if (filePath.trim().isEmpty) return 0;
+    try {
+      final dir = await _resolveCacheDir();
+      final safeHash = filePath.hashCode.toUnsigned(32).toRadixString(16);
+      final prefix = 'opt_${safeHash}_p';
+      int deleted = 0;
+      await for (final entity in dir.list()) {
+        if (entity is! File) continue;
+        final name = p.basename(entity.path);
+        if (name.startsWith(prefix) &&
+            (name.endsWith('.png') || name.endsWith('.json'))) {
+          await entity.delete();
+          deleted++;
+        }
+      }
+      return deleted;
+    } catch (e) {
+      debugPrint('OpticalMaskCacheService deleteMasksForFile error: $e');
+      return 0;
+    }
+  }
+
   Future<void> _evictLruIfNeeded(Directory dir) async {
     try {
       final entries = <({File manifest, File? mask, int accessMs, int bytes})>[];

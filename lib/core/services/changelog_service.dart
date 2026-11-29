@@ -24,9 +24,25 @@ class ChangelogRelease {
 class ChangelogService {
   const ChangelogService();
 
-  static const String currentVersion = '1.15.0+21';
+  static const String currentVersion = '1.16.0+22';
 
   static const List<ChangelogRelease> releases = [
+    ChangelogRelease(
+      version: 'v1.16.0',
+      date: '2026-11-29',
+      titleTr: 'Yüksek Hassasiyetli Hibrit OCR (Faz 1–3) & Modüler Mimari',
+      titleEn: 'High-Precision Hybrid OCR (Phases 1–3) & Modular Architecture',
+      highlightsTr: [
+        'Yüksek Çözünürlüklü DBNet & Profil Seçimi: 1280/1600px adaptif giriş, düşük eşikli satır algılama ve Dengeli / Yüksek Hassasiyet profili eklendi.',
+        'Akıllı Düzen & Satır Sıralama: NMS/IoU çiftleme temizliği, yoğunluk korumalı çift sütun tespiti ve görsel satır-bant X sıralamasıyla sayfa kaymaları giderildi.',
+        'Adaptif Deskew, Tesseract 5 İkinci Görüş & Tek Sayfa Derin Tashih: Eğik taramalarda otomatik düzeltme, şüpheli satırlarda LSTM doğrulaması ve tek tıkla derin yeniden tarama sunuldu.',
+      ],
+      highlightsEn: [
+        'High-Res DBNet & Precision Profiles: Added 1280/1600px adaptive input, lower detection thresholds, and Balanced / High Precision modes.',
+        'Smart Layout & Reading-Order Reflow: Added NMS/IoU deduplication, density-guarded 2-column detection, and visual row-band X-sorting to fix scrambled pages.',
+        'Adaptive Deskew, Tesseract 5 Second Opinion & Single-Page Deep Re-Scan: Added automatic skew correction, LSTM verification for weak lines, and one-tap deep re-OCR.',
+      ],
+    ),
     ChangelogRelease(
       version: 'v1.15.0',
       date: '2026-11-25',

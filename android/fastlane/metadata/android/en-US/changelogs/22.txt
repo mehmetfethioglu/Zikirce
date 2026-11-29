@@ -1,0 +1,3 @@
+• High-Precision OCR (Phases 1–3): 1280/1600px DBNet detection, Balanced / High Precision profiles, and one-tap Deep Re-Scan.
+• Accurate Reading Order: NMS deduplication, density-guarded 2-column detection, and visual row-band sorting fix scrambled pages.
+• Adaptive Deskew & Tesseract 5: Automatic skew correction and offline LSTM second-opinion verification for low-confidence/Arabic lines.

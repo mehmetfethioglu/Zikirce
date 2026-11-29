@@ -41,15 +41,26 @@ class ReaderPrefetchQueue {
     return ordered;
   }
 
+  /// Pending/active background prefetches are invalidated immediately.
+  void cancelPending() {
+    _generation++;
+    _isRunning = false;
+  }
+
   /// Cancels any older prefetch generation and schedules background preparation
   /// for `[activePage + 1, activePage + 2, activePage + 3, activePage - 1]`.
   Future<void> prioritizeNeighbors({
     required int activePage,
     required int totalPages,
     bool includeActivePage = false,
+    Duration initialDelay = Duration.zero,
   }) async {
     if (_disposed || totalPages <= 0) return;
     final token = ++_generation;
+    if (initialDelay > Duration.zero) {
+      await Future<void>.delayed(initialDelay);
+      if (_disposed || token != _generation) return;
+    }
     final allPages = buildPriorityOrder(
       activePage: activePage,
       totalPages: totalPages,

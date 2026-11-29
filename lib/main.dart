@@ -1,9 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'core/l10n/tahrir_localizations.dart';
 import 'core/services/reading_notification_service.dart';
 import 'core/theme/tahrir_theme.dart';
 import 'core/theme/theme_provider.dart';
@@ -13,6 +16,7 @@ import 'features/bookshelf/presentation/screens/bookshelf_screen.dart';
 import 'features/marginalia/presentation/screens/highlights_screen.dart';
 import 'features/onboarding/presentation/widgets/tahrir_onboarding_dialog.dart';
 import 'features/reader/presentation/screens/reader_screen.dart';
+import 'features/reader/services/paddle_ocr_model_manager.dart';
 import 'features/settings/screens/settings_screen.dart';
 import 'features/speed_reading/presentation/screens/speed_reading_academy_screen.dart';
 import 'features/subscription/presentation/providers/subscription_provider.dart';
@@ -35,6 +39,17 @@ void main() async {
       'permissions and limitations under the License.\n\n'
       'Tahrir, https://github.com/ahmetaa/zemberek-nlp deposundaki sözlük dosyalarından '
       'türetilmiş bir kelime listesi içerir (tool/build_turkish_lexicon.py).',
+    );
+    yield const LicenseEntryWithLineBreaks(
+      ['PaddleOCR (PP-DocLayout-S & PP-OCRv5 Mobile ONNX)'],
+      'Copyright (c) 2020 PaddlePaddle Authors. All Rights Reserved.\n\n'
+      'Licensed under the Apache License, Version 2.0 (the "License"); you may not use this '
+      'file except in compliance with the License. You may obtain a copy of the License at\n\n'
+      'http://www.apache.org/licenses/LICENSE-2.0\n\n'
+      'Unless required by applicable law or agreed to in writing, software distributed under '
+      'the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY '
+      'KIND, either express or implied. See the License for the specific language governing '
+      'permissions and limitations under the License.',
     );
   });
 
@@ -61,10 +76,19 @@ class TahrirApp extends ConsumerWidget {
     final (preset, themeMode) = ref.watch(
       readerThemeProvider.select((s) => (s.preset, s.themeMode)),
     );
+    final selectedLocale = ref.watch(appLocaleProvider);
 
     return MaterialApp(
       title: 'Tahrir',
       debugShowCheckedModeBanner: false,
+      locale: selectedLocale,
+      supportedLocales: TahrirLocalizations.supportedLocales,
+      localizationsDelegates: const [
+        TahrirLocalizations.delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
       themeMode: themeMode,
       theme: TahrirTheme.getThemeForPreset(preset, isDark: false),
       darkTheme: TahrirTheme.getThemeForPreset(preset, isDark: true),
@@ -99,6 +123,11 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!kIsWeb && Platform.isAndroid) {
+        unawaited(
+          PaddleOcrModelManager.instance.ensureModelsDownloadedInBackground(),
+        );
+      }
       if (!mounted) return;
       await TahrirOnboardingDialog.checkAndShow(context, ref);
       if (!mounted) return;
@@ -184,44 +213,54 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell>
     );
 
     final theme = Theme.of(context);
+    final l10n = TahrirLocalizations.of(context);
 
     return Scaffold(
       body: IndexedStack(
         index: _currentIndex,
         children: _screens,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _currentIndex,
-        onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
-        backgroundColor: theme.colorScheme.surface,
-        indicatorColor: theme.colorScheme.primary.withOpacity(0.18),
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.book_outlined),
-            selectedIcon: Icon(Icons.book),
-            label: 'Kitaplık',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.speed_outlined),
-            selectedIcon: Icon(Icons.speed_rounded),
-            label: 'Hızlı Okuma',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.edit_note_outlined),
-            selectedIcon: Icon(Icons.edit_note),
-            label: 'Notlar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.insights_outlined),
-            selectedIcon: Icon(Icons.insights),
-            label: 'İstatistik',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.settings_outlined),
-            selectedIcon: Icon(Icons.settings),
-            label: 'Ayarlar',
-          ),
-        ],
+      bottomNavigationBar: Semantics(
+        container: true,
+        label: 'Ana gezinme çubuğu',
+        child: NavigationBar(
+          selectedIndex: _currentIndex,
+          onDestinationSelected: (idx) => setState(() => _currentIndex = idx),
+          backgroundColor: theme.colorScheme.surface,
+          indicatorColor: theme.colorScheme.primary.withValues(alpha: 0.18),
+          destinations: [
+            NavigationDestination(
+              icon: const Icon(Icons.book_outlined),
+              selectedIcon: const Icon(Icons.book),
+              label: l10n.navBookshelf,
+              tooltip: l10n.navBookshelf,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.speed_outlined),
+              selectedIcon: const Icon(Icons.speed_rounded),
+              label: l10n.navSpeedReading,
+              tooltip: l10n.navSpeedReading,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.edit_note_outlined),
+              selectedIcon: const Icon(Icons.edit_note),
+              label: l10n.navNotes,
+              tooltip: l10n.navNotes,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.insights_outlined),
+              selectedIcon: const Icon(Icons.insights),
+              label: l10n.navInsights,
+              tooltip: l10n.navInsights,
+            ),
+            NavigationDestination(
+              icon: const Icon(Icons.settings_outlined),
+              selectedIcon: const Icon(Icons.settings),
+              label: l10n.navSettings,
+              tooltip: l10n.navSettings,
+            ),
+          ],
+        ),
       ),
     );
   }

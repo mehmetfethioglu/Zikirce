@@ -4,6 +4,16 @@ Bu doküman, **Tahrir** uygulamasının sürüm geçmişini, her versiyonda ekle
 
 ---
 
+## 🚀 [1.16.0+22] - 29 Kasım 2026 (Yüksek Hassasiyetli Hibrit OCR Faz 1–3 & Modüler SOLID Mimari)
+*Eksik kelime kaçırma ve sayfa sırası kaymalarına karşı 3 aşamalı hibrit OCR hattı ve döngüsüz DAG modüler refactoring*
+
+* **Faz 1 — Adaptif DBNet & Hassasiyet Profili:** `OcrPrecisionProfile` (**Dengeli** / **Yüksek Hassasiyet**) ile `1280px` / `1600px` adaptif giriş boyutu, düşürülmüş algılama eşikleri (`thresh`/`boxThresh`) ve yüksek güvenli satırlarda gereksiz `skipRects` atlama optimizasyonu eklendi.
+* **Faz 2 — Akıllı Düzen & Satır Sıralama (`PaddleLayoutReflowAssembler`):** NMS/IoU kutu çiftleme temizliği, yoğunluk korumalı çift sütun tespiti, görsel satır-bant X sıralaması ve gerçek Y konumlu artık birleştirme ile sayfa içi kaymalar giderildi.
+* **Faz 3 — Adaptif Deskew, Tesseract 5 İkinci Görüş & Tek Sayfa Derin Tashih:** `PaddleHybridOcrCoordinator` ile eğik taramalarda otomatik düzeltme, şüpheli/Arapça satırlarda `tessdata_best` LSTM doğrulaması, eksik mürekkep satırı kurtarma ve okuyucu içinden tek tıkla **Derin Tashih** eklendi.
+* **SOLID & Döngüsüz DAG Modülerizasyonu:** `settings_screen.dart`, `scanned_pdf_ocr_service.dart`, `ocr_review_sheet.dart` ve `reader_provider.dart` dosyaları Strangler Fig yöntemiyle tek sorumluluklu modüllere ayrıldı.
+
+---
+
 ## 🏆 [1.0.0+3] - 14 Ekim 2026 (Mağaza Amiral Gemisi Sürümü / Store Flagship Release)
 *Hezarfen Piyasa Boşluk Analizi & 7 Sensei Tam Spektrum Mavi Okyanus Yükseltmesi*
 

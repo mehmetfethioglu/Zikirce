@@ -25,12 +25,12 @@ class NonLatinWarningBanner extends StatelessWidget {
             : const Color(0xFFFBF7F0),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: const Color(0xFFC5A059).withOpacity(isDark ? 0.35 : 0.45),
+          color: const Color(0xFFC5A059).withValues(alpha: isDark ? 0.35 : 0.45),
           width: 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.25 : 0.04),
+            color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.04),
             blurRadius: 12,
             offset: const Offset(0, 3),
           ),
@@ -50,7 +50,7 @@ class NonLatinWarningBanner extends StatelessWidget {
                   width: 40,
                   height: 40,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFC5A059).withOpacity(0.16),
+                    color: const Color(0xFFC5A059).withValues(alpha: 0.16),
                     borderRadius: BorderRadius.circular(10),
                   ),
                   child: const Center(
@@ -81,7 +81,7 @@ class NonLatinWarningBanner extends StatelessWidget {
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFC5A059).withOpacity(0.15),
+                              color: const Color(0xFFC5A059).withValues(alpha: 0.15),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -101,7 +101,7 @@ class NonLatinWarningBanner extends StatelessWidget {
                         style: GoogleFonts.literata(
                           fontSize: 12.5,
                           height: 1.4,
-                          color: theme.colorScheme.onSurface.withOpacity(0.82),
+                          color: theme.colorScheme.onSurface.withValues(alpha: 0.82),
                         ),
                       ),
                     ],
@@ -111,7 +111,7 @@ class NonLatinWarningBanner extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.all(6),
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.surface.withOpacity(0.5),
+                    color: theme.colorScheme.surface.withValues(alpha: 0.5),
                     shape: BoxShape.circle,
                   ),
                   child: Icon(

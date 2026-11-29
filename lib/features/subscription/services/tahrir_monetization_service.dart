@@ -110,8 +110,10 @@ class TahrirMonetizationService implements TahrirMonetizationGateway {
       final stored = prefs.getString(vaultPrefsKey);
 
       if (stored == null || stored.isEmpty) {
+        final nowMs = currentTime.millisecondsSinceEpoch;
         final initial = TahrirEntitlementState(
-          firstInstallEpochMs: currentTime.millisecondsSinceEpoch,
+          firstInstallEpochMs: nowMs,
+          lastSeenClockEpochMs: nowMs,
         );
         await saveEntitlement(initial);
         _latestKnownEntitlement = initial;
@@ -145,13 +147,23 @@ class TahrirMonetizationService implements TahrirMonetizationGateway {
       }
 
       final parsed = TahrirEntitlementState.fromJson(decodedPayload);
+      final nowMs = currentTime.millisecondsSinceEpoch;
       if (parsed.firstInstallEpochMs <= 0) {
         final normalized = parsed.copyWith(
-          firstInstallEpochMs: currentTime.millisecondsSinceEpoch,
+          firstInstallEpochMs: nowMs,
+          lastSeenClockEpochMs:
+              nowMs > parsed.lastSeenClockEpochMs ? nowMs : parsed.lastSeenClockEpochMs,
         );
         await saveEntitlement(normalized);
         _latestKnownEntitlement = normalized;
         return normalized;
+      }
+
+      if (nowMs > parsed.lastSeenClockEpochMs) {
+        final updatedClock = parsed.copyWith(lastSeenClockEpochMs: nowMs);
+        await saveEntitlement(updatedClock);
+        _latestKnownEntitlement = updatedClock;
+        return updatedClock;
       }
 
       _latestKnownEntitlement = parsed;
@@ -244,10 +256,29 @@ class TahrirMonetizationService implements TahrirMonetizationGateway {
       try {
         if (purchase.status == PurchaseStatus.purchased ||
             purchase.status == PurchaseStatus.restored) {
+          final hasVerificationPayload =
+              purchase.verificationData.localVerificationData.isNotEmpty ||
+                  purchase.verificationData.serverVerificationData.isNotEmpty;
+          if (!hasVerificationPayload) {
+            debugPrint(
+              'TahrirMonetizationService rejected ${purchase.productID}: empty verification payload.',
+            );
+            if (purchase.pendingCompletePurchase) {
+              await iap.completePurchase(purchase);
+            }
+            continue;
+          }
+
+          final txMs = int.tryParse(purchase.transactionDate ?? '');
+          final txDate = txMs != null
+              ? DateTime.fromMillisecondsSinceEpoch(txMs)
+              : null;
           final updated = _applyStoreSkuEntitlement(
             current: _latestKnownEntitlement,
             sku: purchase.productID,
             now: DateTime.now(),
+            isRestore: purchase.status == PurchaseStatus.restored,
+            transactionDate: txDate,
           );
           if (updated != null) {
             await saveEntitlement(updated);
@@ -295,10 +326,28 @@ class TahrirMonetizationService implements TahrirMonetizationGateway {
     }
   }
 
+  @visibleForTesting
+  TahrirEntitlementState? applyStoreSkuEntitlementForTest({
+    required TahrirEntitlementState current,
+    required String sku,
+    required DateTime now,
+    bool isRestore = false,
+    DateTime? transactionDate,
+  }) =>
+      _applyStoreSkuEntitlement(
+        current: current,
+        sku: sku,
+        now: now,
+        isRestore: isRestore,
+        transactionDate: transactionDate,
+      );
+
   TahrirEntitlementState? _applyStoreSkuEntitlement({
     required TahrirEntitlementState current,
     required String sku,
     required DateTime now,
+    bool isRestore = false,
+    DateTime? transactionDate,
   }) {
     final tier = TahrirProProductCatalog.tierForSku(sku);
     if (tier == TahrirPlanTier.free) {
@@ -310,11 +359,26 @@ class TahrirMonetizationService implements TahrirMonetizationGateway {
     }
 
     final nowMs = now.millisecondsSinceEpoch;
-    final expiresMs = metadata.isLifetime
-        ? 0
-        : now
-            .add(metadata.subscriptionDuration ?? const Duration(days: 31))
-            .millisecondsSinceEpoch;
+    int expiresMs = 0;
+    if (!metadata.isLifetime) {
+      final duration = metadata.subscriptionDuration ?? const Duration(days: 31);
+      if (isRestore) {
+        if (transactionDate != null) {
+          final restoredExpiresAt = transactionDate.add(duration);
+          if (!restoredExpiresAt.isAfter(now)) {
+            return null;
+          }
+          expiresMs = restoredExpiresAt.millisecondsSinceEpoch;
+        } else {
+          if (current.subscriptionExpiresEpochMs <= nowMs) {
+            return null;
+          }
+          expiresMs = current.subscriptionExpiresEpochMs;
+        }
+      } else {
+        expiresMs = now.add(duration).millisecondsSinceEpoch;
+      }
+    }
 
     return current.copyWith(
       isProLifetime: metadata.isLifetime || current.isProLifetime,
@@ -323,6 +387,8 @@ class TahrirMonetizationService implements TahrirMonetizationGateway {
       purchasedSku: sku,
       purchaseEpochMs: nowMs,
       subscriptionExpiresEpochMs: expiresMs,
+      lastSeenClockEpochMs:
+          nowMs > current.lastSeenClockEpochMs ? nowMs : current.lastSeenClockEpochMs,
     );
   }
 

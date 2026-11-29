@@ -136,6 +136,7 @@ class TahrirEntitlementState {
   final int proPassExpiresEpochMs;
   final int lastRewardedAdEpochMs;
   final int rewardedAdWatchProgress;
+  final int lastSeenClockEpochMs;
 
   const TahrirEntitlementState({
     this.firstInstallEpochMs = 0,
@@ -147,7 +148,17 @@ class TahrirEntitlementState {
     this.proPassExpiresEpochMs = 0,
     this.lastRewardedAdEpochMs = 0,
     this.rewardedAdWatchProgress = 0,
+    this.lastSeenClockEpochMs = 0,
   });
+
+  int _effectiveNowMs([DateTime? now]) {
+    final rawMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    const rollbackToleranceMs = 15 * 60 * 1000;
+    if (lastSeenClockEpochMs > 0 && rawMs < lastSeenClockEpochMs - rollbackToleranceMs) {
+      return lastSeenClockEpochMs;
+    }
+    return rawMs;
+  }
 
   /// Number of remaining rewarded ads required to unlock the 24-hour Pro Pass.
   int get remainingRewardedAdsForPass =>
@@ -158,7 +169,7 @@ class TahrirEntitlementState {
   /// Returns true during the first 24 hours immediately following initial install.
   bool isFirst24hTrialActive([DateTime? now]) {
     if (firstInstallEpochMs <= 0) return false;
-    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final nowMs = _effectiveNowMs(now);
     final expiresAtMs =
         firstInstallEpochMs +
         TahrirProProductCatalog.firstInstallFreeTrialDuration.inMilliseconds;
@@ -168,7 +179,7 @@ class TahrirEntitlementState {
   /// Remaining duration of the initial 24-hour install trial.
   Duration remainingFirst24hTrial([DateTime? now]) {
     if (!isFirst24hTrialActive(now)) return Duration.zero;
-    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final nowMs = _effectiveNowMs(now);
     final expiresAtMs =
         firstInstallEpochMs +
         TahrirProProductCatalog.firstInstallFreeTrialDuration.inMilliseconds;
@@ -183,21 +194,21 @@ class TahrirEntitlementState {
     if (activePaidTier == TahrirPlanTier.free) {
       return false;
     }
-    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final nowMs = _effectiveNowMs(now);
     return subscriptionExpiresEpochMs > nowMs;
   }
 
   /// Returns true while a 24-hour Rewarded Ad Pro Pass is active.
   bool isProPassActive([DateTime? now]) {
     if (proPassExpiresEpochMs <= 0) return false;
-    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final nowMs = _effectiveNowMs(now);
     return proPassExpiresEpochMs > nowMs;
   }
 
   /// Remaining duration of the active 24-hour Rewarded Ad Pro Pass.
   Duration remainingProPass([DateTime? now]) {
     if (!isProPassActive(now)) return Duration.zero;
-    final nowMs = (now ?? DateTime.now()).millisecondsSinceEpoch;
+    final nowMs = _effectiveNowMs(now);
     return Duration(milliseconds: proPassExpiresEpochMs - nowMs);
   }
 
@@ -270,6 +281,7 @@ class TahrirEntitlementState {
     int? proPassExpiresEpochMs,
     int? lastRewardedAdEpochMs,
     int? rewardedAdWatchProgress,
+    int? lastSeenClockEpochMs,
   }) {
     return TahrirEntitlementState(
       firstInstallEpochMs: firstInstallEpochMs ?? this.firstInstallEpochMs,
@@ -285,6 +297,7 @@ class TahrirEntitlementState {
           lastRewardedAdEpochMs ?? this.lastRewardedAdEpochMs,
       rewardedAdWatchProgress:
           rewardedAdWatchProgress ?? this.rewardedAdWatchProgress,
+      lastSeenClockEpochMs: lastSeenClockEpochMs ?? this.lastSeenClockEpochMs,
     );
   }
 
@@ -298,6 +311,7 @@ class TahrirEntitlementState {
         'proPassExpiresEpochMs': proPassExpiresEpochMs,
         'lastRewardedAdEpochMs': lastRewardedAdEpochMs,
         'rewardedAdWatchProgress': rewardedAdWatchProgress,
+        'lastSeenClockEpochMs': lastSeenClockEpochMs,
       };
 
   factory TahrirEntitlementState.fromJson(Map<String, dynamic> json) {
@@ -327,6 +341,7 @@ class TahrirEntitlementState {
       rewardedAdWatchProgress:
           ((json['rewardedAdWatchProgress'] as num?)?.toInt() ?? 0)
               .clamp(0, TahrirProProductCatalog.rewardedAdsRequiredFor24hPro),
+      lastSeenClockEpochMs: (json['lastSeenClockEpochMs'] as num?)?.toInt() ?? 0,
     );
   }
 
@@ -343,7 +358,8 @@ class TahrirEntitlementState {
           subscriptionExpiresEpochMs == other.subscriptionExpiresEpochMs &&
           proPassExpiresEpochMs == other.proPassExpiresEpochMs &&
           lastRewardedAdEpochMs == other.lastRewardedAdEpochMs &&
-          rewardedAdWatchProgress == other.rewardedAdWatchProgress;
+          rewardedAdWatchProgress == other.rewardedAdWatchProgress &&
+          lastSeenClockEpochMs == other.lastSeenClockEpochMs;
 
   @override
   int get hashCode => Object.hash(
@@ -356,6 +372,7 @@ class TahrirEntitlementState {
         proPassExpiresEpochMs,
         lastRewardedAdEpochMs,
         rewardedAdWatchProgress,
+        lastSeenClockEpochMs,
       );
 }
 

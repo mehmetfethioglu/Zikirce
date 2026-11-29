@@ -13,6 +13,19 @@ if (keystorePropertiesFile.exists()) {
     FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
 }
 
+val resolvedAndroidAdMobAppId =
+    (project.findProperty("TAHRIR_ADMOB_ANDROID_APP_ID") as String?)?.trim()
+        ?.takeIf { it.isNotEmpty() }
+        ?: System.getenv("TAHRIR_ADMOB_ANDROID_APP_ID")?.trim()?.takeIf { it.isNotEmpty() }
+        ?: "ca-app-pub-3940256099942544~3347511713"
+
+val isReleaseBuildRequested = gradle.startParameter.taskNames.any {
+    it.contains("Release", ignoreCase = true)
+}
+if (isReleaseBuildRequested && resolvedAndroidAdMobAppId == "ca-app-pub-3940256099942544~3347511713") {
+    logger.warn("TAHRIR WARNING: Building Android release with Google test AdMob App ID. Provide TAHRIR_ADMOB_ANDROID_APP_ID for production.")
+}
+
 android {
     namespace = "com.tahrir.app.tahrir"
     compileSdk = 36
@@ -37,6 +50,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["admobAppId"] = resolvedAndroidAdMobAppId
     }
 
     signingConfigs {
@@ -54,10 +68,13 @@ android {
     buildTypes {
         release {
             val releaseConfig = signingConfigs.getByName("release")
-            signingConfig = if (
+            val hasValidReleaseSigning =
                 releaseConfig.storeFile?.exists() == true &&
                 !releaseConfig.storePassword.isNullOrEmpty()
-            ) {
+            if (isReleaseBuildRequested && !hasValidReleaseSigning) {
+                throw GradleException("Release signing requires valid android/key.properties and keystore")
+            }
+            signingConfig = if (hasValidReleaseSigning) {
                 releaseConfig
             } else {
                 signingConfigs.getByName("debug")
@@ -84,4 +101,5 @@ flutter {
 
 dependencies {
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
 }

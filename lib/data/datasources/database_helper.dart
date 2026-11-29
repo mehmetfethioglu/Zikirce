@@ -5,13 +5,19 @@ import 'package:sqflite/sqflite.dart';
 class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._init();
   static Database? _database;
+  static Future<Database>? _initializingFuture;
 
   DatabaseHelper._init();
 
   Future<Database> get database async {
     if (_database != null) return _database!;
-    _database = await _initDB('tahrir.db');
-    return _database!;
+    _initializingFuture ??= _initDB('tahrir.db');
+    try {
+      _database = await _initializingFuture!;
+      return _database!;
+    } finally {
+      _initializingFuture = null;
+    }
   }
 
   Future<Database> _initDB(String filePath) async {
@@ -20,7 +26,10 @@ class DatabaseHelper {
 
     return await openDatabase(
       path,
-      version: 6,
+      version: 8,
+      onConfigure: (db) async {
+        await db.execute('PRAGMA foreign_keys = ON');
+      },
       onCreate: _createDB,
       onUpgrade: _onUpgradeDB,
     );
@@ -70,6 +79,43 @@ class DatabaseHelper {
         }
       }
     }
+    if (oldVersion < 7) {
+      await db.execute(
+        'DELETE FROM highlights WHERE book_id NOT IN (SELECT id FROM books)',
+      );
+      await db.execute(
+        'DELETE FROM reading_sessions WHERE book_id NOT IN (SELECT id FROM books)',
+      );
+      await db.execute(
+        'DELETE FROM footnotes WHERE book_id NOT IN (SELECT id FROM books)',
+      );
+      await _createIndexes(db);
+    }
+    if (oldVersion < 8) {
+      try {
+        await db.execute(
+          "ALTER TABLE scanned_ocr_cache ADD COLUMN ocr_engine TEXT NOT NULL DEFAULT 'legacy'",
+        );
+      } catch (e) {
+        debugPrint('DatabaseHelper v8 migration note: $e');
+      }
+      await db.execute('DELETE FROM scanned_ocr_cache');
+    }
+  }
+
+  Future<void> _createIndexes(Database db) async {
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_highlights_book_id ON highlights(book_id)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_reading_sessions_book_date ON reading_sessions(book_id, session_date)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_footnotes_book_page ON footnotes(book_id, page_number)',
+    );
+    await db.execute(
+      'CREATE INDEX IF NOT EXISTS idx_scanned_ocr_cache_file ON scanned_ocr_cache(file_path)',
+    );
   }
 
   Future<void> _createDB(Database db, int version) async {
@@ -159,10 +205,13 @@ class DatabaseHelper {
         word_boxes_json TEXT NOT NULL DEFAULT '[]',
         ocr_confidence REAL NOT NULL DEFAULT 1.0,
         recommended_mode TEXT NOT NULL DEFAULT 'textReflow',
+        ocr_engine TEXT NOT NULL DEFAULT 'legacy',
         created_at TEXT NOT NULL,
         UNIQUE(file_path, page_index)
       )
     ''');
+
+    await _createIndexes(db);
 
     // Seed default sample demo book if fresh install
     await _seedSampleData(db);
@@ -260,6 +309,7 @@ class DatabaseHelper {
     String wordBoxesJson = '[]',
     double ocrConfidence = 1.0,
     String recommendedMode = 'textReflow',
+    String ocrEngine = 'legacy',
   }) async {
     final db = await database;
     await db.insert(
@@ -273,9 +323,38 @@ class DatabaseHelper {
         'word_boxes_json': wordBoxesJson,
         'ocr_confidence': ocrConfidence,
         'recommended_mode': recommendedMode,
+        'ocr_engine': ocrEngine,
         'created_at': DateTime.now().toIso8601String(),
       },
       conflictAlgorithm: ConflictAlgorithm.replace,
     );
+  }
+
+  /// Tek bir taranmış PDF sayfasının önbelleğini siler (AI OCR ile yeniden tarama için).
+  Future<int> deleteScannedOcrPage(String filePath, int pageIndex) async {
+    if (filePath.trim().isEmpty) return 0;
+    final db = await database;
+    return await db.delete(
+      'scanned_ocr_cache',
+      where: 'file_path = ? AND page_index = ?',
+      whereArgs: [filePath, pageIndex],
+    );
+  }
+
+  /// Kitap silindiğinde ilişkili tüm OCR sayfa önbelleğini temizler.
+  Future<int> deleteScannedOcrCacheForFile(String filePath) async {
+    if (filePath.trim().isEmpty) return 0;
+    final db = await database;
+    return await db.delete(
+      'scanned_ocr_cache',
+      where: 'file_path = ?',
+      whereArgs: [filePath],
+    );
+  }
+
+  /// Tüm taranmış PDF OCR sayfa önbelleğini temizler (yeni motorla yeniden tarama için).
+  Future<int> clearAllScannedOcrCache() async {
+    final db = await database;
+    return await db.delete('scanned_ocr_cache');
   }
 }

@@ -88,14 +88,18 @@ class TtsService {
       await _flutterTts.pause();
       _state = TtsState.paused;
       onStateChanged?.call(_state);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TTS pause error: $e');
+    }
   }
 
   Future<void> resume() async {
     try {
       _state = TtsState.playing;
       onStateChanged?.call(_state);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TTS resume error: $e');
+    }
   }
 
   Future<void> stop() async {
@@ -103,13 +107,17 @@ class TtsService {
       await _flutterTts.stop();
       _state = TtsState.stopped;
       onStateChanged?.call(_state);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TTS stop error: $e');
+    }
   }
 
   Future<void> setRate(double rate) async {
     try {
       await _flutterTts.setSpeechRate(rate.clamp(0.2, 1.0));
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('TTS setRate error: $e');
+    }
   }
 
   void dispose() {

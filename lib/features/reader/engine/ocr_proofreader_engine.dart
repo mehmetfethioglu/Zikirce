@@ -1482,6 +1482,59 @@ class OcrProofreaderEngine {
       }
     }
 
+    // KURAL D3: Türkçe OCR 'n' harfinin 'rı'/'ri' olarak iki parçalı okunması onarımı
+    // (Ör: "insarı" -> "insan", "zamarı" -> "zaman", "bütürı" -> "bütün", "sorıra" -> "sonra", "tarıım" -> "tanım")
+    if (lower.length >= 4 &&
+        (lower.contains('rı') || lower.contains('ri')) &&
+        !_isValidKnownTurkishWord(lower, lexicon)) {
+      for (final pattern in const ['rı', 'ri']) {
+        int idx = lower.indexOf(pattern);
+        while (idx >= 0) {
+          final candidate =
+              '${lower.substring(0, idx)}n${lower.substring(idx + 2)}';
+          if (_isValidKnownTurkishWord(candidate, lexicon)) {
+            return (
+              _matchCase(token, candidate),
+              'OCR Harf Ayrışması ($pattern→n)',
+            );
+          }
+          idx = lower.indexOf(pattern, idx + 1);
+        }
+      }
+      final combinedSplit = lower.replaceAll('rı', 'n').replaceAll('ri', 'n');
+      if (combinedSplit != lower &&
+          _isValidKnownTurkishWord(combinedSplit, lexicon)) {
+        return (
+          _matchCase(token, combinedSplit),
+          'OCR Çoklu Harf Ayrışması (rı/ri→n)',
+        );
+      }
+    }
+
+    // KURAL D4: 'ın'/'in'/'un'/'ün' ekinin/hecesinin 'm' olarak kaynaşması onarımı
+    // (Ör: "arasmda" -> "arasında", "hakkmda" -> "hakkında", "içmde" -> "içinde", "kitabm" -> "kitabın")
+    if (lower.length >= 4 &&
+        lower.contains('m') &&
+        !_isValidKnownTurkishWord(lower, lexicon)) {
+      for (int i = 2; i < lower.length; i++) {
+        if (lower[i] != 'm') continue;
+        final prevChar = lower[i - 1];
+        if ('aeıioöuüâîû'.contains(prevChar)) continue;
+        final prefix = lower.substring(0, i);
+        final suffix = lower.substring(i + 1);
+        final vowelsToTry = _orderedNarrowVowelsForHarmony(prefix);
+        for (final v in vowelsToTry) {
+          final candidate = '$prefix${v}n$suffix';
+          if (_isValidKnownTurkishWord(candidate, lexicon)) {
+            return (
+              _matchCase(token, candidate),
+              'OCR Harf Kaynaşması (m→${v}n)',
+            );
+          }
+        }
+      }
+    }
+
     // İsim köküne bitişmiş 'idi' ek-fiili onarımı (Ör: "askeridi" -> "asker idi")
     if (lower.endsWith('idi') && lower.length >= 6 && !_isValidKnownTurkishWord(lower, lexicon)) {
       final stemBeforeIdi = lower.substring(0, lower.length - 3);
@@ -2359,6 +2412,18 @@ class OcrProofreaderEngine {
       if ('eiöüî'.contains(ch)) return false;
     }
     return true;
+  }
+
+  static List<String> _orderedNarrowVowelsForHarmony(String prefix) {
+    final lower = _toTurkishLower(prefix);
+    for (int i = lower.length - 1; i >= 0; i--) {
+      final ch = lower[i];
+      if ('aıâ'.contains(ch)) return const ['ı', 'i', 'u', 'ü'];
+      if ('eiî'.contains(ch)) return const ['i', 'ı', 'ü', 'u'];
+      if ('ouû'.contains(ch)) return const ['u', 'ı', 'ü', 'i'];
+      if ('öü'.contains(ch)) return const ['ü', 'i', 'u', 'ı'];
+    }
+    return const ['ı', 'i', 'u', 'ü'];
   }
 
   static const Set<String> _legitimateRnWords = {

@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'package:flutter/foundation.dart';
 
 /// PDF gömülü fontlarındaki bozuk CMap, PostScript glif isimleri (AGL) ve
 /// standart dışı 8-bit ANSI karakter haritalarını gerçek harekeli Arapça
@@ -224,7 +225,9 @@ class GlyphReverseMapper {
               final second = int.parse(hexCode.substring(4, 8), radix: 16);
               return '${String.fromCharCode(first)}${String.fromCharCode(second)}';
             }
-          } catch (_) {}
+          } catch (e) {
+            debugPrint('GlyphReverseMapper hex decode warning: $e');
+          }
         }
 
         if (glyphName != null && _aglToUnicode.containsKey(glyphName)) {

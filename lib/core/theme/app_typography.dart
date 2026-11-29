@@ -34,42 +34,42 @@ extension TahrirFontFamilyX on TahrirFontFamily {
           color: color,
           height: height,
           letterSpacing: letterSpacing,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Georgia', 'Noto Serif', 'serif']),
       TahrirFontFamily.lora => GoogleFonts.lora(
           fontSize: fontSize,
           fontWeight: fontWeight,
           color: color,
           height: height,
           letterSpacing: letterSpacing,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Georgia', 'Noto Serif', 'serif']),
       TahrirFontFamily.merriweather => GoogleFonts.merriweather(
           fontSize: fontSize,
           fontWeight: fontWeight,
           color: color,
           height: height,
           letterSpacing: letterSpacing,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Georgia', 'Noto Serif', 'serif']),
       TahrirFontFamily.inter => GoogleFonts.inter(
           fontSize: fontSize,
           fontWeight: fontWeight,
           color: color,
           height: height,
           letterSpacing: letterSpacing,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Roboto', 'SF Pro Text', 'sans-serif']),
       TahrirFontFamily.jetbrainsMono => GoogleFonts.jetBrainsMono(
           fontSize: fontSize,
           fontWeight: fontWeight,
           color: color,
           height: height,
           letterSpacing: letterSpacing,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Roboto Mono', 'monospace']),
       TahrirFontFamily.amiri => GoogleFonts.amiri(
           fontSize: fontSize != null ? fontSize + 2 : null,
           fontWeight: fontWeight,
           color: color,
           height: height != null ? height * 1.25 : 1.9,
           letterSpacing: letterSpacing,
-        ),
+        ).copyWith(fontFamilyFallback: const ['Geeza Pro', 'Noto Naskh Arabic', 'serif']),
     };
   }
 }

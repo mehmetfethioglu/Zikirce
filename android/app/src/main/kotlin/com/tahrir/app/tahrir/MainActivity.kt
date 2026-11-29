@@ -21,11 +21,15 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 import java.io.FileOutputStream
+import java.util.concurrent.Executors
 
 class MainActivity : FlutterActivity() {
     private val CHANNEL = "com.tahrir.app/native_bridge"
+    private val PADDLE_OCR_CHANNEL = "com.akarworks.tahrir/paddle_onnx_ocr"
     private val NOTIF_CHANNEL_ID = "tahrir_smart_mutalaa_channel"
     private var pendingIncomingFilePath: String? = null
+    private val paddleExecutor = Executors.newSingleThreadExecutor()
+    private var paddleOnnxEngine: PaddleOnnxOcrEngine? = null
 
     private val allowedExtensions = setOf(
         ".pdf", ".epub", ".txt", ".md", ".markdown", ".html", ".htm"
@@ -214,6 +218,82 @@ class MainActivity : FlutterActivity() {
                     else -> result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, PADDLE_OCR_CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isAvailable" -> {
+                        result.success(true)
+                    }
+                    "releaseSessions" -> {
+                        paddleOnnxEngine?.close()
+                        result.success(true)
+                    }
+                    "recognizePage" -> {
+                        val imagePath = call.argument<String>("imagePath") ?: ""
+                        val layoutModelPath = call.argument<String>("layoutModelPath") ?: ""
+                        val detModelPath = call.argument<String>("detModelPath") ?: ""
+                        val latinRecModelPath = call.argument<String>("latinRecModelPath") ?: ""
+                        val latinDictPath = call.argument<String>("latinDictPath") ?: ""
+                        val arabicRecModelPath = call.argument<String>("arabicRecModelPath") ?: ""
+                        val arabicDictPath = call.argument<String>("arabicDictPath") ?: ""
+                        val layoutScoreThreshold =
+                            call.argument<Double>("layoutScoreThreshold") ?: 0.35
+                        val dbNetConfig = PaddleDbNetPostProcessor.DbNetConfig(
+                            maxSide = call.argument<Int>("dbNetMaxSide") ?: 1280,
+                            boxThresh = (call.argument<Double>("dbNetBoxThresh") ?: 0.42).toFloat(),
+                            thresh = (call.argument<Double>("dbNetThresh") ?: 0.25).toFloat(),
+                            skipScoreThreshold =
+                                (call.argument<Double>("layoutSkipScoreThreshold") ?: 0.55).toFloat()
+                        )
+
+                        if (imagePath.isEmpty() || layoutModelPath.isEmpty() ||
+                            detModelPath.isEmpty() || latinRecModelPath.isEmpty() ||
+                            latinDictPath.isEmpty() || arabicRecModelPath.isEmpty() ||
+                            arabicDictPath.isEmpty()
+                        ) {
+                            result.error("INVALID_ARGS", "Missing Paddle ONNX paths", null)
+                            return@setMethodCallHandler
+                        }
+
+                        paddleExecutor.execute {
+                            try {
+                                val engine = paddleOnnxEngine ?: PaddleOnnxOcrEngine().also {
+                                    paddleOnnxEngine = it
+                                }
+                                val payload = engine.recognizePage(
+                                    imagePath = imagePath,
+                                    layoutModelPath = layoutModelPath,
+                                    detModelPath = detModelPath,
+                                    latinRecModelPath = latinRecModelPath,
+                                    latinDictPath = latinDictPath,
+                                    arabicRecModelPath = arabicRecModelPath,
+                                    arabicDictPath = arabicDictPath,
+                                    layoutScoreThreshold = layoutScoreThreshold,
+                                    dbNetConfig = dbNetConfig
+                                )
+                                runOnUiThread { result.success(payload) }
+                            } catch (e: Throwable) {
+                                runOnUiThread {
+                                    result.error(
+                                        "PADDLE_ONNX_ERROR",
+                                        e.message ?: "Unknown ONNX error",
+                                        null
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    override fun onDestroy() {
+        paddleOnnxEngine?.close()
+        paddleOnnxEngine = null
+        paddleExecutor.shutdown()
+        super.onDestroy()
     }
 
     private fun dispatchNativeNotification(title: String, body: String) {

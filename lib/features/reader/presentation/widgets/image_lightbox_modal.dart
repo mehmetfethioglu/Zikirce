@@ -12,15 +12,29 @@ class ImageLightboxModal {
   }) {
     showDialog(
       context: context,
-      barrierColor: Colors.black.withOpacity(0.92),
+      barrierColor: Colors.black.withValues(alpha: 0.92),
       builder: (ctx) {
-        ImageProvider provider;
+        ImageProvider? provider;
         if (imageSource.startsWith('http')) {
           provider = NetworkImage(imageSource);
-        } else if (File(imageSource).existsSync()) {
+        } else if (imageSource.trim().isNotEmpty && File(imageSource).existsSync()) {
           provider = FileImage(File(imageSource));
-        } else {
-          provider = const AssetImage('assets/images/sample_illustration.png');
+        }
+
+        Widget buildBrokenPlaceholder() {
+          return const Center(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.broken_image, color: Colors.white54, size: 64),
+                SizedBox(height: 12),
+                Text(
+                  'Görsel yüklenemedi',
+                  style: TextStyle(color: Colors.white70),
+                ),
+              ],
+            ),
+          );
         }
 
         return Scaffold(
@@ -28,27 +42,18 @@ class ImageLightboxModal {
           body: Stack(
             children: [
               Positioned.fill(
-                child: PhotoView(
-                  imageProvider: provider,
-                  minScale: PhotoViewComputedScale.contained,
-                  maxScale: PhotoViewComputedScale.covered * 3.5,
-                  backgroundDecoration: const BoxDecoration(color: Colors.transparent),
-                  errorBuilder: (context, error, stackTrace) {
-                    return Center(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.broken_image, color: Colors.white54, size: 64),
-                          const SizedBox(height: 12),
-                          const Text(
-                            'Görsel yüklenemedi',
-                            style: TextStyle(color: Colors.white70),
-                          ),
-                        ],
+                child: provider == null
+                    ? buildBrokenPlaceholder()
+                    : PhotoView(
+                        imageProvider: provider,
+                        minScale: PhotoViewComputedScale.contained,
+                        maxScale: PhotoViewComputedScale.covered * 3.5,
+                        backgroundDecoration:
+                            const BoxDecoration(color: Colors.transparent),
+                        errorBuilder: (context, error, stackTrace) {
+                          return buildBrokenPlaceholder();
+                        },
                       ),
-                    );
-                  },
-                ),
               ),
               Positioned(
                 top: 48,

@@ -135,7 +135,9 @@ class AmbientAudioService {
     if (type == AmbientSoundType.none) {
       try {
         await _secondaryPlayer.stop();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('AmbientAudioService stop secondary warning: $e');
+      }
       return;
     }
 
@@ -155,14 +157,18 @@ class AmbientAudioService {
     _volume = vol.clamp(0.0, 1.0);
     try {
       await _primaryPlayer.setVolume(_effectivePrimaryVolume);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AmbientAudioService setVolume warning: $e');
+    }
   }
 
   Future<void> setSecondaryVolume(double vol) async {
     _secondaryVolume = vol.clamp(0.0, 1.0);
     try {
       await _secondaryPlayer.setVolume(_effectiveSecondaryVolume);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AmbientAudioService setSecondaryVolume warning: $e');
+    }
   }
 
   Future<void> setTtsDucking(bool isTtsSpeaking) async {
@@ -172,7 +178,9 @@ class AmbientAudioService {
       if (_secondaryType != AmbientSoundType.none) {
         await _secondaryPlayer.setVolume(_effectiveSecondaryVolume);
       }
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AmbientAudioService setTtsDucking warning: $e');
+    }
   }
 
   Future<void> pause() async {
@@ -180,7 +188,9 @@ class AmbientAudioService {
       await _primaryPlayer.pause();
       await _secondaryPlayer.pause();
       _isPlaying = false;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AmbientAudioService pause warning: $e');
+    }
   }
 
   Future<void> resume() async {
@@ -191,7 +201,9 @@ class AmbientAudioService {
           await _secondaryPlayer.resume();
         }
         _isPlaying = true;
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('AmbientAudioService resume warning: $e');
+      }
     }
   }
 
@@ -202,7 +214,9 @@ class AmbientAudioService {
       _currentType = AmbientSoundType.none;
       _secondaryType = AmbientSoundType.none;
       _isPlaying = false;
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('AmbientAudioService stop warning: $e');
+    }
   }
 
   /// Test ve senkron çağrılar için doğrudan erişilebilir sentezleyici

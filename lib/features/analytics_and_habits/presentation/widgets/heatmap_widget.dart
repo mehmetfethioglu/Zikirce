@@ -39,7 +39,7 @@ class HeatmapWidget extends StatelessWidget {
               ),
               Text(
                 'Son 7 Hafta',
-                style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurface.withOpacity(0.6)),
+                style: GoogleFonts.inter(fontSize: 11, color: theme.colorScheme.onSurface.withValues(alpha: 0.6)),
               ),
             ],
           ),
@@ -65,7 +65,7 @@ class HeatmapWidget extends StatelessWidget {
                     color: color,
                     borderRadius: BorderRadius.circular(4),
                     border: Border.all(
-                      color: theme.colorScheme.outline.withOpacity(0.3),
+                      color: theme.colorScheme.outline.withValues(alpha: 0.3),
                       width: 0.5,
                     ),
                   ),
@@ -77,14 +77,14 @@ class HeatmapWidget extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              Text('Az', style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+              Text('Az', style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
               const SizedBox(width: 4),
-              _buildLegendBox(Colors.grey.withOpacity(0.15)),
-              _buildLegendBox(theme.colorScheme.primary.withOpacity(0.3)),
-              _buildLegendBox(theme.colorScheme.primary.withOpacity(0.6)),
+              _buildLegendBox(Colors.grey.withValues(alpha: 0.15)),
+              _buildLegendBox(theme.colorScheme.primary.withValues(alpha: 0.3)),
+              _buildLegendBox(theme.colorScheme.primary.withValues(alpha: 0.6)),
               _buildLegendBox(theme.colorScheme.primary),
               const SizedBox(width: 4),
-              Text('Çok', style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withOpacity(0.6))),
+              Text('Çok', style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withValues(alpha: 0.6))),
             ],
           ),
         ],
@@ -117,9 +117,9 @@ class HeatmapWidget extends StatelessWidget {
   }
 
   Color _getColorForMinutes(int minutes, Color primary) {
-    if (minutes == 0) return Colors.grey.withOpacity(0.15);
-    if (minutes < 15) return primary.withOpacity(0.35);
-    if (minutes < 30) return primary.withOpacity(0.65);
+    if (minutes == 0) return Colors.grey.withValues(alpha: 0.15);
+    if (minutes < 15) return primary.withValues(alpha: 0.35);
+    if (minutes < 30) return primary.withValues(alpha: 0.65);
     return primary;
   }
 }

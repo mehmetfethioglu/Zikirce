@@ -263,7 +263,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
               border: Border.all(
                 color: isUnlocked
                     ? theme.colorScheme.primary
-                    : theme.colorScheme.outline.withOpacity(0.4),
+                    : theme.colorScheme.outline.withValues(alpha: 0.4),
                 width: isUnlocked ? 1.5 : 1,
               ),
             ),
@@ -297,7 +297,7 @@ class _InsightsScreenState extends ConsumerState<InsightsScreen> {
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
                     fontSize: 10,
-                    color: theme.colorScheme.onSurface.withOpacity(0.6),
+                    color: theme.colorScheme.onSurface.withValues(alpha: 0.6),
                   ),
                 ),
               ],
@@ -341,7 +341,7 @@ class _StatCard extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(title, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withOpacity(0.7))),
+              Text(title, style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: theme.colorScheme.onSurface.withValues(alpha: 0.7))),
               Text(icon, style: const TextStyle(fontSize: 18)),
             ],
           ),
@@ -351,7 +351,7 @@ class _StatCard extends StatelessWidget {
             style: GoogleFonts.inter(fontSize: 20, fontWeight: FontWeight.w900, color: color),
           ),
           const SizedBox(height: 2),
-          Text(subtitle, style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withOpacity(0.5))),
+          Text(subtitle, style: GoogleFonts.inter(fontSize: 10, color: theme.colorScheme.onSurface.withValues(alpha: 0.5))),
         ],
       ),
     );

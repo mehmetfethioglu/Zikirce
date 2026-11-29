@@ -4,7 +4,7 @@ class AppConstants {
 
   static const String appName = 'Tahrir: Akıllı PDF & Kitap';
   static const String appTagline = 'Bozuk PDF\'leri Akıcı Okuma Deneyimine Dönüştüren Ekosistem';
-  static const String appVersion = '1.14.0+20';
+  static const String appVersion = '1.16.0+22';
 
   // Storage Keys
   static const String keyActiveTheme = 'tahrir_active_theme';

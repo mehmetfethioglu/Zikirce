@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/repository_providers.dart';
 import '../../../../core/services/reading_notification_service.dart';
+import '../../../../data/datasources/database_helper.dart';
 import '../../../../domain/entities/book_entity.dart';
 import '../../../../domain/entities/habit_profile_entity.dart';
 import '../../../reader/services/book_import_service.dart';
+import '../../../reader/services/optical_mask_cache_service.dart';
 
 class BookshelfState {
   final List<BookEntity> books;
@@ -197,13 +200,30 @@ class BookshelfNotifier extends StateNotifier<BookshelfState> {
 
     await bookRepo.deleteBook(id);
 
-    if (targetBook != null && targetBook.filePath.contains('tahrir_books')) {
+    if (targetBook != null) {
       try {
-        final diskFile = File(targetBook.filePath);
-        if (await diskFile.exists()) {
-          await diskFile.delete();
+        await DatabaseHelper.instance
+            .deleteScannedOcrCacheForFile(targetBook.filePath);
+      } catch (e) {
+        debugPrint('BookshelfNotifier deleteScannedOcrCache error: $e');
+      }
+      try {
+        await const OpticalMaskCacheService()
+            .deleteMasksForFile(targetBook.filePath);
+      } catch (e) {
+        debugPrint('BookshelfNotifier deleteMasksForFile error: $e');
+      }
+
+      if (targetBook.filePath.contains('tahrir_books')) {
+        try {
+          final diskFile = File(targetBook.filePath);
+          if (await diskFile.exists()) {
+            await diskFile.delete();
+          }
+        } catch (e) {
+          debugPrint('BookshelfNotifier deleteBook file cleanup error: $e');
         }
-      } catch (_) {}
+      }
     }
 
     await loadBooks();

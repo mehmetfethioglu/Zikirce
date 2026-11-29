@@ -268,50 +268,61 @@ class _TahrirProSheetState extends ConsumerState<TahrirProSheet> {
                       notifier.selectOfferTier(TahrirPlanTier.weeklyPro),
                 ),
                 const SizedBox(height: 16),
-                FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 15),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                Semantics(
+                  button: true,
+                  label: _purchaseButtonLabel(
+                    subState.selectedOfferTier,
+                    selectedPrice,
                   ),
-                  onPressed: isBusy ? null : _onPurchasePressed,
-                  icon: subState.isProcessing
-                      ? const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2.2),
-                        )
-                      : const Icon(Icons.verified_outlined, size: 20),
-                  label: Text(
-                    _purchaseButtonLabel(
-                      subState.selectedOfferTier,
-                      selectedPrice,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    style: GoogleFonts.inter(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
+                    onPressed: isBusy ? null : _onPurchasePressed,
+                    icon: subState.isProcessing
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2.2),
+                          )
+                        : const Icon(Icons.verified_outlined, size: 20),
+                    label: Text(
+                      _purchaseButtonLabel(
+                        subState.selectedOfferTier,
+                        selectedPrice,
+                      ),
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+                Semantics(
+                  button: true,
+                  label: 'Temel Modda Devam Et',
+                  child: OutlinedButton(
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
-                  ),
-                  onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Temel Modda Devam Et (Sadece PDF & Günlük Seri)',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                      fontSize: 12.5,
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: Text(
+                      'Temel Modda Devam Et (Sadece PDF & Günlük Seri)',
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
                       fontWeight: FontWeight.w700,
                       color: theme.colorScheme.onSurface.withValues(alpha: 0.8),
                     ),
                   ),
+                ),
                 ),
                 const SizedBox(height: 4),
                 Row(

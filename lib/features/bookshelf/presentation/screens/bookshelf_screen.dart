@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/l10n/tahrir_localizations.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../domain/entities/book_entity.dart';
 import '../../../analytics_and_habits/presentation/widgets/completion_seal_dialog.dart';
@@ -230,24 +231,28 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
           ),
         ),
         actions: [
-          FilledButton.tonalIcon(
-            onPressed: () async {
-              final newBook = await notifier.importBook();
-              if (newBook != null && context.mounted) {
-                _openBook(newBook);
-              }
-            },
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: Text(
-              'Kitap Ekle',
-              style: GoogleFonts.inter(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
+          Semantics(
+            button: true,
+            label: TahrirLocalizations.of(context).addBook,
+            child: FilledButton.tonalIcon(
+              onPressed: () async {
+                final newBook = await notifier.importBook();
+                if (newBook != null && context.mounted) {
+                  _openBook(newBook);
+                }
+              },
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: Text(
+                TahrirLocalizations.of(context).addBook,
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
-            ),
-            style: FilledButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              style: FilledButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              ),
             ),
           ),
           const SizedBox(width: 12),
@@ -388,27 +393,30 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen> {
                       const SizedBox(height: 18),
 
                       // 1. RAF: Son Açılan 3 Kitap (Mevcut Ön Kapak Görüntüsü ile)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            '1. RAF • SON AÇILAN ESERLER',
-                            style: GoogleFonts.inter(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.0,
-                              color: theme.colorScheme.primary,
+                      Semantics(
+                        header: true,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '1. RAF • SON AÇILAN ESERLER',
+                              style: GoogleFonts.inter(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 1.0,
+                                color: theme.colorScheme.primary,
+                              ),
                             ),
-                          ),
-                          Text(
-                            'Son ${recentThreeBooks.length} Kitap',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w600,
-                              color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                            Text(
+                              'Son ${recentThreeBooks.length} Kitap',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: theme.colorScheme.onSurface.withValues(alpha: 0.55),
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 10),
                       WoodenShelfWidget(

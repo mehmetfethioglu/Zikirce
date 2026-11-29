@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show ScrollCacheExtent;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:syncfusion_flutter_pdfviewer/pdfviewer.dart';
@@ -37,6 +38,12 @@ import '../widgets/non_latin_warning_banner.dart';
 import '../widgets/ocr_review_sheet.dart';
 import '../widgets/optical_reflow_view.dart';
 import '../widgets/popup_lugat_card.dart';
+import '../widgets/reader_add_highlight_sheet.dart';
+import '../widgets/reader_empty_cover_page.dart';
+import '../widgets/reader_footnotes_section.dart';
+import '../widgets/reader_page_slider.dart';
+import '../widgets/reader_pro_shield_card.dart';
+import '../widgets/reader_view_selector_bar.dart';
 import '../widgets/reading_settings_sheet.dart';
 import '../widgets/text_block_widget.dart';
 import '../widgets/word_peek_sheet.dart';
@@ -431,11 +438,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   child: Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                     decoration: BoxDecoration(
-                      color: theme.scaffoldBackgroundColor.withOpacity(0.96),
+                      color: theme.scaffoldBackgroundColor.withValues(alpha: 0.96),
                       border: Border(bottom: BorderSide(color: theme.colorScheme.outline)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 10,
                           offset: const Offset(0, 2),
                         ),
@@ -476,7 +483,16 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                         ),
                         if (widget.book.format == BookFormat.pdf) ...[
                           const SizedBox(width: 4),
-                          _buildCompactViewSelector(readerState, theme),
+                          ReaderViewSelectorBar(
+                            displayMode: readerState.displayMode,
+                            isPro: ref.watch(
+                              subscriptionProvider.select((s) => s.isPro),
+                            ),
+                            onSelectMode: (mode) => ref
+                                .read(readerProvider.notifier)
+                                .setDisplayMode(mode),
+                            onLockedTap: () => TahrirProSheet.show(context),
+                          ),
                         ],
                         if (!readerState.isOriginalPdfView)
                           IconButton(
@@ -638,11 +654,11 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   child: Container(
                     padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                     decoration: BoxDecoration(
-                      color: theme.scaffoldBackgroundColor.withOpacity(0.96),
+                      color: theme.scaffoldBackgroundColor.withValues(alpha: 0.96),
                       border: Border(top: BorderSide(color: theme.colorScheme.outline)),
                       boxShadow: [
                         BoxShadow(
-                          color: Colors.black.withOpacity(0.04),
+                          color: Colors.black.withValues(alpha: 0.04),
                           blurRadius: 10,
                           offset: const Offset(0, -2),
                         ),
@@ -652,7 +668,14 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         // Üst Satır: ‹ + Slider + Sayfa X/Y + ›
-                        _buildPageSlider(readerState, theme),
+                        ReaderPageSlider(
+                          currentPage: readerState.currentPage,
+                          totalPages: readerState.currentBook?.totalPages ??
+                              widget.book.totalPages,
+                          onPreviousPage: _goToPreviousPage,
+                          onNextPage: _goToNextPage,
+                          onJumpToPage: _jumpToPage,
+                        ),
                         const SizedBox(height: 2),
                         // Alt Satır: 4 Temiz Hızlı Aksiyon
                         Row(
@@ -1072,87 +1095,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
-  Widget _buildCompactViewSelector(ReaderState readerState, ThemeData theme) {
-    final isPro = ref.watch(subscriptionProvider.select((s) => s.isPro));
-    final activeMode = readerState.displayMode == ReaderDisplayMode.originalPdf
-        ? 'pdf'
-        : (readerState.displayMode == ReaderDisplayMode.opticalReflow
-            ? 'optical'
-            : 'reflow');
-
-    Widget buildChip(String modeKey, String label, {bool locked = false}) {
-      final isSelected = activeMode == modeKey;
-      return InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          if (locked) {
-            TahrirProSheet.show(context);
-            return;
-          }
-          final notifier = ref.read(readerProvider.notifier);
-          if (modeKey == 'reflow') {
-            notifier.setDisplayMode(ReaderDisplayMode.textReflow);
-          } else if (modeKey == 'optical') {
-            notifier.setDisplayMode(ReaderDisplayMode.opticalReflow);
-          } else if (modeKey == 'pdf') {
-            notifier.setDisplayMode(ReaderDisplayMode.originalPdf);
-          }
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? theme.colorScheme.primary.withValues(alpha: 0.16)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(7),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: GoogleFonts.inter(
-                  fontSize: 10.5,
-                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
-                  color: isSelected
-                      ? theme.colorScheme.primary
-                      : theme.colorScheme.onSurface.withValues(alpha: 0.72),
-                ),
-              ),
-              if (locked) ...[
-                const SizedBox(width: 2),
-                const Icon(
-                  Icons.lock_outline_rounded,
-                  size: 11,
-                  color: AppColors.amberGold,
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(2),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: theme.colorScheme.outline.withValues(alpha: 0.45),
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          buildChip('reflow', 'Akış', locked: !isPro),
-          buildChip('optical', 'Baskı', locked: !isPro),
-          buildChip('pdf', 'PDF'),
-        ],
-      ),
-    );
-  }
-
   Widget _buildBottomQuickAction({
     required ThemeData theme,
     required IconData icon,
@@ -1558,157 +1500,12 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
     );
   }
 
-  Widget _buildPageSlider(ReaderState readerState, ThemeData theme) {
-    final rawTotal = readerState.currentBook?.totalPages ?? widget.book.totalPages;
-    final total = rawTotal > 0 ? rawTotal : 1;
-    final current = readerState.currentPage.clamp(1, total).toDouble();
-
-    return Row(
-      children: [
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: 'Önceki Sayfa',
-          icon: const Icon(Icons.chevron_left_rounded, size: 24),
-          onPressed: _goToPreviousPage,
-        ),
-        Expanded(
-          child: SliderTheme(
-            data: SliderTheme.of(context).copyWith(
-              trackHeight: 2.5,
-              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5),
-              overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
-            ),
-            child: Slider(
-              value: current,
-              min: 1,
-              max: total.toDouble(),
-              divisions: total > 1 ? total - 1 : 1,
-              onChanged: (val) {
-                _jumpToPage(val.round());
-              },
-            ),
-          ),
-        ),
-        Text(
-          'Sayfa ${readerState.currentPage}/$total',
-          style: GoogleFonts.inter(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: theme.colorScheme.onSurface.withValues(alpha: 0.72),
-          ),
-        ),
-        IconButton(
-          visualDensity: VisualDensity.compact,
-          tooltip: 'Sonraki Sayfa',
-          icon: const Icon(Icons.chevron_right_rounded, size: 24),
-          onPressed: _goToNextPage,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSmartReflowProShieldCard(
-    ReaderState readerState,
-    ThemeData theme,
-  ) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(24, 90, 24, 140),
-        child: Container(
-          padding: const EdgeInsets.all(22),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-              color: AppColors.amberGold.withValues(alpha: 0.55),
-              width: 1.5,
-            ),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 58,
-                  height: 58,
-                  decoration: BoxDecoration(
-                    color: AppColors.amberGold.withValues(alpha: 0.16),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.auto_awesome_rounded,
-                    color: AppColors.amberGold,
-                    size: 30,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                'Akıllı Reflow, OCR & EPUB/MD — Tahrir Pro',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.literata(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Temel kullanımda kitaplarınızı Orijinal PDF görünümünde ücretsiz okuyabilir ve günlük serinizi takip edebilirsiniz. Akıllı Parşömen Akışı, 300 DPI OCR, Zemberek tashih ve X-Ray modu için Tahrir Pro\'ya geçebilir veya 3 ödüllü reklamla 24 saat ücretsiz Pro açabilirsiniz.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 12.5,
-                  height: 1.48,
-                  color: theme.colorScheme.onSurface.withValues(alpha: 0.76),
-                ),
-              ),
-              const SizedBox(height: 18),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.terracotta,
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                onPressed: () => TahrirProSheet.show(context),
-                icon: const Icon(Icons.workspace_premium_rounded, size: 19),
-                label: Text(
-                  '✨ Pro Aç • veya 3 Reklamla 24s Pro',
-                  style: GoogleFonts.inter(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              if (widget.book.format == BookFormat.pdf) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  onPressed: () =>
-                      ref.read(readerProvider.notifier).setOriginalPdfView(true),
-                  icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
-                  label: Text(
-                    '📄 Orijinal PDF Görünümünde Ücretsiz Okumaya Devam Et',
-                    textAlign: TextAlign.center,
-                    style: GoogleFonts.inter(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
+  Widget _buildSmartReflowProShieldCard() {
+    return ReaderProShieldCard(
+      showOriginalPdfFallback: widget.book.format == BookFormat.pdf,
+      onUnlockPro: () => TahrirProSheet.show(context),
+      onContinueOriginalPdf: () =>
+          ref.read(readerProvider.notifier).setOriginalPdfView(true),
     );
   }
 
@@ -1826,7 +1623,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   ) {
     final isPro = ref.watch(subscriptionProvider.select((s) => s.isPro));
     if (!isPro) {
-      return _buildSmartReflowProShieldCard(readerState, theme);
+      return _buildSmartReflowProShieldCard();
     }
 
     final reflowData = readerState.currentReflowData;
@@ -1857,7 +1654,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
   ) {
     final isPro = ref.watch(subscriptionProvider.select((s) => s.isPro));
     if (!isPro) {
-      return _buildSmartReflowProShieldCard(readerState, theme);
+      return _buildSmartReflowProShieldCard();
     }
 
     final reflowData = readerState.currentReflowData;
@@ -1880,7 +1677,13 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             (reflowData?.paragraphs.isEmpty ?? true) &&
             readerState.epubChapters.isEmpty) ||
         (reflowData != null && !reflowData.hasTextContent && readerState.epubChapters.isEmpty)) {
-      return _buildEmptyOrCoverPage(readerState, themeState, theme);
+      return ReaderEmptyCoverPage(
+        currentPage: readerState.currentPage,
+        totalPages: widget.book.totalPages,
+        onOpenOriginalPdf: () =>
+            ref.read(readerProvider.notifier).setOriginalPdfView(true),
+        onNextPage: _goToNextPage,
+      );
     }
 
     final hasFootnotes = footnotes.isNotEmpty;
@@ -1898,7 +1701,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
 
     return ListView.builder(
       controller: _reflowScrollController,
-      cacheExtent: 2500,
+      scrollCacheExtent: const ScrollCacheExtent.pixels(2500),
       physics: const BouncingScrollPhysics(),
       padding: EdgeInsets.fromLTRB(
         themeState.sideMargin,
@@ -1996,7 +1799,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                 return InteractiveSnippetBadgeWidget(snippet: block);
             }
           }
-          return _buildPageFootnotesSection(footnotes, themeState, theme);
+          return ReaderFootnotesSection(footnotes: footnotes);
         }
 
         // Geriye dönük uyumluluk (Epub / legacy paragraphs)
@@ -2089,7 +1892,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
           );
         }
 
-        return _buildPageFootnotesSection(footnotes, themeState, theme);
+        return ReaderFootnotesSection(footnotes: footnotes);
       },
     );
   }
@@ -2114,193 +1917,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       arabicText: segment.rawText,
       themeState: themeState,
       onPlayTts: () => ref.read(readerProvider.notifier).toggleTts(),
-    );
-  }
-
-  Widget _buildPageFootnotesSection(
-    List<PageFootnote> footnotes,
-    ReaderThemeState themeState,
-    ThemeData theme,
-  ) {
-    return Container(
-      margin: const EdgeInsets.only(top: 24, bottom: 12),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface.withOpacity(0.8),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outline.withOpacity(0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.bookmark_outline, size: 16, color: theme.colorScheme.primary),
-              const SizedBox(width: 8),
-              Text(
-                'SAYFA DİPNOTLARI',
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 1.1,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const Divider(height: 20),
-          ...footnotes.map((fn) {
-            return Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    margin: const EdgeInsets.only(right: 8, top: 2),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.12),
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      fn.key,
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      fn.content,
-                      textAlign: TextAlign.justify,
-                      style: GoogleFonts.literata(
-                        fontSize: 13,
-                        height: 1.5,
-                        color: theme.colorScheme.onSurface.withOpacity(0.85),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildEmptyOrCoverPage(
-    ReaderState readerState,
-    ReaderThemeState themeState,
-    ThemeData theme,
-  ) {
-    final isFirstPage = readerState.currentPage == 1;
-
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: theme.colorScheme.surface,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: theme.colorScheme.outline.withOpacity(0.5)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withOpacity(0.04),
-                blurRadius: 20,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.12),
-                  shape: BoxShape.circle,
-                ),
-                child: Center(
-                  child: Icon(
-                    isFirstPage ? Icons.menu_book_rounded : Icons.image_outlined,
-                    size: 34,
-                    color: theme.colorScheme.primary,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                isFirstPage ? 'Kitap Kapağı / Ön Sayfa' : 'Görsel / Taranmış Mizanpaj',
-                style: GoogleFonts.literata(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Sayfa ${readerState.currentPage} / ${widget.book.totalPages}',
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                isFirstPage
-                    ? 'Bu sayfa kapak görseli veya tipografik mizanpaj içeriyor. Sayfayı orijinal PDF formatında görüntüleyebilir veya okumaya devam etmek için sonraki sayfaya geçebilirsiniz.'
-                    : 'Bu sayfada seçilebilir metin bulunamadı (taranmış sayfa, resim veya boş sayfa). Orijinal PDF görünümünde tam detaylı inceleyebilirsiniz.',
-                textAlign: TextAlign.center,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  height: 1.5,
-                  color: theme.colorScheme.onSurface.withOpacity(0.7),
-                ),
-              ),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                alignment: WrapAlignment.center,
-                children: [
-                  FilledButton.icon(
-                    icon: const Icon(Icons.picture_as_pdf, size: 18),
-                    label: const Text('Orijinal PDF Görünümü'),
-                    onPressed: () =>
-                        ref.read(readerProvider.notifier).setOriginalPdfView(true),
-                  ),
-                  OutlinedButton.icon(
-                    icon: const Icon(Icons.arrow_forward, size: 18),
-                    label: const Text('Sonraki Sayfa'),
-                    onPressed: _goToNextPage,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 14),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.swipe, size: 16, color: theme.colorScheme.onSurface.withOpacity(0.4)),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Sayfa çevirmek için ekranda kaydırın (Swipe)',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      color: theme.colorScheme.onSurface.withOpacity(0.5),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 
@@ -2374,7 +1990,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
               right: 16,
               bottom: _showControls ? 116 : 24,
               child: Material(
-                color: theme.colorScheme.surface.withOpacity(0.92),
+                color: theme.colorScheme.surface.withValues(alpha: 0.92),
                 elevation: 4,
                 borderRadius: BorderRadius.circular(24),
                 child: InkWell(
@@ -2578,7 +2194,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => _AddHighlightBottomSheet(
+      builder: (ctx) => ReaderAddHighlightSheet(
         selectedText: trimmed,
         onSave: (category, colorHex, note) async {
           final repo = ref.read(highlightRepositoryProvider);
@@ -2635,7 +2251,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: theme.colorScheme.outline.withOpacity(0.5),
+                    color: theme.colorScheme.outline.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -2674,7 +2290,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                               radius: 14,
                               backgroundColor: isCurrent
                                   ? theme.colorScheme.primary
-                                  : theme.colorScheme.primary.withOpacity(0.12),
+                                  : theme.colorScheme.primary.withValues(alpha: 0.12),
                               child: Text(
                                 '${idx + 1}',
                                 style: TextStyle(
@@ -2793,7 +2409,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.12),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -2808,7 +2424,7 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: Colors.amber.withOpacity(0.15),
+                      color: Colors.amber.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
@@ -2874,10 +2490,10 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
                     margin: const EdgeInsets.only(bottom: 8),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: theme.colorScheme.primary.withOpacity(0.08),
+                      color: theme.colorScheme.primary.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: theme.colorScheme.primary.withOpacity(0.25),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
@@ -2910,212 +2526,6 @@ class _ReaderScreenState extends ConsumerState<ReaderScreen> {
             child: const Text('Anladım'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _AddHighlightBottomSheet extends StatefulWidget {
-  final String selectedText;
-  final Future<void> Function(
-    HighlightCategory category,
-    String colorHex,
-    String note,
-  ) onSave;
-
-  const _AddHighlightBottomSheet({
-    required this.selectedText,
-    required this.onSave,
-  });
-
-  @override
-  State<_AddHighlightBottomSheet> createState() => _AddHighlightBottomSheetState();
-}
-
-class _AddHighlightBottomSheetState extends State<_AddHighlightBottomSheet> {
-  late final TextEditingController _noteController;
-  HighlightCategory _selectedCategory = HighlightCategory.thought;
-  String _selectedColorHex = '#F59E0B';
-
-  static const List<(String, String, Color)> _colorOptions = [
-    ('#F59E0B', 'Kehribar', Color(0xFFF59E0B)),
-    ('#10B981', 'Zümrüt', Color(0xFF10B981)),
-    ('#EF4444', 'Lal', Color(0xFFEF4444)),
-    ('#3B82F6', 'Safir', Color(0xFF3B82F6)),
-    ('#8B5CF6', 'Mor', Color(0xFF8B5CF6)),
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _noteController = TextEditingController();
-  }
-
-  @override
-  void dispose() {
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  String _categoryEmoji(HighlightCategory cat) => switch (cat) {
-        HighlightCategory.thought => '💡',
-        HighlightCategory.quote => '✨',
-        HighlightCategory.question => '❓',
-        HighlightCategory.critical => '⚡',
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final bottomInset = MediaQuery.of(context).viewInsets.bottom;
-
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(20, 16, 20, 20 + bottomInset),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.outline.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                '✍️ Not & Vurgu Ekle',
-                style: GoogleFonts.literata(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: theme.colorScheme.primary.withOpacity(0.25),
-                  ),
-                ),
-                child: Text(
-                  '“${widget.selectedText}”',
-                  maxLines: 3,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.literata(
-                    fontSize: 13,
-                    fontStyle: FontStyle.italic,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Kategori Seçin',
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: HighlightCategory.values.map((cat) {
-                  final isSelected = _selectedCategory == cat;
-                  return ChoiceChip(
-                    label: Text('${_categoryEmoji(cat)} ${cat.displayName}'),
-                    selected: isSelected,
-                    onSelected: (_) => setState(() => _selectedCategory = cat),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                'Vurgu Rengi',
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 10,
-                runSpacing: 8,
-                children: _colorOptions.map((opt) {
-                  final (hex, name, color) = opt;
-                  final isSelected = _selectedColorHex == hex;
-                  return InkWell(
-                    borderRadius: BorderRadius.circular(20),
-                    onTap: () => setState(() => _selectedColorHex = hex),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: color.withOpacity(isSelected ? 0.25 : 0.10),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected ? color : color.withOpacity(0.4),
-                          width: isSelected ? 2 : 1,
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Container(
-                            width: 12,
-                            height: 12,
-                            decoration: BoxDecoration(
-                              color: color,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            name,
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                }).toList(),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _noteController,
-                maxLines: 3,
-                decoration: InputDecoration(
-                  labelText: 'Notunuz (İsteğe Bağlı)',
-                  hintText: 'Bu metin hakkındaki düşüncenizi veya notunuzu yazın...',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  icon: const Icon(Icons.bookmark_add_outlined, size: 18),
-                  label: const Text('Notu Kaydet'),
-                  onPressed: () async {
-                    final note = _noteController.text;
-                    Navigator.pop(context);
-                    await widget.onSave(
-                      _selectedCategory,
-                      _selectedColorHex,
-                      note,
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

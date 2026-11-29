@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 import '../domain/content_block.dart';
+import '../domain/ocr_precision_profile.dart';
 import '../domain/reading_mode_hysteresis.dart';
 import '../services/native_document_restorer.dart';
+import '../services/paddle_ocr_model_manager.dart';
 import '../services/pdf_snippet_cropper.dart';
 import '../services/scanned_pdf_ocr_service.dart';
 import 'encoding_normalizer.dart';
@@ -27,6 +29,7 @@ class PipelinePageResult {
   final int opticalImageWidth;
   final int opticalImageHeight;
   final double detectedSkewDeg;
+  final String ocrEngine;
 
   const PipelinePageResult({
     required this.blocks,
@@ -39,6 +42,7 @@ class PipelinePageResult {
     this.opticalImageWidth = 0,
     this.opticalImageHeight = 0,
     this.detectedSkewDeg = 0.0,
+    this.ocrEngine = 'digital',
   });
 }
 
@@ -73,6 +77,8 @@ class _RawPageAnalysis {
 /// Görsel Öncelikli Hibrit Akıllı Okuma (Smart Reflow + Interactive Snippets) Orkestratör Pipeline'ı
 class SmartReflowPipeline {
   static final Map<String, Uint8List> _pdfBytesCache = {};
+  static final Map<String, int> _scannedPageStreakByFile = {};
+  static final Set<String> _knownScannedPdfPaths = <String>{};
 
   final PdfSnippetCropper? snippetCropper;
   final ScannedPdfOcrService scannedOcrService;
@@ -100,6 +106,8 @@ class SmartReflowPipeline {
   Future<PipelinePageResult> processPageDetailed({
     required String filePath,
     required int pageIndex,
+    bool forceAiOcr = false,
+    OcrPrecisionProfile? precisionProfile,
   }) async {
     if (filePath.startsWith('sample://')) {
       return PipelinePageResult(blocks: _generateSampleBlocks(filePath, pageIndex));
@@ -118,6 +126,30 @@ class SmartReflowPipeline {
     }
 
     try {
+      if (forceAiOcr) {
+        final forcedResult = await scannedOcrService.processScannedPage(
+          filePath: filePath,
+          pageIndex: pageIndex,
+          bypassCache: true,
+          precisionProfile: precisionProfile,
+        );
+        if (forcedResult.blocks.isNotEmpty) {
+          return PipelinePageResult(
+            blocks: forcedResult.blocks,
+            hasNonLatinOrVisualWarning: forcedResult.hasNonLatinOrVisualWarning,
+            ocrReviewReport: forcedResult.ocrReviewReport,
+            ocrConfidence: forcedResult.ocrConfidence,
+            wordBoxes: forcedResult.wordBoxes,
+            opticalAlphaMaskPath: forcedResult.opticalAlphaMaskPath,
+            opticalWordBlobs: forcedResult.opticalWordBlobs,
+            opticalImageWidth: forcedResult.opticalImageWidth,
+            opticalImageHeight: forcedResult.opticalImageHeight,
+            detectedSkewDeg: forcedResult.detectedSkewDeg,
+            ocrEngine: forcedResult.ocrEngine,
+          );
+        }
+      }
+
       // 0. ADIM: SQLite önbelleğinde daha önce OCR yapılmış veya tashih edilmiş sayfa varsa 0ms'de getir
       final cachedPage = await scannedOcrService.tryGetCachedOrCorrectedPage(
         filePath: filePath,
@@ -135,7 +167,32 @@ class SmartReflowPipeline {
           opticalImageWidth: cachedPage.opticalImageWidth,
           opticalImageHeight: cachedPage.opticalImageHeight,
           detectedSkewDeg: cachedPage.detectedSkewDeg,
+          ocrEngine: cachedPage.ocrEngine,
         );
+      }
+
+      if (_knownScannedPdfPaths.contains(filePath)) {
+        final directOcrResult = await scannedOcrService.processScannedPage(
+          filePath: filePath,
+          pageIndex: pageIndex,
+          precisionProfile: precisionProfile,
+        );
+        if (directOcrResult.blocks.isNotEmpty) {
+          return PipelinePageResult(
+            blocks: directOcrResult.blocks,
+            hasNonLatinOrVisualWarning:
+                directOcrResult.hasNonLatinOrVisualWarning,
+            ocrReviewReport: directOcrResult.ocrReviewReport,
+            ocrConfidence: directOcrResult.ocrConfidence,
+            wordBoxes: directOcrResult.wordBoxes,
+            opticalAlphaMaskPath: directOcrResult.opticalAlphaMaskPath,
+            opticalWordBlobs: directOcrResult.opticalWordBlobs,
+            opticalImageWidth: directOcrResult.opticalImageWidth,
+            opticalImageHeight: directOcrResult.opticalImageHeight,
+            detectedSkewDeg: directOcrResult.detectedSkewDeg,
+            ocrEngine: directOcrResult.ocrEngine,
+          );
+        }
       }
 
       final bytes = await _getPdfBytes(file, filePath);
@@ -152,11 +209,20 @@ class SmartReflowPipeline {
 
       // EĞER DİJİTAL METİN AKIŞI YOKSA VEYA GÖMÜLÜ OCR KATMANI KİRLİ/BOZUKSA -> TARANMIŞ PDF OCR SERVİSİNİ TETİKLE
       if (isEmptyDigitalText || isDirtyEmbeddedOcr) {
+        final nextStreak = (_scannedPageStreakByFile[filePath] ?? 0) + 1;
+        _scannedPageStreakByFile[filePath] = nextStreak;
+        if (nextStreak >= 2) {
+          _knownScannedPdfPaths.add(filePath);
+          if (_knownScannedPdfPaths.length > 8) {
+            _knownScannedPdfPaths.remove(_knownScannedPdfPaths.first);
+          }
+        }
         final ocrResult = await scannedOcrService.processScannedPage(
           filePath: filePath,
           pageIndex: pageIndex,
           originalPageWidth: analysis.pageWidth,
           originalPageHeight: analysis.pageHeight,
+          precisionProfile: precisionProfile,
         );
 
         if (isEmptyDigitalText || ocrResult.blocks.isNotEmpty) {
@@ -171,9 +237,12 @@ class SmartReflowPipeline {
             opticalImageWidth: ocrResult.opticalImageWidth,
             opticalImageHeight: ocrResult.opticalImageHeight,
             detectedSkewDeg: ocrResult.detectedSkewDeg,
+            ocrEngine: ocrResult.ocrEngine,
           );
         }
       }
+
+      _scannedPageStreakByFile[filePath] = 0;
 
       await OcrProofreaderEngine.ensureInitialized();
 
@@ -233,10 +302,45 @@ class SmartReflowPipeline {
         unhealedRawText: rawExtractedText,
       );
 
+      // Gömülü metin katmanında bilinmeyen kelime oranı yüksekse (>= %22) ve Paddle ONNX hazırsa otomatik AI OCR'a yükselt
+      if (proofread.report.totalWordsScanned >= 25 &&
+          (proofread.report.suggestionCount /
+                  proofread.report.totalWordsScanned) >=
+              0.22 &&
+          !kIsWeb &&
+          Platform.isAndroid &&
+          await PaddleOcrModelManager.instance.areAllModelsReady()) {
+        final upgradedResult = await scannedOcrService.processScannedPage(
+          filePath: filePath,
+          pageIndex: pageIndex,
+          originalPageWidth: analysis.pageWidth,
+          originalPageHeight: analysis.pageHeight,
+          bypassCache: true,
+          precisionProfile: precisionProfile,
+        );
+        if (upgradedResult.blocks.isNotEmpty) {
+          return PipelinePageResult(
+            blocks: upgradedResult.blocks,
+            hasNonLatinOrVisualWarning:
+                upgradedResult.hasNonLatinOrVisualWarning,
+            ocrReviewReport: upgradedResult.ocrReviewReport,
+            ocrConfidence: upgradedResult.ocrConfidence,
+            wordBoxes: upgradedResult.wordBoxes,
+            opticalAlphaMaskPath: upgradedResult.opticalAlphaMaskPath,
+            opticalWordBlobs: upgradedResult.opticalWordBlobs,
+            opticalImageWidth: upgradedResult.opticalImageWidth,
+            opticalImageHeight: upgradedResult.opticalImageHeight,
+            detectedSkewDeg: upgradedResult.detectedSkewDeg,
+            ocrEngine: upgradedResult.ocrEngine,
+          );
+        }
+      }
+
       return PipelinePageResult(
         blocks: proofread.blocks,
         hasNonLatinOrVisualWarning: hasNonLatin,
         ocrReviewReport: proofread.report,
+        ocrEngine: 'digital',
       );
     } catch (e) {
       debugPrint('SmartReflowPipeline error: $e');
@@ -388,7 +492,9 @@ class SmartReflowPipeline {
             fontSize: bounds.height > 0 ? bounds.height : 12.0,
           ));
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('SmartReflowPipeline layout line extract warning: $e');
+      }
 
       // Sayfada dipnot referansı ("[9]", "(9)", "⁹" vb.) varsa aynı sayfada ve komşu/bölüm sonu sayfalarında dipnot metnini ara
       final crossPageFootnotes = <String, String>{};
@@ -452,7 +558,9 @@ class SmartReflowPipeline {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('SmartReflowPipeline cross-page footnote warning: $e');
+      }
 
       doc.dispose();
 

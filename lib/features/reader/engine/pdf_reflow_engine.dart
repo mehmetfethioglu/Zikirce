@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import '../domain/content_block.dart';
+import '../domain/ocr_precision_profile.dart';
 import '../domain/reading_mode_hysteresis.dart';
 import '../services/native_document_restorer.dart';
 import 'ocr_proofreader_engine.dart';
@@ -27,6 +28,7 @@ class ReflowPageData {
   final int opticalImageWidth;
   final int opticalImageHeight;
   final double detectedSkewDeg;
+  final String ocrEngine;
 
   ReflowPageData({
     required this.pageNumber,
@@ -48,6 +50,7 @@ class ReflowPageData {
     this.opticalImageWidth = 0,
     this.opticalImageHeight = 0,
     this.detectedSkewDeg = 0.0,
+    this.ocrEngine = 'digital',
   });
 
   ReflowPageData copyWith({
@@ -70,6 +73,7 @@ class ReflowPageData {
     int? opticalImageWidth,
     int? opticalImageHeight,
     double? detectedSkewDeg,
+    String? ocrEngine,
   }) {
     return ReflowPageData(
       pageNumber: pageNumber ?? this.pageNumber,
@@ -92,6 +96,7 @@ class ReflowPageData {
       opticalImageWidth: opticalImageWidth ?? this.opticalImageWidth,
       opticalImageHeight: opticalImageHeight ?? this.opticalImageHeight,
       detectedSkewDeg: detectedSkewDeg ?? this.detectedSkewDeg,
+      ocrEngine: ocrEngine ?? this.ocrEngine,
     );
   }
 }
@@ -107,7 +112,12 @@ class PdfReflowEngine {
   });
 
   /// PDF sayfasından akıllı metin, glif onarımı, 300 DPI kesit kırpıcı ve dipnotları ayrıştırır.
-  Future<ReflowPageData> extractPage(String filePath, int pageIndex) async {
+  Future<ReflowPageData> extractPage(
+    String filePath,
+    int pageIndex, {
+    bool forceAiOcr = false,
+    OcrPrecisionProfile? precisionProfile,
+  }) async {
     // YALNIZCA sanal / örnek kitaplar (sample://) için yerleşik veri üret
     if (filePath.startsWith('sample://')) {
       return _generateSamplePage(filePath, pageIndex);
@@ -123,6 +133,8 @@ class PdfReflowEngine {
       final pipelineResult = await pipeline.processPageDetailed(
         filePath: filePath,
         pageIndex: pageIndex,
+        forceAiOcr: forceAiOcr,
+        precisionProfile: precisionProfile,
       );
       final contentBlocks = pipelineResult.blocks;
       final hasNonLatinWarning = pipelineResult.hasNonLatinOrVisualWarning;
@@ -211,6 +223,7 @@ class PdfReflowEngine {
         opticalImageWidth: pipelineResult.opticalImageWidth,
         opticalImageHeight: pipelineResult.opticalImageHeight,
         detectedSkewDeg: pipelineResult.detectedSkewDeg,
+        ocrEngine: pipelineResult.ocrEngine,
       );
     } catch (e) {
       debugPrint('PdfReflowEngine extraction exception: $e');

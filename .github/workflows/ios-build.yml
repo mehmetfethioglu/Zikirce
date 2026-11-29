@@ -30,6 +30,8 @@ jobs:
       APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
       APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
       APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
+      BETA_REVIEW_CONTACT_EMAIL: ${{ secrets.BETA_REVIEW_CONTACT_EMAIL }}
+      BETA_REVIEW_CONTACT_PHONE: ${{ secrets.BETA_REVIEW_CONTACT_PHONE }}
 
     steps:
       - name: Install PyJWT, Cryptography & Requests
@@ -110,6 +112,8 @@ jobs:
       APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
       APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
       APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
+      BETA_REVIEW_CONTACT_EMAIL: ${{ secrets.BETA_REVIEW_CONTACT_EMAIL }}
+      BETA_REVIEW_CONTACT_PHONE: ${{ secrets.BETA_REVIEW_CONTACT_PHONE }}
       BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
       P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
 
@@ -157,6 +161,7 @@ jobs:
           APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
           BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
           P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          TAHRIR_ADMOB_IOS_REWARDED_ID: ${{ secrets.TAHRIR_ADMOB_IOS_REWARDED_ID }}
           FLUTTER_ROOT: ${{ env.FLUTTER_ROOT }}
           APP_EXISTS: ${{ needs.register-bundle-id.outputs.app_exists }}
         run: |
@@ -186,6 +191,8 @@ jobs:
       APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
       APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
       APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
+      BETA_REVIEW_CONTACT_EMAIL: ${{ secrets.BETA_REVIEW_CONTACT_EMAIL }}
+      BETA_REVIEW_CONTACT_PHONE: ${{ secrets.BETA_REVIEW_CONTACT_PHONE }}
 
     steps:
       - name: 1. Checkout repository
@@ -231,6 +238,8 @@ jobs:
       APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
       APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
       APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
+      BETA_REVIEW_CONTACT_EMAIL: ${{ secrets.BETA_REVIEW_CONTACT_EMAIL }}
+      BETA_REVIEW_CONTACT_PHONE: ${{ secrets.BETA_REVIEW_CONTACT_PHONE }}
 
     steps:
       - name: 1. Checkout repository
@@ -263,7 +272,8 @@ jobs:
           PRIVACY_URL = "https://mehmetfethioglu.github.io/tahrir-indir/privacy.html"
           SUPPORT_URL = "https://mehmetfethioglu.github.io/tahrir-indir/support.html"
           MARKETING_URL = "https://mehmetfethioglu.github.io/tahrir-indir/"
-          CONTACT_EMAIL = "akarbilisimteknolojileri@gmail.com"
+          CONTACT_EMAIL = os.environ.get("BETA_REVIEW_CONTACT_EMAIL", "").strip() or "akarbilisimteknolojileri@gmail.com"
+          CONTACT_PHONE = os.environ.get("BETA_REVIEW_CONTACT_PHONE", "").strip()
 
           pubspec_txt = pathlib.Path("pubspec.yaml").read_text(encoding="utf-8")
           m_ver = re.search(r"^version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)", pubspec_txt, re.MULTILINE)
@@ -501,6 +511,14 @@ jobs:
           bard_r = requests.get(f"{BASE}/apps/{app_id}/betaAppReviewDetail", headers=make_headers(), timeout=30)
           if bard_r.status_code == 200 and bard_r.json().get("data"):
               bard_id = bard_r.json()["data"]["id"]
+              review_attrs = {
+                  "contactEmail": CONTACT_EMAIL,
+                  "contactFirstName": "Mehmet",
+                  "contactLastName": "Akar",
+                  "demoAccountRequired": False,
+              }
+              if CONTACT_PHONE:
+                  review_attrs["contactPhone"] = CONTACT_PHONE
               requests.patch(
                   f"{BASE}/betaAppReviewDetails/{bard_id}",
                   headers=make_headers(),
@@ -508,13 +526,7 @@ jobs:
                       "data": {
                           "type": "betaAppReviewDetails",
                           "id": bard_id,
-                          "attributes": {
-                              "contactEmail": CONTACT_EMAIL,
-                              "contactFirstName": "Mehmet",
-                              "contactLastName": "Akar",
-                              "contactPhone": "+905459592179",
-                              "demoAccountRequired": False,
-                          },
+                          "attributes": review_attrs,
                       }
                   },
                   timeout=30,

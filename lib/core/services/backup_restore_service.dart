@@ -1,60 +1,88 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../data/datasources/database_helper.dart';
+import '../constants/app_constants.dart';
 import '../errors/app_error.dart';
+import 'app_preferences.dart';
 
 class BackupRestoreSummary {
   final int booksRestored;
   final int highlightsRestored;
   final int sessionsRestored;
+  final int footnotesRestored;
+  final int missingLocalFiles;
   final String filePath;
 
   const BackupRestoreSummary({
     this.booksRestored = 0,
     this.highlightsRestored = 0,
     this.sessionsRestored = 0,
+    this.footnotesRestored = 0,
+    this.missingLocalFiles = 0,
     this.filePath = '',
   });
 
-  int get totalItems => booksRestored + highlightsRestored + sessionsRestored;
+  int get totalItems =>
+      booksRestored + highlightsRestored + sessionsRestored + footnotesRestored;
 }
 
 class BackupRestoreService {
   static const String speedReadingPrefsKey = 'tahrir_speed_reading_progress_v1';
 
   final DatabaseHelper? dbHelper;
+  final AppPreferences? appPreferences;
 
-  const BackupRestoreService({this.dbHelper});
+  const BackupRestoreService({this.dbHelper, this.appPreferences});
 
   DatabaseHelper get _db => dbHelper ?? DatabaseHelper.instance;
+  AppPreferences get _prefs => appPreferences ?? AppPreferences();
 
-  /// Tüm kitap üstverilerini, alt çizili notları, okuma oturumlarını, alışkanlık profilini
-  /// ve hızlı okuma ilerlemesini tek bir JSON metni olarak üretir.
+  /// Tüm kitap üstverilerini, alt çizili notları, dipnotları, okuma oturumlarını,
+  /// alışkanlık profilini, okuyucu ayarlarını ve hızlı okuma ilerlemesini JSON olarak üretir.
   Future<Result<String>> buildBackupJsonString() async {
     try {
       final db = await _db.database;
       final books = await db.query('books');
       final highlights = await db.query('highlights');
+      final footnotes = await db.query('footnotes');
       final readingSessions = await db.query('reading_sessions');
       final habitProfiles = await db.query('habit_profiles');
 
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await _prefs.instance;
       final speedReadingRaw = prefs.getString(speedReadingPrefsKey);
+      final readerSettings = <String, dynamic>{
+        if (prefs.getInt(AppConstants.keyActiveTheme) != null)
+          'active_theme': prefs.getInt(AppConstants.keyActiveTheme),
+        if (prefs.getInt(AppConstants.keyThemeMode) != null)
+          'theme_mode': prefs.getInt(AppConstants.keyThemeMode),
+        if (prefs.getInt(AppConstants.keyActiveFont) != null)
+          'active_font': prefs.getInt(AppConstants.keyActiveFont),
+        if (prefs.getDouble(AppConstants.keyFontSize) != null)
+          'font_size': prefs.getDouble(AppConstants.keyFontSize),
+        if (prefs.getDouble(AppConstants.keyLineHeight) != null)
+          'line_height': prefs.getDouble(AppConstants.keyLineHeight),
+        if (prefs.getDouble(AppConstants.keySidePadding) != null)
+          'side_padding': prefs.getDouble(AppConstants.keySidePadding),
+        if (prefs.getBool(AppConstants.keyBionicReading) != null)
+          'bionic_reading': prefs.getBool(AppConstants.keyBionicReading),
+      };
 
       final payload = <String, dynamic>{
-        'schema_version': 1,
+        'schema_version': 2,
         'app': 'Tahrir',
         'exported_at': DateTime.now().toIso8601String(),
         'books': books,
         'highlights': highlights,
+        'footnotes': footnotes,
         'reading_sessions': readingSessions,
         'habit_profiles': habitProfiles,
+        'reader_settings': readerSettings,
         'speed_reading_progress': speedReadingRaw,
       };
 
@@ -92,8 +120,8 @@ class BackupRestoreService {
             [XFile(backupFile.path)],
             subject: 'Tahrir Kütüphane ve Not Yedeği ($stamp)',
           );
-        } catch (_) {
-          // Masaüstü / test ortamlarında paylaşım desteklenmiyorsa dosya yolu yeterlidir
+        } catch (e) {
+          debugPrint('BackupRestoreService share warning: $e');
         }
       }
 
@@ -190,12 +218,16 @@ class BackupRestoreService {
       try {
         final docsDir = await getApplicationDocumentsDirectory();
         safeBooksDirPath = p.normalize(p.join(docsDir.path, 'tahrir_books'));
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('BackupRestoreService docsDir resolution warning: $e');
+      }
 
       final db = await _db.database;
       int restoredBooks = 0;
       int restoredHighlights = 0;
       int restoredSessions = 0;
+      int restoredFootnotes = 0;
+      int missingLocalFiles = 0;
       final nowIso = DateTime.now().toIso8601String();
 
       await db.transaction((txn) async {
@@ -221,6 +253,9 @@ class BackupRestoreService {
                 p.isWithin(safeBooksDirPath, p.normalize(rawFilePath));
             if (!isSamplePath && !isAllowedLocalPath) {
               continue;
+            }
+            if (isAllowedLocalPath && !await File(rawFilePath).exists()) {
+              missingLocalFiles++;
             }
 
             final rawFormat = (map['format'] ?? 'pdf').toString().toLowerCase();
@@ -425,7 +460,89 @@ class BackupRestoreService {
             });
           }
         }
+
+        final existingFootnotes = await txn.query('footnotes');
+        final footnotesList = decoded['footnotes'];
+        if (footnotesList is List) {
+          for (final item in footnotesList.take(5000)) {
+            if (item is! Map) continue;
+            final map = Map<String, dynamic>.from(item);
+            final rawBookId = ((map['book_id'] as num?)?.toInt() ?? 1).clamp(1, 1000000);
+            final targetBookId = bookIdMap[rawBookId] ?? rawBookId;
+            final pageNum = ((map['page_number'] as num?)?.toInt() ?? 1).clamp(1, 50000);
+            final anchorKey = (map['anchor_key'] ?? '').toString().trim();
+            final content = (map['footnote_content'] ?? '').toString().trim();
+            if (anchorKey.isEmpty || content.isEmpty) continue;
+
+            final alreadyExists = existingFootnotes.any(
+              (ef) =>
+                  ef['book_id'] == targetBookId &&
+                  ef['page_number'] == pageNum &&
+                  ef['anchor_key'] == anchorKey,
+            );
+            if (!alreadyExists) {
+              await txn.insert('footnotes', {
+                'book_id': targetBookId,
+                'page_number': pageNum,
+                'anchor_key': anchorKey.length > 64 ? anchorKey.substring(0, 64) : anchorKey,
+                'footnote_content': content.length > 5000 ? content.substring(0, 5000) : content,
+              });
+              restoredFootnotes++;
+            }
+          }
+        }
       });
+
+      final readerSettings = decoded['reader_settings'];
+      if (readerSettings is Map) {
+        try {
+          final prefs = await _prefs.instance;
+          if (readerSettings['active_theme'] is num) {
+            await prefs.setInt(
+              AppConstants.keyActiveTheme,
+              (readerSettings['active_theme'] as num).toInt(),
+            );
+          }
+          if (readerSettings['theme_mode'] is num) {
+            await prefs.setInt(
+              AppConstants.keyThemeMode,
+              (readerSettings['theme_mode'] as num).toInt(),
+            );
+          }
+          if (readerSettings['active_font'] is num) {
+            await prefs.setInt(
+              AppConstants.keyActiveFont,
+              (readerSettings['active_font'] as num).toInt(),
+            );
+          }
+          if (readerSettings['font_size'] is num) {
+            await prefs.setDouble(
+              AppConstants.keyFontSize,
+              (readerSettings['font_size'] as num).toDouble().clamp(12.0, 32.0),
+            );
+          }
+          if (readerSettings['line_height'] is num) {
+            await prefs.setDouble(
+              AppConstants.keyLineHeight,
+              (readerSettings['line_height'] as num).toDouble().clamp(1.2, 2.4),
+            );
+          }
+          if (readerSettings['side_padding'] is num) {
+            await prefs.setDouble(
+              AppConstants.keySidePadding,
+              (readerSettings['side_padding'] as num).toDouble().clamp(8.0, 48.0),
+            );
+          }
+          if (readerSettings['bionic_reading'] is bool) {
+            await prefs.setBool(
+              AppConstants.keyBionicReading,
+              readerSettings['bionic_reading'] as bool,
+            );
+          }
+        } catch (e) {
+          debugPrint('BackupRestoreService reader_settings warning: $e');
+        }
+      }
 
       final speedReadingRaw = decoded['speed_reading_progress'];
       if (speedReadingRaw is String &&
@@ -434,10 +551,12 @@ class BackupRestoreService {
         try {
           final parsedSr = jsonDecode(speedReadingRaw);
           if (parsedSr is Map<String, dynamic>) {
-            final prefs = await SharedPreferences.getInstance();
+            final prefs = await _prefs.instance;
             await prefs.setString(speedReadingPrefsKey, speedReadingRaw);
           }
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('BackupRestoreService speedReadingRaw parse warning: $e');
+        }
       }
 
       return Result.success(
@@ -445,6 +564,8 @@ class BackupRestoreService {
           booksRestored: restoredBooks,
           highlightsRestored: restoredHighlights,
           sessionsRestored: restoredSessions,
+          footnotesRestored: restoredFootnotes,
+          missingLocalFiles: missingLocalFiles,
           filePath: sourcePath,
         ),
       );
@@ -457,5 +578,5 @@ class BackupRestoreService {
 }
 
 final backupRestoreServiceProvider = Provider<BackupRestoreService>((ref) {
-  return const BackupRestoreService();
+  return BackupRestoreService(appPreferences: ref.watch(appPreferencesProvider));
 });

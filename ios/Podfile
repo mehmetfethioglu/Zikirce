@@ -29,6 +29,8 @@ target 'Runner' do
   use_frameworks! :linkage => :static
   use_modular_headers!
 
+  pod 'tahrir_ocr_native', :path => '../native/tahrir_ocr_native'
+  pod 'onnxruntime-objc', '~> 1.22.0'
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths

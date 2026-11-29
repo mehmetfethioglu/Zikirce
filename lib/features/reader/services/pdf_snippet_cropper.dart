@@ -212,7 +212,9 @@ class PdfSnippetCropper {
     try {
       final file = File(params.outputPath);
       file.writeAsBytesSync(pngBytes, flush: true);
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('PdfSnippetCropper write cache warning: $e');
+    }
 
     return pngBytes;
   }

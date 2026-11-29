@@ -128,15 +128,15 @@ platform :ios do
     end
 
     changelog_text = <<~CHANGELOG
-      Tahrir v1.15.0 (Build 21) TestFlight Sürümü:
-      • Çift Modlu Eski PDF Restorasyonu (Akış / Baskı / PDF): C++ Sauvola, ±5° Deskew, şeffaf Baskı Akışı ve 300 DPI uzun-basma Büyüteç.
-      • Cihaz İçi Hibrit OCR: iOS Apple Vision (TR/AR/EN) ve Zemberek ile yüksek doğruluklu satır & Arapça çözümlemesi.
-      • Tahrir Pro & Banner'sız Esnek Erişim: Kurulumda 24 saat Pro denemesi, kapatılabilir karşılama, ücretsiz PDF + Günlük Seri ve 3 ödüllü reklamla 24 saat Pro.
+      Tahrir v1.16.0 (Build 22) TestFlight Sürümü:
+      • Yüksek Hassasiyetli Hibrit OCR (Faz 1–3): Dengeli / Yüksek Hassasiyet profili, tek tıkla Derin Tashih ve çevrimdışı Apple Vision / Tesseract 5 ikinci görüş doğrulaması.
+      • Hatasız Sayfa & Sütun Sıralama: NMS çiftleme temizliği, yoğunluk korumalı çift sütun tespiti ve görsel satır-bant X sıralamasıyla sayfa kaymaları giderildi.
+      • Adaptif Deskew & Modüler Mimari: Eğik taramalarda otomatik düzeltme ve 120 FPS okuma akışı için modülerleştirilmiş okuyucu motoru.
 
-      Tahrir v1.15.0 (Build 21) TestFlight:
-      • Dual-Mode Old PDF Restoration (Flow / Print / PDF): C++ Sauvola, ±5° Deskew, theme-tinted Optical Reflow, and 300 DPI long-press peek.
-      • On-Device Hybrid OCR: iOS Apple Vision (TR/AR/EN) + Zemberek for high-accuracy Turkish & Arabic line recovery.
-      • Tahrir Pro & Banner-Free Access: 24h Pro trial on install, dismissible prompt, free PDF + Streak basics, and 3 rewarded ads for 24h Pro.
+      Tahrir v1.16.0 (Build 22) TestFlight:
+      • High-Precision Hybrid OCR (Phases 1–3): Balanced / High Precision modes, one-tap Deep Re-Scan, and on-device Apple Vision / Tesseract 5 second-opinion verification.
+      • Accurate Reading Order: NMS deduplication, density-guarded 2-column detection, and visual row-band X-sorting fix scrambled pages.
+      • Adaptive Deskew & Modular Architecture: Automatic skew correction for tilted scans and a modularized reader pipeline for smooth 120 FPS reading.
     CHANGELOG
 
     if ENV["APP_EXISTS"].to_s.strip == "false"

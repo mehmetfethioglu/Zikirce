@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../constants/app_constants.dart';
+import '../services/app_preferences.dart';
 import 'app_colors.dart';
 import 'app_typography.dart';
 
@@ -46,8 +46,11 @@ class ReaderThemeState {
 }
 
 class ReaderThemeNotifier extends StateNotifier<ReaderThemeState> {
-  ReaderThemeNotifier()
-      : super(const ReaderThemeState(
+  final AppPreferences _appPrefs;
+
+  ReaderThemeNotifier([AppPreferences? appPreferences])
+      : _appPrefs = appPreferences ?? AppPreferences(),
+        super(const ReaderThemeState(
           preset: TahrirThemePreset.parchment,
           themeMode: ThemeMode.system,
           fontFamily: TahrirFontFamily.literata,
@@ -61,7 +64,7 @@ class ReaderThemeNotifier extends StateNotifier<ReaderThemeState> {
 
   Future<void> _loadFromPreferences() async {
     try {
-      final prefs = await SharedPreferences.getInstance();
+      final prefs = await _appPrefs.instance;
       final presetIndex = prefs.getInt(AppConstants.keyActiveTheme) ?? 0;
       final themeModeIndex = prefs.getInt(AppConstants.keyThemeMode) ?? 0;
       final fontIndex = prefs.getInt(AppConstants.keyActiveFont) ?? 0;
@@ -79,53 +82,48 @@ class ReaderThemeNotifier extends StateNotifier<ReaderThemeState> {
         sideMargin: sideMargin,
         bionicReadingEnabled: bionic,
       );
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('ReaderThemeNotifier._loadFromPreferences error: $e');
+    }
   }
 
   Future<void> setPreset(TahrirThemePreset preset) async {
     state = state.copyWith(preset: preset);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(AppConstants.keyActiveTheme, preset.index);
+    await _appPrefs.setInt(AppConstants.keyActiveTheme, preset.index);
   }
 
   Future<void> setThemeMode(ThemeMode mode) async {
     state = state.copyWith(themeMode: mode);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(AppConstants.keyThemeMode, mode.index);
+    await _appPrefs.setInt(AppConstants.keyThemeMode, mode.index);
   }
 
   Future<void> setFontFamily(TahrirFontFamily font) async {
     state = state.copyWith(fontFamily: font);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setInt(AppConstants.keyActiveFont, font.index);
+    await _appPrefs.setInt(AppConstants.keyActiveFont, font.index);
   }
 
   Future<void> setFontSize(double size) async {
     state = state.copyWith(fontSize: size.clamp(12.0, 32.0));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(AppConstants.keyFontSize, state.fontSize);
+    await _appPrefs.setDouble(AppConstants.keyFontSize, state.fontSize);
   }
 
   Future<void> setLineHeight(double height) async {
     state = state.copyWith(lineHeight: height.clamp(1.2, 2.4));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(AppConstants.keyLineHeight, state.lineHeight);
+    await _appPrefs.setDouble(AppConstants.keyLineHeight, state.lineHeight);
   }
 
   Future<void> setSideMargin(double margin) async {
     state = state.copyWith(sideMargin: margin.clamp(8.0, 48.0));
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(AppConstants.keySidePadding, state.sideMargin);
+    await _appPrefs.setDouble(AppConstants.keySidePadding, state.sideMargin);
   }
 
   Future<void> toggleBionicReading() async {
     final next = !state.bionicReadingEnabled;
     state = state.copyWith(bionicReadingEnabled: next);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(AppConstants.keyBionicReading, next);
+    await _appPrefs.setBool(AppConstants.keyBionicReading, next);
   }
 }
 
 final readerThemeProvider = StateNotifierProvider<ReaderThemeNotifier, ReaderThemeState>((ref) {
-  return ReaderThemeNotifier();
+  return ReaderThemeNotifier(ref.watch(appPreferencesProvider));
 });

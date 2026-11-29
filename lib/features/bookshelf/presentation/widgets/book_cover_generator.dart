@@ -47,7 +47,7 @@ class BookCoverGenerator extends StatelessWidget {
             offset: Offset(2, 3),
           ),
         ],
-        border: Border.all(color: accent.withOpacity(0.4), width: 1.5),
+        border: Border.all(color: accent.withValues(alpha: 0.4), width: 1.5),
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
@@ -57,7 +57,7 @@ class BookCoverGenerator extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
               decoration: BoxDecoration(
-                border: Border.all(color: accent.withOpacity(0.6)),
+                border: Border.all(color: accent.withValues(alpha: 0.6)),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(

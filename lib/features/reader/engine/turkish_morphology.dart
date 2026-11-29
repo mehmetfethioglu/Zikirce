@@ -54,6 +54,12 @@ abstract final class TurkishMorphology {
     'iken',
   };
 
+  static const Set<String> _distributiveNumerals = <String>{
+    'birer', 'ikişer', 'üçer', 'dörder', 'beşer', 'altışar', 'yedişer',
+    'sekizer', 'dokuzar', 'onar', 'yirmişer', 'otuzar', 'kırkar', 'ellişer',
+    'altmışar', 'yetmişer', 'seksener', 'doksanar', 'yüzer', 'biner',
+  };
+
   static const List<_Suffix> _suffixes = [
     // ── İsimden isim yapım ekleri (katman 0) ──
     _Suffix('lIk', _Cat.n, _Cat.n, 0, 0),
@@ -66,7 +72,6 @@ abstract final class TurkishMorphology {
     _Suffix('DAş', _Cat.n, _Cat.n, 0, 0),
     _Suffix('sAl', _Cat.n, _Cat.n, 0, 0),
     _Suffix('(I)ncI', _Cat.n, _Cat.n, 0, 0),
-    _Suffix('(ş)Ar', _Cat.n, _Cat.n, 0, 0),
     _Suffix('(I)msI', _Cat.n, _Cat.n, 0, 0),
     _Suffix('ki', _Cat.n, _Cat.n, 0, 3),
     _Suffix('kü', _Cat.n, _Cat.n, 0, 3),
@@ -264,6 +269,7 @@ abstract final class TurkishMorphology {
     if (!RegExp(r'^[a-zçğıöşü]+$').hasMatch(plain)) {
       result = false;
     } else if (_copulaForms.contains(plain) ||
+        _distributiveNumerals.contains(plain) ||
         _extraWords.contains(plain) ||
         _nouns!.contains(plain) ||
         _verbs!.contains(plain)) {
@@ -286,7 +292,12 @@ abstract final class TurkishMorphology {
     final voicedForm = boundOk ? _voicedFormOf(word) : null;
     if (wantN) {
       final mustVoice = voicedForm != null && _voicedNominal!.contains(voicedForm);
-      if (!mustVoice && (_nouns!.contains(word) || _extraWords.contains(word))) return true;
+      if (!mustVoice &&
+          (_nouns!.contains(word) ||
+              _distributiveNumerals.contains(word) ||
+              _extraWords.contains(word))) {
+        return true;
+      }
       // Eski imlâda yumuşamış yazım (kitab, mektub, kalb) ek almadan da kabul edilir
       if (_voicedNominal!.contains(word)) return true;
       if (boundOk && _boundNominal!.contains(word)) return true;
