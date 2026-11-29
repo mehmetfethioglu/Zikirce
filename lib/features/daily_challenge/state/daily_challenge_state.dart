@@ -1,0 +1,107 @@
+import 'package:flutter/foundation.dart';
+
+import '../../../data/models/daily_challenge_models.dart';
+
+enum LetterNodeStatus { upcoming, active, correct, passed, wrong }
+
+@immutable
+class DailyChallengeState {
+  const DailyChallengeState({
+    required this.dateKey,
+    required this.questions,
+    required this.statuses,
+    required this.activeIndex,
+    required this.lap,
+    required this.remainingSeconds,
+    required this.maxSeconds,
+    required this.isRevealing,
+    required this.revealedAnswerDisplay,
+    required this.revealedMeaning,
+    required this.revealedWasCorrect,
+    required this.combo,
+    required this.bestCombo,
+    required this.isFinished,
+    required this.earnedCoins,
+    required this.alreadyCompletedToday,
+    this.elapsedMs = 0,
+  });
+
+  final String dateKey;
+  final List<DailyQuestionItem> questions;
+  final List<LetterNodeStatus> statuses;
+  final int activeIndex;
+  final int lap;
+  final double remainingSeconds;
+  final double maxSeconds;
+  final bool isRevealing;
+  final String? revealedAnswerDisplay;
+  final String? revealedMeaning;
+  final bool? revealedWasCorrect;
+  final int combo;
+  final int bestCombo;
+  final bool isFinished;
+  final int earnedCoins;
+  final bool alreadyCompletedToday;
+  final int elapsedMs;
+
+  DailyQuestionItem get activeQuestion => questions[activeIndex];
+
+  int get correctCount =>
+      statuses.where((s) => s == LetterNodeStatus.correct).length;
+
+  int get passedCount =>
+      statuses.where((s) => s == LetterNodeStatus.passed).length;
+
+  int get wrongCount =>
+      statuses.where((s) => s == LetterNodeStatus.wrong).length;
+
+  String get rankTitle {
+    final score = correctCount;
+    if (score >= 25) return 'Allâme';
+    if (score >= 20) return 'Mütefekkir';
+    if (score >= 14) return 'Kâtip';
+    return 'Mübtedî';
+  }
+
+  DailyChallengeState copyWith({
+    List<LetterNodeStatus>? statuses,
+    int? activeIndex,
+    int? lap,
+    double? remainingSeconds,
+    double? maxSeconds,
+    bool? isRevealing,
+    String? revealedAnswerDisplay,
+    String? revealedMeaning,
+    bool? revealedWasCorrect,
+    bool clearReveal = false,
+    int? combo,
+    int? bestCombo,
+    bool? isFinished,
+    int? earnedCoins,
+    int? elapsedMs,
+  }) {
+    return DailyChallengeState(
+      dateKey: dateKey,
+      questions: questions,
+      statuses: statuses ?? this.statuses,
+      activeIndex: activeIndex ?? this.activeIndex,
+      lap: lap ?? this.lap,
+      remainingSeconds: remainingSeconds ?? this.remainingSeconds,
+      maxSeconds: maxSeconds ?? this.maxSeconds,
+      isRevealing: isRevealing ?? this.isRevealing,
+      revealedAnswerDisplay: clearReveal
+          ? null
+          : (revealedAnswerDisplay ?? this.revealedAnswerDisplay),
+      revealedMeaning:
+          clearReveal ? null : (revealedMeaning ?? this.revealedMeaning),
+      revealedWasCorrect:
+          clearReveal ? null : (revealedWasCorrect ?? this.revealedWasCorrect),
+      combo: combo ?? this.combo,
+      bestCombo: bestCombo ?? this.bestCombo,
+      isFinished: isFinished ?? this.isFinished,
+      earnedCoins: earnedCoins ?? this.earnedCoins,
+      alreadyCompletedToday: alreadyCompletedToday,
+      elapsedMs: elapsedMs ?? this.elapsedMs,
+    );
+  }
+}

@@ -1,0 +1,91 @@
+default_platform(:ios)
+
+platform :ios do
+  desc "Build and upload Cühela to Apple TestFlight"
+  lane :beta do
+    api_key = app_store_connect_api_key(
+      key_id: ENV["APP_STORE_KEY_ID"],
+      issuer_id: ENV["APP_STORE_ISSUER_ID"],
+      key_content: ENV["APP_STORE_PRIVATE_KEY"],
+      is_key_content_base64: false,
+      in_house: false
+    )
+
+    keychain_name = "ci_keychain"
+    keychain_password = "temporary_ci_password_123"
+
+    create_keychain(
+      name: keychain_name,
+      password: keychain_password,
+      default_keychain: true,
+      unlock: true,
+      timeout: 3600
+    )
+
+    raw_path = File.expand_path("~/Library/Keychains/#{keychain_name}")
+    keychain_path = File.exist?("#{raw_path}-db") ? "#{raw_path}-db" : raw_path
+
+    if ENV["BUILD_CERTIFICATE_BASE64"] && !ENV["BUILD_CERTIFICATE_BASE64"].strip.empty?
+      require "base64"
+      p12_path = File.expand_path("~/build_cert.p12")
+      File.binwrite(p12_path, Base64.decode64(ENV["BUILD_CERTIFICATE_BASE64"].strip))
+      import_certificate(
+        certificate_path: p12_path,
+        certificate_password: ENV["P12_PASSWORD"] || "",
+        keychain_path: keychain_path,
+        keychain_password: keychain_password,
+        log_output: true
+      )
+      File.delete(p12_path) rescue nil
+    else
+      get_certificates(
+        api_key: api_key,
+        keychain_path: keychain_path,
+        keychain_password: keychain_password
+      )
+    end
+
+    get_provisioning_profile(
+      api_key: api_key,
+      app_identifier: "com.akarworks.cuhela",
+      force: true
+    )
+
+    profile_path = lane_context[SharedValues::SIGH_PROFILE_PATH]
+    profile_data = sh("security cms -D -i '#{profile_path}'")
+    team_id = profile_data[/<key>TeamIdentifier<\/key>\s*<array>\s*<string>([^<]+)<\/string>/m, 1]
+    runner_profile_name = lane_context[SharedValues::SIGH_NAME]
+
+    update_project_team(path: "Runner.xcodeproj", teamid: team_id)
+    update_code_signing_settings(
+      use_automatic_signing: false,
+      path: "Runner.xcodeproj",
+      targets: ["Runner"],
+      team_id: team_id,
+      bundle_identifier: "com.akarworks.cuhela",
+      profile_name: runner_profile_name,
+      code_sign_identity: "Apple Distribution"
+    )
+
+    build_app(
+      workspace: "Runner.xcworkspace",
+      scheme: "Runner",
+      clean: false,
+      export_method: "app-store",
+      output_directory: "../build/ios/ipa",
+      output_name: "Cuhela.ipa",
+      codesigning_identity: "Apple Distribution",
+      export_options: {
+        signingStyle: "manual",
+        provisioningProfiles: { "com.akarworks.cuhela" => runner_profile_name }
+      }
+    )
+
+    upload_to_testflight(
+      api_key: api_key,
+      ipa: "../build/ios/ipa/Cuhela.ipa",
+      skip_waiting_for_build_processing: true,
+      changelog: "Cühela v4.3.0: Yeni paylaşım kartları, profil fotoğrafı, yuvarlak rozetler, sıralama ve Cühela Plus."
+    )
+  end
+end

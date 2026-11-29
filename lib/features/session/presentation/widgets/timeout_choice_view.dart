@@ -1,0 +1,138 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/tactile_game_button.dart';
+import '../../../progress/state/progress_controller.dart';
+import '../../state/session_controller.dart';
+import '../../state/session_state.dart';
+
+class TimeoutChoiceView extends ConsumerWidget {
+  const TimeoutChoiceView({
+    super.key,
+    required this.state,
+    required this.controller,
+  });
+
+  final MultiQuoteSessionState state;
+  final SessionController controller;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
+    final theme = Theme.of(context);
+    final coins =
+        ref.watch(progressControllerProvider.select((s) => s.progress.coins));
+    final found = state.foundWords.length;
+    final total = state.session.targetWordCount;
+    final remaining = (total - found).clamp(0, total);
+    final cost = state.nextExtensionCost;
+    final canAfford = coins >= cost;
+
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+        child: Column(
+          children: [
+            const Spacer(),
+            _TimeoutEmblem(dangerColor: palette.danger),
+            const SizedBox(height: 18),
+            Text(
+              'Süre Doldu!',
+              style: theme.textTheme.headlineLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              '$total kelimeden $found tanesini yakaladın.\nTahtada hâlâ $remaining kelime bekliyor!',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, height: 1.45, color: palette.inkMuted),
+            ),
+            const SizedBox(height: 18),
+            _CoinBalanceChip(coins: coins, palette: palette),
+            const Spacer(),
+            TactileGameButton(
+              expanded: true,
+              color: canAfford ? palette.warm : palette.inkMuted,
+              icon: Icons.more_time_rounded,
+              label: '+${SessionController.extensionSeconds} sn Süre Al ($cost Akçe)',
+              onPressed: () => _onExtendPressed(context, cost),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: controller.enterQuoteGuessPhase,
+                icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+                label: const Text('Bulunanlarla Vecize Tahminine Geç →'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _onExtendPressed(BuildContext context, int cost) async {
+    final ok = await controller.buyTimeExtension();
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Süre uzatmak için $cost Akçe gerekli.')),
+      );
+    }
+  }
+}
+
+class _TimeoutEmblem extends StatelessWidget {
+  const _TimeoutEmblem({required this.dangerColor});
+
+  final Color dangerColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 88,
+      height: 88,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: dangerColor.withValues(alpha: 0.14),
+        border: Border.all(
+          color: dangerColor.withValues(alpha: 0.45),
+          width: 2.5,
+        ),
+      ),
+      child: Icon(Icons.hourglass_bottom_rounded, size: 42, color: dangerColor),
+    );
+  }
+}
+
+class _CoinBalanceChip extends StatelessWidget {
+  const _CoinBalanceChip({required this.coins, required this.palette});
+
+  final int coins;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+      decoration: BoxDecoration(
+        color: palette.warmSoft,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: palette.warm.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.toll_rounded, size: 17, color: palette.warm),
+          const SizedBox(width: 6),
+          Text(
+            'Mevcut Bakiyen: $coins Akçe',
+            style: TextStyle(fontWeight: FontWeight.w800, color: palette.warm),
+          ),
+        ],
+      ),
+    );
+  }
+}

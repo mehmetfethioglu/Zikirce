@@ -1,0 +1,66 @@
+import { handleCorpusFile, handleManifest } from './handlers/content';
+import {
+  handleGetDailyLeaderboard,
+  handleSubmitDailyScore,
+} from './handlers/leaderboard';
+import { handleGetSync, handlePutSync } from './handlers/sync';
+import { CORS_HEADERS, errorResponse, jsonResponse, logError } from './utils';
+
+export default {
+  async fetch(
+    request: Request,
+    env: Env,
+    ctx: ExecutionContext,
+  ): Promise<Response> {
+    if (request.method === 'OPTIONS') {
+      return new Response(null, { status: 204, headers: CORS_HEADERS });
+    }
+
+    const url = new URL(request.url);
+    const path = url.pathname;
+
+    try {
+      if (request.method === 'GET' && path === '/v1/health') {
+        return jsonResponse({
+          ok: true,
+          service: 'cuhela-api',
+          env: env.APP_ENV ?? 'production',
+          timestamp: new Date().toISOString(),
+        });
+      }
+
+      if (request.method === 'GET' && path === '/v1/content/manifest') {
+        return await handleManifest(request, env, ctx);
+      }
+
+      if (request.method === 'GET' && path.startsWith('/v1/content/corpus/')) {
+        const fileName = path.slice('/v1/content/corpus/'.length);
+        return await handleCorpusFile(request, env, ctx, fileName);
+      }
+
+      if (path === '/v1/sync' && request.method === 'PUT') {
+        return await handlePutSync(request, env);
+      }
+
+      if (path === '/v1/sync' && request.method === 'GET') {
+        return await handleGetSync(request, env);
+      }
+
+      if (path === '/v1/daily/score' && request.method === 'POST') {
+        return await handleSubmitDailyScore(request, env);
+      }
+
+      if (path === '/v1/daily/leaderboard' && request.method === 'GET') {
+        return await handleGetDailyLeaderboard(request, env);
+      }
+
+      return errorResponse('NOT_FOUND', 'Route not found', 404);
+    } catch (error) {
+      logError('unhandled_worker_error', error, {
+        method: request.method,
+        path,
+      });
+      return errorResponse('INTERNAL_ERROR', 'Internal server error', 500);
+    }
+  },
+} satisfies ExportedHandler<Env>;

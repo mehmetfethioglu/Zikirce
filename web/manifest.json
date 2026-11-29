@@ -1,11 +1,11 @@
 {
-    "name": "lugat",
-    "short_name": "lugat",
+    "name": "Cühela",
+    "short_name": "Cühela",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#1C1F26",
+    "theme_color": "#1C1F26",
+    "description": "Cehaletten hikmete: Türkçe kelime, vecize ve edebiyat oyunu.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

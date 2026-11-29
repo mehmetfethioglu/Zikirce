@@ -1,0 +1,285 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/tactile_game_button.dart';
+import '../../../../data/models/daily_challenge_models.dart';
+import '../../../progress/state/progress_controller.dart';
+import '../../state/daily_challenge_state.dart';
+import 'alphabet_wheel_widget.dart';
+import 'daily_leaderboard_card.dart';
+
+class DailyChallengeSummaryView extends ConsumerWidget {
+  const DailyChallengeSummaryView({
+    super.key,
+    required this.state,
+    required this.onReplay,
+    required this.onDone,
+  });
+
+  final DailyChallengeState state;
+  final VoidCallback onReplay;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final palette = context.palette;
+    final progress = ref.watch(progressControllerProvider.select((s) => s.progress));
+    final missed = <(int, DailyQuestionItem)>[
+      for (var i = 0; i < state.questions.length; i++)
+        if (state.statuses[i] != LetterNodeStatus.correct) (i, state.questions[i]),
+    ];
+
+    return Column(
+      children: [
+        Expanded(
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 24),
+            children: [
+              SizedBox(
+                height: 270,
+                child: AlphabetWheelWidget(
+                  state: state,
+                  compactSummaryMode: true,
+                ),
+              ),
+              const SizedBox(height: 14),
+              _RewardRow(
+                earnedCoins: state.earnedCoins,
+                streakDays: progress.streakDays,
+                onShare: () => _shareResult(state),
+              ),
+              const SizedBox(height: 12),
+              DailyLeaderboardCard(
+                dateKey: state.dateKey,
+                score: state.correctCount,
+                elapsedMs: state.elapsedMs,
+              ),
+              const SizedBox(height: 18),
+              Text(
+                missed.isEmpty
+                    ? 'Tebrikler! 27 sorunun tamamını doğru bildin.'
+                    : 'Gözden Geçir (${missed.length} kelime)',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                  color: palette.ink,
+                ),
+              ),
+              const SizedBox(height: 10),
+              for (final (_, item) in missed)
+                _MissedWordTile(
+                  item: item,
+                  isSaved: progress.savedWords.contains(item.target.key),
+                  onToggleSave: () => ref
+                      .read(progressControllerProvider.notifier)
+                      .toggleSavedWord(item.target.key),
+                ),
+            ],
+          ),
+        ),
+        _SummaryFooterBar(onReplay: onReplay, onDone: onDone),
+      ],
+    );
+  }
+
+  Future<void> _shareResult(DailyChallengeState s) async {
+    final emojis = s.statuses.map((st) {
+      return switch (st) {
+        LetterNodeStatus.correct => '🟩',
+        LetterNodeStatus.wrong => '🟥',
+        _ => '🟨',
+      };
+    }).join();
+    final msg =
+        'Cühela • 27 Harf, 27 Soru (${s.dateKey})\nSkor: ${s.correctCount}/27 (${s.rankTitle})\n$emojis';
+    await SharePlus.instance.share(ShareParams(text: msg));
+  }
+}
+
+class _RewardRow extends StatelessWidget {
+  const _RewardRow({
+    required this.earnedCoins,
+    required this.streakDays,
+    required this.onShare,
+  });
+
+  final int earnedCoins;
+  final int streakDays;
+  final VoidCallback onShare;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.warmSoft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.toll_rounded, size: 17, color: palette.warm),
+                const SizedBox(width: 5),
+                Text(
+                  '+$earnedCoins Akçe',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: palette.warm,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.accentSoft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.local_fire_department_rounded,
+                    size: 17, color: palette.accent),
+                const SizedBox(width: 5),
+                Text(
+                  '$streakDays Gün Seri',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: palette.accent,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        IconButton.filledTonal(
+          onPressed: onShare,
+          icon: const Icon(Icons.share_rounded),
+          tooltip: 'Sonucu Paylaş',
+        ),
+      ],
+    );
+  }
+}
+
+class _MissedWordTile extends StatelessWidget {
+  const _MissedWordTile({
+    required this.item,
+    required this.isSaved,
+    required this.onToggleSave,
+  });
+
+  final DailyQuestionItem item;
+  final bool isSaved;
+  final VoidCallback onToggleSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: palette.border),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: palette.surfaceMuted,
+              shape: BoxShape.circle,
+            ),
+            child: Text(
+              item.letter,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: palette.ink,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  item.target.display,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    color: palette.ink,
+                  ),
+                ),
+                Text(
+                  item.target.clue,
+                  style: TextStyle(fontSize: 12, color: palette.inkMuted),
+                ),
+              ],
+            ),
+          ),
+          IconButton(
+            onPressed: onToggleSave,
+            icon: Icon(
+              isSaved ? Icons.bookmark_rounded : Icons.bookmark_border_rounded,
+              color: isSaved ? palette.accent : palette.inkMuted,
+            ),
+            tooltip: isSaved ? 'Defterden çıkar' : 'Deftere kaydet',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryFooterBar extends StatelessWidget {
+  const _SummaryFooterBar({required this.onReplay, required this.onDone});
+
+  final VoidCallback onReplay;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 16),
+      decoration: BoxDecoration(
+        color: palette.surface,
+        border: Border(top: BorderSide(color: palette.border)),
+      ),
+      child: Row(
+        children: [
+          OutlinedButton.icon(
+            onPressed: onReplay,
+            icon: const Icon(Icons.replay_rounded, size: 17),
+            label: const Text('Tekrar Oyna'),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: TactileGameButton(
+              expanded: true,
+              compact: true,
+              color: palette.accent,
+              label: 'Lobiye Dön',
+              onPressed: onDone,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

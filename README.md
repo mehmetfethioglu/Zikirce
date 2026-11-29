@@ -1,17 +1,25 @@
-# lugat
+# Lügat
 
-A new Flutter project.
+Modern editorial tasarımlı, %100 çevrimdışı Türkçe kelime bulmaca ve sözlük oyunu.
 
-## Getting Started
+## Özellikler
+- **Harf Çarkı & Çapraz Bulmaca:** 5 bölüm boyunca 250 deterministik, kesişimli kelime bulmacası.
+- **Günlük Bulmaca:** Her gün aynı tarihe sabitlenen günlük bulmaca ve seri takibi.
+- **Akıllı Sözlük:** 40.000+ tek kelimelik Türkçe kelime ve anlam havuzu; ek kelime ödülleri, arama, keşfedilen ve kayıtlı kelimeler.
+- **Modern Editorial Arayüz:** Açık, Koyu ve Sistem tema desteği.
 
-This project is a starting point for a Flutter application.
+## Veri Seti ve Seviye Üretimi
+Sözlük ve bulmaca seviyelerini `tools/source/risale_lugat.tsv.gz` kaynağından yeniden üretmek için:
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+python tools/build_dictionary.py
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+Bu komut `assets/data/dictionary.tsv` ve `assets/data/levels.json` dosyalarını oluşturur ve tüm kesişim kurallarını doğrular.
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Geliştirme ve Test
+```bash
+flutter pub get
+flutter analyze
+flutter test
+```

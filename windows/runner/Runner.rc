@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.kadimkutuphane" "\0"
-            VALUE "FileDescription", "lugat" "\0"
+            VALUE "CompanyName", "Akarworks" "\0"
+            VALUE "FileDescription", "Cühela" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "lugat" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.kadimkutuphane. All rights reserved." "\0"
+            VALUE "InternalName", "Cühela" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Akarworks. All rights reserved." "\0"
             VALUE "OriginalFilename", "lugat.exe" "\0"
-            VALUE "ProductName", "lugat" "\0"
+            VALUE "ProductName", "Cühela" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
