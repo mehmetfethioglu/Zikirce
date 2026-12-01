@@ -303,6 +303,17 @@ class AppDeepLinkRouter {
     }
 
     if (key.isEmpty) return null;
-    return _widgetTargetRegistry[key];
+    final resolved = _widgetTargetRegistry[key];
+    if (resolved != null && resolved.baseRoute == '/namaz') {
+      final tabParam = int.tryParse((uri.queryParameters['tab'] ?? '').trim());
+      if (tabParam != null) {
+        return AppNavigationIntent(
+          baseRoute: '/namaz?tab=${tabParam.clamp(0, 2)}',
+          pushRoute: resolved.pushRoute,
+          notificationDetail: resolved.notificationDetail,
+        );
+      }
+    }
+    return resolved;
   }
 }

@@ -79,7 +79,9 @@ class SoundPoolService {
       debugPrint('[SoundPoolService] playCounterSound error: $e');
       try {
         await SystemSound.play(SystemSoundType.click);
-      } catch (_) {}
+      } catch (e) {
+   debugPrint('[sound_pool_service.dart] suppressed error: $e');
+ }
     } finally {
       _isPlaybackBusy = false;
     }
@@ -89,24 +91,41 @@ class SoundPoolService {
   static Future<void> playChirp({String type = 'bulbul'}) async {
     try {
       await playCounterSound(soundName: type);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[sound_pool_service.dart] suppressed error: $e');
+ }
   }
 
   /// Play sound preview or sound effect by name or filename
-  static Future<void> playSoundByName(String nameOrFile) async {
+  static Future<void> playSoundByName(
+    String nameOrFile, {
+    Duration? startPosition,
+  }) async {
     try {
       if (_initFuture == null) {
         await initialize();
       }
       final lower = nameOrFile.toLowerCase();
       if (lower.contains('ezan')) {
-        await _playSpiritualAsset('ezan', AppAssets.audioEzan);
+        await _playSpiritualAsset(
+          'ezan',
+          AppAssets.audioEzan,
+          startPosition: startPosition,
+        );
       } else if (lower.contains('sela') ||
           lower.contains('salâ') ||
           lower.contains('sala')) {
-        await _playSpiritualAsset('sela', AppAssets.audioSela);
+        await _playSpiritualAsset(
+          'sela',
+          AppAssets.audioSela,
+          startPosition: startPosition,
+        );
       } else if (lower.contains('feraciye')) {
-        await _playSpiritualAsset('feraciye', AppAssets.audioFeraciye);
+        await _playSpiritualAsset(
+          'feraciye',
+          AppAssets.audioFeraciye,
+          startPosition: startPosition,
+        );
       } else if (lower.contains('bulbul') || lower.contains('bülbül')) {
         await stopPreview();
         await _safePlay(_bulbulPlayer);
@@ -153,17 +172,29 @@ class SoundPoolService {
       if (_spiritualPreviewPlayer.playing) {
         await _spiritualPreviewPlayer.stop();
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[sound_pool_service.dart] suppressed error: $e');
+ }
   }
 
-  static Future<void> _playSpiritualAsset(String key, String assetPath) async {
+  static Future<void> _playSpiritualAsset(
+    String key,
+    String assetPath, {
+    Duration? startPosition,
+  }) async {
     try {
       if (_spiritualPreviewPlayer.playing) {
         await _spiritualPreviewPlayer.stop();
       }
       activePreviewSound.value = key;
-      await _spiritualPreviewPlayer.setAsset(assetPath);
-      await _spiritualPreviewPlayer.seek(Duration.zero);
+      final totalDuration = await _spiritualPreviewPlayer.setAsset(assetPath);
+      var targetPosition = Duration.zero;
+      if (startPosition != null && startPosition > Duration.zero) {
+        if (totalDuration == null || startPosition < totalDuration) {
+          targetPosition = startPosition;
+        }
+      }
+      await _spiritualPreviewPlayer.seek(targetPosition);
       await _spiritualPreviewPlayer.play();
     } catch (e) {
       activePreviewSound.value = null;
@@ -184,7 +215,9 @@ class SoundPoolService {
       debugPrint('[SoundPoolService] Audio playback warning: $e');
       try {
         await SystemSound.play(SystemSoundType.click);
-      } catch (_) {}
+      } catch (e) {
+   debugPrint('[sound_pool_service.dart] suppressed error: $e');
+ }
     }
   }
 

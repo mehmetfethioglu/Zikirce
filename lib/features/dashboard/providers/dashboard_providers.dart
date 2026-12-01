@@ -215,7 +215,9 @@ final quickStatsProvider = StreamProvider<QuickStatsData>((ref) {
       for (final h in hatims) {
         todayHatimPages += prefs.getInt('HatimTodayPages_${h.id}_$todayStr') ?? 0;
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[dashboard_providers.dart] suppressed error: $e');
+ }
 
     int rawToday = prefs.getInt(todayKey) ?? prefs.getInt('TodayReadPages_$todayStr') ?? 0;
 

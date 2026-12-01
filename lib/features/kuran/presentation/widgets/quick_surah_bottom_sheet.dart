@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/surah_data_provider.dart';
-import '../../providers/kuran_providers.dart';
+import '../../../../core/widgets/quran_style_arabic_text.dart';
 
 class QuickSurahBottomSheet extends ConsumerStatefulWidget {
   const QuickSurahBottomSheet({super.key});
@@ -47,7 +47,7 @@ class _QuickSurahBottomSheetState extends ConsumerState<QuickSurahBottomSheet> {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 20,
             offset: const Offset(0, -4),
           ),
@@ -105,7 +105,7 @@ class _QuickSurahBottomSheetState extends ConsumerState<QuickSurahBottomSheet> {
                         width: 36,
                         height: 36,
                         decoration: BoxDecoration(
-                          color: borderStroke.withOpacity(0.5),
+                          color: borderStroke.withValues(alpha: 0.5),
                           borderRadius: BorderRadius.circular(18),
                         ),
                         child: Center(
@@ -192,7 +192,7 @@ class _QuickSurahBottomSheetState extends ConsumerState<QuickSurahBottomSheet> {
                             width: 34,
                             height: 34,
                             decoration: BoxDecoration(
-                              color: borderStroke.withOpacity(0.6),
+                              color: borderStroke.withValues(alpha: 0.6),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             alignment: Alignment.center,
@@ -231,14 +231,14 @@ class _QuickSurahBottomSheetState extends ConsumerState<QuickSurahBottomSheet> {
                             ),
                           ),
                           // Arabic Name
-                          Text(
-                            surah.nameArabic,
-                            style: TextStyle(
-                              fontFamily: ref.watch(arabicFontFamilyProvider),
-                              fontSize: 18,
-                              color: accentColor,
-                              fontWeight: FontWeight.bold,
-                            ),
+                          QuranStyleArabicText(
+                            text: surah.nameArabic,
+                            fontSize: 19,
+                            height: 1.5,
+                            color: accentColor,
+                            boldOverride: true,
+                            highlightDivineOverride: false,
+                            textAlign: TextAlign.right,
                           ),
                         ],
                       ),

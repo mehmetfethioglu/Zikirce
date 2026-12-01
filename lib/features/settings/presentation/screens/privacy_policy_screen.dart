@@ -69,7 +69,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 1
-          _buildSectionTitle('1. Toplanan Veriler', colors.primaryText),
+          _PrivacySectionTitle('1. Toplanan Veriler', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Zikirce, kişisel verilerinizi toplamaz, sunucularına göndermez ve üçüncü taraflarla paylaşmaz.\n\n'
@@ -84,7 +84,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 2
-          _buildSectionTitle('2. Veri Depolama', colors.primaryText),
+          _PrivacySectionTitle('2. Veri Depolama', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Tüm veriler cihazınızın yerel SQLite veritabanında saklanır. Veriler internet üzerinden herhangi bir sunucuya gönderilmez.\n\n'
@@ -96,7 +96,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 3
-          _buildSectionTitle('3. İnternet Erişimi', colors.primaryText),
+          _PrivacySectionTitle('3. İnternet Erişimi', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Uygulama aşağıdaki amaçlarla internet erişimi kullanır:\n'
@@ -109,7 +109,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 4
-          _buildSectionTitle('4. Üçüncü Taraf Hizmetleri', colors.primaryText),
+          _PrivacySectionTitle('4. Üçüncü Taraf Hizmetleri', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Zikirce reklam içermez ve hiçbir reklam/pazarlama takip (tracking) SDK\'sı kullanmaz.\n\n'
@@ -119,7 +119,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 5
-          _buildSectionTitle('5. İzinler ve Arka Plan Özellikleri', colors.primaryText),
+          _PrivacySectionTitle('5. İzinler ve Arka Plan Özellikleri', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Uygulama yalnızca ilgili özelliği kullandığınızda aşağıdaki izinleri talep eder:\n'
@@ -134,7 +134,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 6
-          _buildSectionTitle('6. Çocukların Gizliliği', colors.primaryText),
+          _PrivacySectionTitle('6. Çocukların Gizliliği', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Zikirce hiçbir kullanıcıdan kişisel veri toplamadığı için çocuklar dahil her yaş grubunun güvenle kullanabileceği bir uygulamadır.',
@@ -143,7 +143,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           // Bölüm 7
-          _buildSectionTitle('7. İletişim', colors.primaryText),
+          _PrivacySectionTitle('7. İletişim', colors.primaryText),
           const SizedBox(height: 6),
           Text(
             'Bu gizlilik politikası hakkında sorularınız varsa bizimle iletişime geçebilirsiniz:\n\n'
@@ -175,8 +175,16 @@ class PrivacyPolicyScreen extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildSectionTitle(String title, Color color) {
+class _PrivacySectionTitle extends StatelessWidget {
+  final String title;
+  final Color color;
+
+  const _PrivacySectionTitle(this.title, this.color);
+
+  @override
+  Widget build(BuildContext context) {
     return Text(
       title,
       style: TextStyle(

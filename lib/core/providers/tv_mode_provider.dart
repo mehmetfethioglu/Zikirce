@@ -5,7 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/cloud_sync_engine.dart';
+import '../services/core_sync_hooks.dart';
 import '../services/screen_awake_service.dart';
 
 /// Android TV / Google TV Donanım ve Mod Algılama Servisi
@@ -25,6 +25,7 @@ class TvModeService {
   @visibleForTesting
   static void setHardwareTvForTest(bool value) {
     _isHardwareTv = value;
+    CoreSyncHooks.isHardwareTv = value;
   }
 
   @visibleForTesting
@@ -84,6 +85,7 @@ class TvModeService {
           (testIsIosOverride == null && Platform.isAndroid)) {
         final hwTv = await _channel.invokeMethod<bool>('isTelevision') ?? false;
         _isHardwareTv = hwTv;
+        CoreSyncHooks.isHardwareTv = hwTv;
       }
       final savedOverride = prefs.getBool(prefsKey);
       if (savedOverride != null) {
@@ -231,7 +233,9 @@ class MukabeleSyncNotifier extends StateNotifier<MukabeleSyncState> {
           lastUpdatedMs: updatedMs,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[tv_mode_provider.dart] suppressed error: $e');
+ }
   }
 
   Future<void> saveProgress(int pageNumber, {bool triggerCloudSync = true}) async {
@@ -255,12 +259,14 @@ class MukabeleSyncNotifier extends StateNotifier<MukabeleSyncState> {
       await prefs.setInt('LastReadPage', clamped);
       await prefs.setInt('LastReadPage_UpdatedMs', nowMs);
       if (triggerCloudSync) {
-        CloudSyncEngine.instance.triggerDebouncedSync(
+        CoreSyncHooks.triggerDebouncedCloudSync(
           null,
           delay: const Duration(seconds: 2),
         );
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[tv_mode_provider.dart] suppressed error: $e');
+ }
   }
 }
 

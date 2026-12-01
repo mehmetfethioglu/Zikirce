@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zikirce/core/database/app_database.dart';
 import 'package:zikirce/core/localization/app_localizations.dart';
 import 'package:zikirce/core/providers/database_provider.dart';
+import 'package:zikirce/core/providers/google_drive_backup_provider.dart';
 import 'package:zikirce/core/providers/tv_mode_provider.dart';
 import 'package:zikirce/core/services/google_drive_backup_service.dart';
 import 'package:zikirce/core/session/session_providers.dart';

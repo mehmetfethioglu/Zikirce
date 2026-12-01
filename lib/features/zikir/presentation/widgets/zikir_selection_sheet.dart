@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:drift/drift.dart' hide Column;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +11,8 @@ import '../../../kuran/providers/kuran_providers.dart';
 import '../../../settings/providers/settings_provider.dart';
 import '../../providers/zikir_providers.dart';
 import 'add_edit_zikir_sheet.dart';
+import 'zikir_selection_carousel_footer.dart';
+import 'zikir_selection_header_and_filters.dart';
 import 'zikir_vakur_card.dart';
 
 /// Card-based Dhikr Selection BottomSheet for ZikirCounterScreen with
@@ -41,7 +42,8 @@ class ZikirSelectionSheet extends ConsumerStatefulWidget {
   }
 
   @override
-  ConsumerState<ZikirSelectionSheet> createState() => _ZikirSelectionSheetState();
+  ConsumerState<ZikirSelectionSheet> createState() =>
+      _ZikirSelectionSheetState();
 }
 
 class _ZikirSelectionSheetState extends ConsumerState<ZikirSelectionSheet> {
@@ -153,10 +155,7 @@ class _ZikirSelectionSheetState extends ConsumerState<ZikirSelectionSheet> {
     }
   }
 
-  Future<void> _removeZikir(
-    int zikirId,
-    AppLocalizations l10n,
-  ) async {
+  Future<void> _removeZikir(int zikirId, AppLocalizations l10n) async {
     try {
       await ref.read(zikirCrudProvider).deleteZikir(zikirId);
       if (mounted && _currentPage > 0) {
@@ -197,35 +196,52 @@ class _ZikirSelectionSheetState extends ConsumerState<ZikirSelectionSheet> {
     });
   }
 
+  Future<void> _openImportSheet(Zikir? activeCardZikir) async {
+    HapticService.selectionClick();
+    if (activeCardZikir != null) {
+      await ref
+          .read(zikirCounterNotifierProvider(activeCardZikir.id).notifier)
+          .flushPending();
+    }
+    if (!mounted) return;
+    await AddEditZikirSheet.show(
+      context,
+      zikir: activeCardZikir,
+      initialTabIndex: 1,
+      onSave: _saveNewZikir,
+    );
+  }
+
+  Future<void> _selectAndClose(Zikir zikir) async {
+    HapticService.selectionClick();
+    await widget.onBeforeSelectZikir?.call();
+    await ref.read(selectedZikirIdProvider.notifier).select(zikir.id);
+    if (mounted) Navigator.of(context).pop();
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final l10n = context.l10n;
     final isFocusMode = ref.watch(isZikirFocusModeProvider.select((v) => v));
     final isDark = Theme.of(context).brightness == Brightness.dark || isFocusMode;
-
     final zikirsAsync = ref.watch(zikirListStreamProvider);
-    final arabicFontFamily = ref.watch(arabicFontFamilyProvider.select((v) => v));
-    final isBoldArabic = ref.watch(isBoldArabicProvider.select((v) => v));
-    final highlightDivine = ref.watch(highlightDivineWordsProvider.select((v) => v));
     final selectedZikirId = ref.watch(selectedZikirIdProvider.select((v) => v));
-    final categories = ZikirCardStyleHelper.getCategories(l10n);
-
     final mediaQuery = MediaQuery.of(context);
-    final maxAvailableHeight =
+    final maxHeight =
         (mediaQuery.size.height - mediaQuery.padding.top - 12).clamp(220.0, 780.0);
-    final sheetHeight =
-        (mediaQuery.size.height * 0.86).clamp(220.0, maxAvailableHeight);
+    final sheetHeight = (mediaQuery.size.height * 0.86).clamp(220.0, maxHeight);
     final isKeyboardOpen = mediaQuery.viewInsets.bottom > 40;
-
-    final allZikirs = zikirsAsync.valueOrNull ?? const <Zikir>[];
-    final filteredSnapshot = ZikirCardStyleHelper.filterAndSort(
-      zikirs: allZikirs,
+    final filtered = ZikirCardStyleHelper.filterAndSort(
+      zikirs: zikirsAsync.valueOrNull ?? const <Zikir>[],
       selectedCategoryIndex: _selectedCategoryIndex,
       searchQuery: _searchQuery,
     );
-    final activeCardZikir = filteredSnapshot.isNotEmpty
-        ? filteredSnapshot[_currentPage.clamp(0, filteredSnapshot.length - 1)]
+    if (zikirsAsync.hasValue && filtered.isNotEmpty) {
+      _alignCarouselIfNeeded(filtered, selectedZikirId);
+    }
+    final activeCardZikir = filtered.isNotEmpty
+        ? filtered[_currentPage.clamp(0, filtered.length - 1)]
         : ref.read(currentZikirProvider);
 
     return Padding(
@@ -238,471 +254,93 @@ class _ZikirSelectionSheetState extends ConsumerState<ZikirSelectionSheet> {
           decoration: BoxDecoration(
             color: isDark ? const Color(0xFF1F1A17) : colors.bottomSheetBg,
             borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border(
-              top: BorderSide(color: colors.borderStroke, width: 1.2),
-            ),
+            border: Border(top: BorderSide(color: colors.borderStroke, width: 1.2)),
           ),
           child: SafeArea(
             top: false,
             bottom: !isKeyboardOpen,
             child: Column(
               children: [
-                // 1. Drag Handle
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.accent.withValues(alpha: 0.4),
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+                ZikirSelectionHeader(
+                  colors: colors,
+                  l10n: l10n,
+                  isKeyboardOpen: isKeyboardOpen,
+                  onAddNewTap: () {
+                    HapticService.selectionClick();
+                    AddEditZikirSheet.show(
+                      context,
+                      initialTabIndex: 0,
+                      onSave: _saveNewZikir,
+                    );
+                  },
+                  onImportTap: () => _openImportSheet(activeCardZikir),
                 ),
-                SizedBox(height: isKeyboardOpen ? 6 : 10),
-
-                // 2. Title & Close Row
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.isTurkish ? 'Zikir Seçin' : 'Select Dhikr',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: isKeyboardOpen ? 17 : 19,
-                            fontWeight: FontWeight.bold,
-                            color: colors.primaryText,
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: () => Navigator.of(context).pop(),
-                        borderRadius: BorderRadius.circular(18),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: colors.cardBackground,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: colors.borderStroke),
-                          ),
-                          child: Icon(
-                            Icons.close_rounded,
-                            size: 18,
-                            color: colors.secondaryTextAlt,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                ZikirSelectionSearchAndFilters(
+                  colors: colors,
+                  l10n: l10n,
+                  searchController: _searchController,
+                  searchQuery: _searchQuery,
+                  categories: ZikirCardStyleHelper.getCategories(l10n),
+                  selectedCategoryIndex: _selectedCategoryIndex,
+                  onSearchChanged: (val) => setState(() {
+                    _searchQuery = val.trim().toLowerCase();
+                    _resetCarouselToFirstPage();
+                  }),
+                  onClearSearch: () {
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = '';
+                      _resetCarouselToFirstPage();
+                    });
+                  },
+                  onCategorySelected: (idx) {
+                    if (_selectedCategoryIndex == idx) return;
+                    HapticService.selectionClick();
+                    setState(() {
+                      _selectedCategoryIndex = idx;
+                      _resetCarouselToFirstPage();
+                    });
+                  },
                 ),
-                SizedBox(height: isKeyboardOpen ? 6 : 10),
-
-                // 3. Action Buttons Row: Yeni Zikir Ekle & Zikirmatikten Aktar
-                if (!isKeyboardOpen) ...[
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _SheetActionButton(
-                            icon: Icons.add_circle_outline_rounded,
-                            label: l10n.addZikirNewTitle,
-                            colors: colors,
-                            isPrimary: true,
-                            onTap: () {
-                              HapticService.selectionClick();
-                              AddEditZikirSheet.show(
-                                context,
-                                initialTabIndex: 0,
-                                onSave: _saveNewZikir,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _SheetActionButton(
-                            icon: Icons.archive_outlined,
-                            label: l10n.addZikirImportTitle,
-                            colors: colors,
-                            isPrimary: false,
-                            onTap: () async {
-                              HapticService.selectionClick();
-                              if (activeCardZikir != null) {
-                                await ref
-                                    .read(
-                                        zikirCounterNotifierProvider(activeCardZikir.id)
-                                            .notifier)
-                                    .flushPending();
-                              }
-                              if (!context.mounted) return;
-                              await AddEditZikirSheet.show(
-                                context,
-                                zikir: activeCardZikir,
-                                initialTabIndex: 1,
-                                onSave: _saveNewZikir,
-                              );
-                            },
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-
-                // 4. Search Input
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Container(
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: colors.cardBackground,
-                      borderRadius: BorderRadius.circular(13),
-                      border: Border.all(
-                        color: colors.borderStroke.withValues(alpha: 0.7),
-                        width: 0.8,
-                      ),
-                    ),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.search_rounded,
-                          size: 18,
-                          color: colors.secondaryTextAlt,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: TextField(
-                            controller: _searchController,
-                            onChanged: (val) {
-                              setState(() {
-                                _searchQuery = val.trim().toLowerCase();
-                                _resetCarouselToFirstPage();
-                              });
-                            },
-                            style: TextStyle(color: colors.primaryText, fontSize: 13),
-                            decoration: InputDecoration(
-                              hintText: l10n.zikirListSearchHint,
-                              hintStyle: TextStyle(
-                                color: colors.tertiaryText,
-                                fontSize: 12,
-                              ),
-                              border: InputBorder.none,
-                              isDense: true,
-                              contentPadding: EdgeInsets.zero,
-                            ),
-                          ),
-                        ),
-                        if (_searchQuery.isNotEmpty)
-                          InkWell(
-                            onTap: () {
-                              _searchController.clear();
-                              setState(() {
-                                _searchQuery = '';
-                                _resetCarouselToFirstPage();
-                              });
-                            },
-                            child: Icon(
-                              Icons.clear_rounded,
-                              size: 16,
-                              color: colors.secondaryTextAlt,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 4),
-
-                // 5. Category Chips
-                SizedBox(
-                  height: 36,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-                    scrollDirection: Axis.horizontal,
-                    itemCount: categories.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 6),
-                    itemBuilder: (context, idx) {
-                      final cat = categories[idx];
-                      final isSelected = _selectedCategoryIndex == idx;
-                      return ChoiceChip(
-                        label: Text(
-                          cat,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-                            color: isSelected ? Colors.white : colors.secondaryTextAlt,
-                          ),
-                        ),
-                        selected: isSelected,
-                        selectedColor: colors.accent,
-                        backgroundColor: colors.cardBackground,
-                        visualDensity: VisualDensity.compact,
-                        side: BorderSide(
-                          color: isSelected
-                              ? colors.accent
-                              : colors.borderStroke.withValues(alpha: 0.6),
-                          width: 0.8,
-                        ),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(11),
-                        ),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
-                        onSelected: (_) {
-                          if (_selectedCategoryIndex == idx) return;
-                          HapticService.selectionClick();
-                          setState(() {
-                            _selectedCategoryIndex = idx;
-                            _resetCarouselToFirstPage();
-                          });
-                        },
-                      );
-                    },
-                  ),
-                ),
-
-                // 6. Zikir Cards Carousel + Page Indicator
                 Expanded(
-                  child: zikirsAsync.when(
-                    data: (zikirs) {
-                      final filtered = ZikirCardStyleHelper.filterAndSort(
-                        zikirs: zikirs,
-                        selectedCategoryIndex: _selectedCategoryIndex,
-                        searchQuery: _searchQuery,
-                      );
-
-                      if (filtered.isEmpty) {
-                        return Center(
-                          child: Text(
-                            l10n.isTurkish ? 'Kayıt bulunamadı' : 'No records found',
-                            style: TextStyle(color: colors.secondaryTextAlt),
-                          ),
-                        );
-                      }
-
-                      _alignCarouselIfNeeded(filtered, selectedZikirId);
-                      final safePage = _currentPage.clamp(0, filtered.length - 1);
-
-                      return Column(
-                        children: [
-                          Expanded(
-                            child: ScrollConfiguration(
-                              behavior: ScrollConfiguration.of(context).copyWith(
-                                dragDevices: {
-                                  PointerDeviceKind.touch,
-                                  PointerDeviceKind.mouse,
-                                  PointerDeviceKind.trackpad,
-                                },
-                              ),
-                              child: PageView.builder(
-                                controller: _pageController,
-                                physics: const BouncingScrollPhysics(),
-                                itemCount: filtered.length,
-                                onPageChanged: (idx) {
-                                  HapticService.selectionClick();
-                                  setState(() => _currentPage = idx);
-                                },
-                                itemBuilder: (context, index) {
-                                  final zikir = filtered[index];
-                                  final isCurrentCard = index == safePage;
-                                  final isExpanded = _expandedZikirIds.contains(zikir.id);
-                                  final isActiveSelected = zikir.id == selectedZikirId;
-
-                                  return ZikirVakurCard(
-                                    zikir: zikir,
-                                    index: index,
-                                    isCurrentCard: isCurrentCard,
-                                    isExpanded: isExpanded,
-                                    isActiveSelected: isActiveSelected,
-                                    isDark: isDark,
-                                    arabicFontFamily: arabicFontFamily,
-                                    isBoldArabic: isBoldArabic,
-                                    highlightDivine: highlightDivine,
-                                    arabicFontSize:
-                                        ZikirCardStyleHelper.resolveArabicFontSize(
-                                      zikir.arabic ?? '',
-                                      isExpanded,
-                                    ),
-                                    virtueTitle:
-                                        ZikirCardStyleHelper.getVirtueSectionTitle(
-                                      zikir.category,
-                                      l10n,
-                                    ),
-                                    primaryActionIcon: isActiveSelected
-                                        ? Icons.check_circle_outline_rounded
-                                        : Icons.fingerprint_rounded,
-                                    primaryActionLabel: isActiveSelected
-                                        ? (l10n.isTurkish ? 'Devam Et' : 'Continue')
-                                        : (l10n.isTurkish ? 'Zikre Başla' : 'Start Dhikr'),
-                                    onToggleExpand: () => _toggleExplanation(zikir.id),
-                                    onToggleFavorite: () {
-                                      HapticService.selectionClick();
-                                      _modifyZikir(
-                                        zikir.id,
-                                        ZikirsCompanion(
-                                          isFavorite: Value(!zikir.isFavorite),
-                                        ),
-                                        l10n,
-                                      );
-                                    },
-                                    onSaveEdit: (comp) => _modifyZikir(
-                                      zikir.id,
-                                      comp,
-                                      l10n,
-                                      rethrowOnError: true,
-                                    ),
-                                    onResetCount: () => _modifyZikir(
-                                      zikir.id,
-                                      const ZikirsCompanion(
-                                        currentCount: Value(0),
-                                        lap: Value(0),
-                                      ),
-                                      l10n,
-                                    ),
-                                    onDelete: () => _removeZikir(zikir.id, l10n),
-                                    onStartZikir: () async {
-                                      HapticService.selectionClick();
-                                      await widget.onBeforeSelectZikir?.call();
-                                      await ref
-                                          .read(selectedZikirIdProvider.notifier)
-                                          .select(zikir.id);
-                                      if (context.mounted) {
-                                        Navigator.of(context).pop();
-                                      }
-                                    },
-                                  );
-                                },
-                              ),
-                            ),
-                          ),
-                          if (!isKeyboardOpen)
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(28, 0, 28, 6),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  IconButton(
-                                    onPressed: safePage > 0
-                                        ? () => _goToPage(safePage - 1, filtered.length)
-                                        : null,
-                                    visualDensity: VisualDensity.compact,
-                                    icon: Icon(
-                                      Icons.chevron_left_rounded,
-                                      size: 22,
-                                      color: safePage > 0
-                                          ? colors.secondaryTextAlt
-                                          : colors.tertiaryText.withValues(alpha: 0.35),
-                                    ),
-                                  ),
-                                  Text(
-                                    '${safePage + 1} / ${filtered.length}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                      letterSpacing: 1.0,
-                                      color: colors.secondaryTextAlt,
-                                    ),
-                                  ),
-                                  IconButton(
-                                    onPressed: safePage < filtered.length - 1
-                                        ? () => _goToPage(safePage + 1, filtered.length)
-                                        : null,
-                                    visualDensity: VisualDensity.compact,
-                                    icon: Icon(
-                                      Icons.chevron_right_rounded,
-                                      size: 22,
-                                      color: safePage < filtered.length - 1
-                                          ? colors.secondaryTextAlt
-                                          : colors.tertiaryText.withValues(alpha: 0.35),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
-                      );
+                  child: ZikirSelectionCarouselArea(
+                    zikirsAsync: zikirsAsync,
+                    filtered: filtered,
+                    currentPage: _currentPage,
+                    selectedZikirId: selectedZikirId,
+                    expandedZikirIds: _expandedZikirIds,
+                    pageController: _pageController,
+                    colors: colors,
+                    l10n: l10n,
+                    isDark: isDark,
+                    isKeyboardOpen: isKeyboardOpen,
+                    arabicFontFamily: ref.watch(arabicFontFamilyProvider.select((v) => v)),
+                    isBoldArabic: ref.watch(isBoldArabicProvider.select((v) => v)),
+                    highlightDivine: ref.watch(highlightDivineWordsProvider.select((v) => v)),
+                    onPageChanged: (idx) {
+                      HapticService.selectionClick();
+                      setState(() => _currentPage = idx);
                     },
-                    loading: () => const Center(child: CircularProgressIndicator()),
-                    error: (_, __) => Center(
-                      child: Text(
-                        l10n.isTurkish ? 'Yüklenemedi' : 'Failed to load',
-                        style: TextStyle(color: colors.secondaryTextAlt),
-                      ),
+                    onGoToPage: _goToPage,
+                    onToggleExpand: _toggleExplanation,
+                    onToggleFavorite: (z) => _modifyZikir(
+                      z.id,
+                      ZikirsCompanion(isFavorite: Value(!z.isFavorite)),
+                      l10n,
                     ),
+                    onSaveEdit: (id, comp) =>
+                        _modifyZikir(id, comp, l10n, rethrowOnError: true),
+                    onResetCount: (id) => _modifyZikir(
+                      id,
+                      const ZikirsCompanion(currentCount: Value(0), lap: Value(0)),
+                      l10n,
+                    ),
+                    onDelete: (id) => _removeZikir(id, l10n),
+                    onStartZikir: _selectAndClose,
                   ),
                 ),
               ],
             ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SheetActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final AppThemeColors colors;
-  final bool isPrimary;
-  final VoidCallback onTap;
-
-  const _SheetActionButton({
-    required this.icon,
-    required this.label,
-    required this.colors,
-    required this.isPrimary,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bgColor = isPrimary
-        ? colors.accent.withValues(alpha: 0.13)
-        : colors.cardBackground;
-    final fgColor = isPrimary ? colors.accent : colors.primaryText;
-    final borderColor = isPrimary
-        ? colors.accent.withValues(alpha: 0.35)
-        : colors.borderStroke;
-
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
-        child: Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: bgColor,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: borderColor, width: 1),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 17, color: colors.accent),
-              const SizedBox(width: 6),
-              Flexible(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: fgColor,
-                    ),
-                  ),
-                ),
-              ),
-            ],
           ),
         ),
       ),

@@ -4,9 +4,12 @@ import '../services/changelog_service.dart';
 
 /// Configuration and filtering provider for Sentry crash and ANR telemetry monitoring.
 class SentryConfig {
-  /// Sentry DSN (Data Source Name) ingest endpoint (From Zikirce production project).
-  static const String dsn =
-      'https://3ae37c951dc70b1c39701f8f954e81eb@o4511836028338176.ingest.de.sentry.io/4511836041969744';
+  /// Sentry DSN (Data Source Name) ingest endpoint (overrideable via --dart-define=SENTRY_DSN=...).
+  static const String dsn = String.fromEnvironment(
+    'SENTRY_DSN',
+    defaultValue:
+        'https://3ae37c951dc70b1c39701f8f954e81eb@o4511836028338176.ingest.de.sentry.io/4511836041969744',
+  );
 
   /// Release name formatted according to Sentry standards.
   static const String release =

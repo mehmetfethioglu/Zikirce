@@ -32,7 +32,7 @@ class HatimQrDisplayScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.gold500.withOpacity(0.2),
+                      color: AppColors.gold500.withValues(alpha: 0.2),
                       blurRadius: 24,
                     ),
                   ],

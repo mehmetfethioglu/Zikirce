@@ -33,17 +33,17 @@ class HafizlikTrackerScreen extends ConsumerWidget {
                 decoration: BoxDecoration(
                   gradient: AppColors.emeraldGradient,
                   borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: AppColors.gold500.withOpacity(0.4)),
+                  border: Border.all(color: AppColors.gold500.withValues(alpha: 0.4)),
                 ),
-                child: Column(
+                child: const Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Bugünkü Hâfızlık Vazifeleri',
                       style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 6),
-                    const Text(
+                    SizedBox(height: 6),
+                    Text(
                       '“Kur’an’ı ezberleyen ve okuyan kimse, şerefli ve itaatkâr meleklerle beraberdir.”',
                       style: TextStyle(color: Color(0xFFD4EBE4), fontSize: 13, fontStyle: FontStyle.italic),
                     ),
@@ -51,28 +51,28 @@ class HafizlikTrackerScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 24),
-              _buildTaskTile(
+              _HafizlikTaskTile(
                 title: '1. Ham (Yeni Ders)',
                 subtitle: 'Bugün ezberlenecek yeni Mushaf sayfası',
                 isDone: isHam,
                 onChanged: (val) => ezberNotifier.updateHafizlikTask(taskType: 'ham', isDone: val),
               ),
               const SizedBox(height: 12),
-              _buildTaskTile(
+              _HafizlikTaskTile(
                 title: '2. Pişmiş (Yakın Tekrar)',
                 subtitle: 'Dün ve bu hafta verilen son 5 sayfa tekrarı',
                 isDone: isPismis,
                 onChanged: (val) => ezberNotifier.updateHafizlikTask(taskType: 'pismis', isDone: val),
               ),
               const SizedBox(height: 12),
-              _buildTaskTile(
+              _HafizlikTaskTile(
                 title: '3. Has (Eski Cüzler)',
                 subtitle: 'Daha önce ezberlenmiş cüzlerin sağlamlaştırılması',
                 isDone: isHas,
                 onChanged: (val) => ezberNotifier.updateHafizlikTask(taskType: 'has', isDone: val),
               ),
               const SizedBox(height: 12),
-              _buildTaskTile(
+              _HafizlikTaskTile(
                 title: '4. Asgarî Vird (Tilavet)',
                 subtitle: 'Günlük en az 1 cüz veya vird tilaveti',
                 isDone: isVird,
@@ -86,13 +86,23 @@ class HafizlikTrackerScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildTaskTile({
-    required String title,
-    required String subtitle,
-    required bool isDone,
-    required Function(bool) onChanged,
-  }) {
+class _HafizlikTaskTile extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool isDone;
+  final ValueChanged<bool> onChanged;
+
+  const _HafizlikTaskTile({
+    required this.title,
+    required this.subtitle,
+    required this.isDone,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.darkCard,

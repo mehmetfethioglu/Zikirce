@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
-import '../../../../core/database/app_database.dart';
-import '../../../../core/providers/database_provider.dart';
-import '../../../../core/services/backup_service.dart';
+import '../../providers/backup_action_provider.dart';
 
 class BackupScreen extends ConsumerStatefulWidget {
   const BackupScreen({super.key});
@@ -16,12 +14,13 @@ class BackupScreen extends ConsumerStatefulWidget {
 class _BackupScreenState extends ConsumerState<BackupScreen> {
   bool _isProcessing = false;
 
-  Future<void> _exportBackup(AppDatabase db) async {
+  Future<void> _exportBackup() async {
     setState(() => _isProcessing = true);
-    final path = await BackupService.createBackupFile(db);
+    final path = await ref.read(backupActionControllerProvider).createBackup();
+    if (!mounted) return;
     setState(() => _isProcessing = false);
 
-    if (mounted && path != null) {
+    if (path != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Yedekleme dosyası hazırlandı ve paylaşıldı.')),
       );
@@ -30,8 +29,6 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final db = ref.watch(databaseProvider);
-
     return Scaffold(
       backgroundColor: AppColors.darkBackground,
       appBar: AppBar(
@@ -76,7 +73,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.black, strokeWidth: 2))
                         : const Icon(Icons.file_download_outlined),
                     label: const Text('Yedek Dosyası Oluştur (.zikirback)', style: TextStyle(fontWeight: FontWeight.bold)),
-                    onPressed: _isProcessing ? null : () => _exportBackup(db),
+                    onPressed: _isProcessing ? null : _exportBackup,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -98,7 +95,7 @@ class _BackupScreenState extends ConsumerState<BackupScreen> {
                         : () async {
                             setState(() => _isProcessing = true);
                             final messenger = ScaffoldMessenger.of(context);
-                            final res = await BackupService.pickAndRestoreBackup(db);
+                            final res = await ref.read(backupActionControllerProvider).pickAndRestoreBackup();
                             if (!mounted) return;
                             setState(() => _isProcessing = false);
                             messenger.showSnackBar(

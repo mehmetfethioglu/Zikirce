@@ -223,7 +223,9 @@ class TalimAudioController {
       if (_isRecording) await _audioRecorder.stop();
       _isRecording = false;
       _isPlayingUserRecording = false;
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[talim_audio_controller.dart] suppressed error: $e');
+ }
   }
 
   void dispose() {

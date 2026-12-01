@@ -158,7 +158,7 @@ class QuickStatsShareCardWidget extends StatelessWidget {
                               Row(
                                 mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                                 children: [
-                                  _buildCleanStat(
+                                  _QuickStatsCleanStat(
                                     value: todayZikir,
                                     label: 'Bugün',
                                     themeData: themeData,
@@ -169,7 +169,7 @@ class QuickStatsShareCardWidget extends StatelessWidget {
                                     height: isStory ? 36 : 28,
                                     color: themeData.borderColor,
                                   ),
-                                  _buildCleanStat(
+                                  _QuickStatsCleanStat(
                                     value: thisWeekZikir,
                                     label: 'Bu Hafta',
                                     themeData: themeData,
@@ -180,7 +180,7 @@ class QuickStatsShareCardWidget extends StatelessWidget {
                                     height: isStory ? 36 : 28,
                                     color: themeData.borderColor,
                                   ),
-                                  _buildCleanStat(
+                                  _QuickStatsCleanStat(
                                     value: totalZikir,
                                     label: 'Toplam',
                                     themeData: themeData,
@@ -245,13 +245,23 @@ class QuickStatsShareCardWidget extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildCleanStat({
-    required String value,
-    required String label,
-    required ZikirShareThemeData themeData,
-    required bool isStory,
-  }) {
+class _QuickStatsCleanStat extends StatelessWidget {
+  final String value;
+  final String label;
+  final ZikirShareThemeData themeData;
+  final bool isStory;
+
+  const _QuickStatsCleanStat({
+    required this.value,
+    required this.label,
+    required this.themeData,
+    required this.isStory,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [

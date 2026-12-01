@@ -35,7 +35,6 @@ void main() {
   group('Quran Daily Tracking & Golden Day Isolation Tests', () {
     test('Waking up in the morning: Yesterday\'s read pages do NOT count towards today', () async {
       final prefs = await SharedPreferences.getInstance();
-      final todayStr = GoldenDayService.getTodayStr(); // e.g. 2026-08-31
       final yesterday = DateTime.now().subtract(const Duration(days: 1));
       final yesterdayStr = GoldenDayService.getTodayStr(yesterday);
 

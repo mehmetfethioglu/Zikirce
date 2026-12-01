@@ -4,13 +4,13 @@ import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/sound_pool_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../providers/gamification_providers.dart';
-import 'gold_diamond_exchange_sheet.dart';
 
 class StreakRecoveryDialog extends ConsumerStatefulWidget {
   final int bestStreak;
   final int currentStreak;
   final int availableShields;
   final int remainingGaps;
+  final void Function(BuildContext rootContext)? onBuyShieldTap;
 
   const StreakRecoveryDialog({
     super.key,
@@ -18,6 +18,7 @@ class StreakRecoveryDialog extends ConsumerStatefulWidget {
     required this.currentStreak,
     required this.availableShields,
     this.remainingGaps = 1,
+    this.onBuyShieldTap,
   });
 
   static Future<bool?> show(
@@ -26,6 +27,7 @@ class StreakRecoveryDialog extends ConsumerStatefulWidget {
     required int currentStreak,
     required int availableShields,
     int remainingGaps = 1,
+    void Function(BuildContext rootContext)? onBuyShieldTap,
   }) {
     return showGeneralDialog<bool>(
       context: context,
@@ -38,6 +40,7 @@ class StreakRecoveryDialog extends ConsumerStatefulWidget {
         currentStreak: currentStreak,
         availableShields: availableShields,
         remainingGaps: remainingGaps,
+        onBuyShieldTap: onBuyShieldTap,
       ),
       transitionBuilder: (context, anim, _, child) {
         return ScaleTransition(
@@ -358,7 +361,7 @@ class _StreakRecoveryDialogState extends ConsumerState<StreakRecoveryDialog> {
                           final rootNavigator = Navigator.maybeOf(context, rootNavigator: true);
                           Navigator.of(context).pop(false);
                           if (rootNavigator != null && rootNavigator.mounted) {
-                            GoldDiamondExchangeSheet.show(rootNavigator.context);
+                            widget.onBuyShieldTap?.call(rootNavigator.context);
                           }
                         },
                         style: ElevatedButton.styleFrom(

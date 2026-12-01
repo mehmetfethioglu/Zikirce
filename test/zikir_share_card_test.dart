@@ -49,13 +49,10 @@ void main() {
       ),
     );
 
-    expect(find.text('SUBHANALLAH'), findsOneWidget);
     expect(find.text('سُبْحَانَ اللهِ'), findsOneWidget);
-    expect(find.text('“Her namazın peşinden otuz üç defa tesbih edin.”'), findsOneWidget);
-    expect(find.text('BU OTURUM'), findsOneWidget);
-    expect(find.text('TOPLAM ZİKİR'), findsOneWidget);
-    expect(find.text('MANEVİ NİYET'), findsOneWidget);
-    expect(find.text('ZİKİRCE'), findsOneWidget);
+    expect(find.text('Her namazın peşinden otuz üç defa tesbih edin.'), findsOneWidget);
+    expect(find.text('99 • Subhanallah'), findsOneWidget);
+    expect(find.text('Zikirce'), findsOneWidget);
   });
 
   testWidgets('ZikirSharePreviewModal opens and switches themes & formats', (WidgetTester tester) async {
@@ -88,7 +85,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Verify modal is open
-    expect(find.text('Zikir Kartı Paylaş'), findsOneWidget);
+    expect(find.text('Manevi Paylaşım Kartı'), findsOneWidget);
     expect(find.text('Görsel Olarak Paylaş'), findsOneWidget);
     expect(find.text('Düz Metin Olarak Paylaş'), findsOneWidget);
     expect(find.text('Kare (1:1)'), findsOneWidget);
@@ -97,25 +94,27 @@ void main() {
     await tester.tap(find.text('Kare (1:1)'));
     await tester.pumpAndSettle();
 
-    // Toggle stats checkbox
+    // Toggle stats checkbox off and back on
+    await tester.tap(find.text('Sayaç'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Sayaç'));
     await tester.pumpAndSettle();
 
     // Theme selector tap
-    await tester.tap(find.text('Gece Seması'));
+    await tester.tap(find.text('Zümrüt Gece'));
     await tester.pumpAndSettle();
 
-    // Switch goal presets (Namaz, Kur'an, Ezber)
+    // Switch goal presets (Namaz, Kur'an)
     await tester.tap(find.text('Namaz'));
     await tester.pumpAndSettle();
-    expect(find.text('5 VAKIT NAMAZ & SECDE HUZURU'), findsOneWidget);
+    expect(find.textContaining('5 Vakit Namaz & Secde Huzuru'), findsWidgets);
 
     await tester.tap(find.text('Kur’an'));
     await tester.pumpAndSettle();
-    expect(find.text('KUR’AN-I KERIM TILAVETI'), findsOneWidget);
+    expect(find.textContaining('Kur’an-ı Kerim Tilaveti'), findsWidgets);
 
     // Cycle to next Ayet/Hadis
-    await tester.tap(find.byIcon(Icons.autorenew_rounded));
+    await tester.tap(find.byIcon(Icons.shuffle_rounded).first);
     await tester.pumpAndSettle();
   });
 }

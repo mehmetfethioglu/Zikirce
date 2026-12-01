@@ -72,14 +72,6 @@ class _SessionAvatarWidgetState extends State<SessionAvatarWidget> {
     }).catchError((_) {});
   }
 
-  Widget _buildFallback() {
-    return Icon(
-      Icons.person_rounded,
-      size: widget.size * 0.6,
-      color: Colors.white70,
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final size = widget.size;
@@ -88,14 +80,14 @@ class _SessionAvatarWidgetState extends State<SessionAvatarWidget> {
     Widget content;
 
     if (path.isEmpty) {
-      content = _buildFallback();
+      content = _SessionAvatarFallback(size: size);
     } else if (path.startsWith('http://') || path.startsWith('https://')) {
       content = Image.network(
         path,
         width: size,
         height: size,
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildFallback(),
+        errorBuilder: (_, __, ___) => _SessionAvatarFallback(size: size),
       );
     } else if (path.startsWith('assets/')) {
       content = Image.asset(
@@ -105,7 +97,7 @@ class _SessionAvatarWidgetState extends State<SessionAvatarWidget> {
         cacheWidth: (size * 2.5).toInt(),
         cacheHeight: (size * 2.5).toInt(),
         fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => _buildFallback(),
+        errorBuilder: (_, __, ___) => _SessionAvatarFallback(size: size),
       );
     } else {
       final effectivePath = _resolvedFilePath ?? path;
@@ -118,10 +110,10 @@ class _SessionAvatarWidgetState extends State<SessionAvatarWidget> {
           cacheWidth: (size * 2.5).toInt(),
           cacheHeight: (size * 2.5).toInt(),
           fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _buildFallback(),
+          errorBuilder: (_, __, ___) => _SessionAvatarFallback(size: size),
         );
       } else {
-        content = _buildFallback();
+        content = _SessionAvatarFallback(size: size);
       }
     }
 
@@ -134,6 +126,21 @@ class _SessionAvatarWidgetState extends State<SessionAvatarWidget> {
         border: widget.border,
       ),
       child: ClipOval(child: content),
+    );
+  }
+}
+
+class _SessionAvatarFallback extends StatelessWidget {
+  final double size;
+
+  const _SessionAvatarFallback({required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    return Icon(
+      Icons.person_rounded,
+      size: size * 0.6,
+      color: Colors.white70,
     );
   }
 }

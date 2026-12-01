@@ -212,14 +212,38 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  Future<void> _createPerformanceIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_zikir_logs_date_zikir ON zikir_logs (date_str, zikir_id);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_zikir_logs_zikir_id ON zikir_logs (zikir_id);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_streak_history_date ON user_streak_histories (date_str);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_prayer_answer_date_type ON prayer_answer_logs (date_str, prayer_type);',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS idx_hatim_cuz_hatim_juz ON hatim_cuz_progresses (hatim_id, juz_no);',
+    );
+  }
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (Migrator m) async {
       await m.createAll();
+      await _createPerformanceIndexes();
       // Seed default dhikrs and initial state
       await _seedInitialData();
+    },
+    onUpgrade: (Migrator m, int from, int to) async {
+      if (from < 2) {
+        await _createPerformanceIndexes();
+      }
     },
     beforeOpen: (details) async {
       try {
@@ -234,7 +258,9 @@ class AppDatabase extends _$AppDatabase {
         debugPrint('[AppDatabase] beforeOpen pragma error: $e');
         try {
           await customStatement('PRAGMA wal_checkpoint(TRUNCATE);');
-        } catch (_) {}
+        } catch (e) {
+   debugPrint('[app_database.dart] suppressed error: $e');
+ }
       }
     },
   );

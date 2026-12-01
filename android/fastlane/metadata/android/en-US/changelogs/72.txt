@@ -1,0 +1,3 @@
+• Three Months, Ramadan Imsakiye & Seasonal Widgets: Religious days tracker, kandil reminders, and seasonal home screen widgets.
+• iOS 26+ AlarmKit & Sala/Feraciye: Full-screen Sala & Feraciye page, iOS 26+ AlarmKit support, and lock-screen audio continuation on earlier iOS versions.
+• Friday Greeting & Fixes: Friday "Jumu'ah Mubarak" welcome & feedback prompt, Streak Shield home navigation fix, and audio size optimizations.

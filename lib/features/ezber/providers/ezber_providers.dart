@@ -6,6 +6,7 @@ import '../../../../core/utils/spaced_repetition_sm2.dart';
 import '../../dashboard/providers/share_reminder_provider.dart';
 import '../../gamification/providers/gamification_providers.dart';
 import '../../settings/providers/settings_provider.dart';
+import 'package:flutter/foundation.dart';
 
 final memorizationPlansStreamProvider = StreamProvider<List<MemorizationPlan>>((ref) {
   final db = ref.watch(databaseProvider);
@@ -79,7 +80,9 @@ class EzberNotifier extends StateNotifier<void> {
           },
         );
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[ezber_providers.dart] suppressed error: $e');
+ }
   }
 
   Future<void> addPageToPlan(int pageId, int? surahId) async {
@@ -141,7 +144,9 @@ class EzberNotifier extends StateNotifier<void> {
           },
         );
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[ezber_providers.dart] suppressed error: $e');
+ }
   }
 }
 

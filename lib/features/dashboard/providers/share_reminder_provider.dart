@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../gamification/services/golden_day_service.dart';
-import '../../settings/providers/settings_provider.dart';
+import '../../settings/providers/share_card_settings_flags.dart';
 import '../../zikir/presentation/widgets/zikir_share_card_widget.dart';
+import 'package:flutter/foundation.dart';
 
 enum ShareReminderType {
   streak,
@@ -102,7 +103,9 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
         if (metaStr != null && metaStr.isNotEmpty) {
           try {
             meta = Map<String, dynamic>.from(jsonDecode(metaStr) as Map);
-          } catch (_) {}
+          } catch (e) {
+   debugPrint('[share_reminder_provider.dart] suppressed error: $e');
+ }
         }
 
         final type = (typeIndex >= 0 && typeIndex < ShareReminderType.values.length)
@@ -113,7 +116,7 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
             : ZikirShareCardTheme.emeraldSufi;
 
         if (type == ShareReminderType.ezber &&
-            !ref.read(userSettingsProvider).isHafizlikRepeatGoalEnabled) {
+            !ref.read(hafizlikRepeatGoalEnabledFlagProvider)) {
           await clearReminder();
           return;
         }
@@ -127,7 +130,9 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
           metadata: meta,
         );
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[share_reminder_provider.dart] suppressed error: $e');
+ }
   }
 
   Future<void> setReminder({
@@ -137,9 +142,10 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
     ZikirShareCardTheme? theme,
     Map<String, dynamic> metadata = const {},
   }) async {
-    final settings = ref.read(userSettingsProvider);
-    if (!settings.isShareCardsEnabled) return;
-    if (type == ShareReminderType.ezber && !settings.isHafizlikRepeatGoalEnabled) return;
+    final shareEnabled = ref.read(shareCardsEnabledFlagProvider);
+    final hafizlikEnabled = ref.read(hafizlikRepeatGoalEnabledFlagProvider);
+    if (!shareEnabled) return;
+    if (type == ShareReminderType.ezber && !hafizlikEnabled) return;
 
     final resolvedTheme = theme ??
         ZikirShareThemeData.themeForGoalOrTask(
@@ -166,14 +172,15 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
       await prefs.setInt('pending_share_type', type.index);
       await prefs.setInt('pending_share_theme', resolvedTheme.index);
       await prefs.setString('pending_share_meta', jsonEncode(metadata));
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[share_reminder_provider.dart] suppressed error: $e');
+ }
   }
 
   /// Automatically synchronizes with DailyGoalsStatus so ANY completed goal
   /// (Namaz, Zikir, Kur'an, Ezber, Kaza, or Altın Gün) triggers the Share bubble
   Future<void> syncWithDailyGoals(DailyGoalsStatus status) async {
-    final settings = ref.read(userSettingsProvider);
-    if (!settings.isShareCardsEnabled) return;
+    if (!ref.read(shareCardsEnabledFlagProvider)) return;
 
     if (!status.isEzberGoalEnabled &&
         state.hasPendingReminder &&
@@ -286,7 +293,9 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
         );
         return;
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[share_reminder_provider.dart] suppressed error: $e');
+ }
   }
 
   Future<void> clearReminder() async {
@@ -299,7 +308,9 @@ class ShareReminderNotifier extends StateNotifier<ShareReminderState> {
       await prefs.remove('pending_share_type');
       await prefs.remove('pending_share_theme');
       await prefs.remove('pending_share_meta');
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[share_reminder_provider.dart] suppressed error: $e');
+ }
   }
 }
 

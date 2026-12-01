@@ -7,7 +7,6 @@ import 'package:zikirce/core/database/app_database.dart';
 import 'package:zikirce/core/providers/database_provider.dart';
 import 'package:zikirce/features/gamification/models/badge_models.dart';
 import 'package:zikirce/features/gamification/providers/gamification_providers.dart';
-import 'package:zikirce/features/gamification/services/badge_service.dart';
 import 'package:zikirce/features/gamification/services/custom_badge_service.dart';
 
 void main() {

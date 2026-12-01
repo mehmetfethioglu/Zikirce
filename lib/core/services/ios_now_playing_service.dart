@@ -74,7 +74,9 @@ class IosNowPlayingService {
     _ensureInitialized();
     try {
       await _channel.invokeMethod('beginTransitionTask');
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[ios_now_playing_service.dart] suppressed error: $e');
+ }
   }
 
   static Future<void> clearNowPlaying() async {
@@ -82,6 +84,8 @@ class IosNowPlayingService {
     _ensureInitialized();
     try {
       await _channel.invokeMethod('clearNowPlaying');
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[ios_now_playing_service.dart] suppressed error: $e');
+ }
   }
 }

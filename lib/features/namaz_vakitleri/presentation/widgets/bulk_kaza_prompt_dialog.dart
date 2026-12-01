@@ -5,6 +5,7 @@ import '../../../../core/providers/database_provider.dart';
 import '../../../../core/services/prayer_tracking_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../providers/prayer_providers.dart';
+import 'bulk_kaza_prompt_steps.dart';
 
 class BulkKazaPromptDialog extends ConsumerStatefulWidget {
   final List<String> olderDates;
@@ -180,296 +181,36 @@ class _BulkKazaPromptDialogState extends ConsumerState<BulkKazaPromptDialog>
                   child: AnimatedCrossFade(
                     duration: const Duration(milliseconds: 250),
                     crossFadeState: _isStepTwo ? CrossFadeState.showSecond : CrossFadeState.showFirst,
-                    firstChild: _buildStepOne(colors, isDark),
-                    secondChild: _buildStepTwo(colors, isDark),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Step 1: Initial Yes / No question
-  Widget _buildStepOne(AppThemeColors colors, bool isDark) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        // Badge Icon
-        Container(
-          width: 56,
-          height: 56,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: colors.accent.withValues(alpha: isDark ? 0.25 : 0.14),
-            border: Border.all(
-              color: colors.accent.withValues(alpha: 0.35),
-              width: 1.2,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: const Text('⏳', style: TextStyle(fontSize: 26)),
-        ),
-        const SizedBox(height: 16),
-
-        // Title
-        Text(
-          'Eski Günler Tespit Edildi',
-          style: TextStyle(
-            fontSize: 18,
-            fontWeight: FontWeight.bold,
-            color: colors.primaryText,
-            letterSpacing: -0.3,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 10),
-
-        // Description
-        Text(
-          '3 günden daha eski (${widget.olderDates.length} gün) eksik kayıtlarınız bulunmaktadır.\n\nBu günler için kaza borcu eklemek ister misiniz?',
-          style: TextStyle(
-            fontSize: 13.5,
-            color: colors.secondaryText,
-            height: 1.45,
-          ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 24),
-
-        // Action Buttons: Hayır & Evet
-        Row(
-          children: [
-            // Hayır Butonu (Eski günleri kılındı sayıp kapatır)
-            Expanded(
-              child: OutlinedButton(
-                onPressed: _isSubmitting ? null : _handleRejectOlderDays,
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: colors.secondaryText,
-                  side: BorderSide(
-                    color: colors.borderStroke.withValues(alpha: 0.6),
-                    width: 1.2,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                ),
-                child: const Text(
-                  'Hayır, Ekleme',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(width: 12),
-
-            // Evet Butonu (Sayaç ekranına geçer)
-            Expanded(
-              child: ElevatedButton(
-                onPressed: _isSubmitting
-                    ? null
-                    : () {
-                        setState(() => _isStepTwo = true);
+                    firstChild: BulkKazaStepOneContent(
+                      colors: colors,
+                      isDark: isDark,
+                      olderDatesCount: widget.olderDates.length,
+                      isSubmitting: _isSubmitting,
+                      onRejectOlderDays: _handleRejectOlderDays,
+                      onProceedToStepTwo: () => setState(() => _isStepTwo = true),
+                    ),
+                    secondChild: BulkKazaStepTwoContent(
+                      colors: colors,
+                      kazaPrayerTypes: _kazaPrayerTypes,
+                      kazaPrayerMeta: _kazaPrayerMeta,
+                      kazaCounts: _kazaCounts,
+                      isSubmitting: _isSubmitting,
+                      onBack: () => setState(() => _isStepTwo = false),
+                      onAdjustCount: (prayer, delta) {
+                        setState(() {
+                          final current = _kazaCounts[prayer] ?? 0;
+                          final next = current + delta;
+                          if (next >= 0) {
+                            _kazaCounts[prayer] = next;
+                          }
+                        });
                       },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.accent,
-                  foregroundColor: colors.accentText,
-                  elevation: 3,
-                  shadowColor: colors.accent.withValues(alpha: 0.4),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  padding: const EdgeInsets.symmetric(vertical: 13),
-                ),
-                child: const Text(
-                  'Evet, Kaza Ekle',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
+                      onSubmit: _handleSaveBulkKaza,
+                    ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// Step 2: Configure +/- per prayer
-  Widget _buildStepTwo(AppThemeColors colors, bool isDark) {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
-          children: [
-            IconButton(
-              icon: const Icon(Icons.arrow_back_rounded, size: 20),
-              onPressed: () => setState(() => _isStepTwo = false),
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                'Toplu Kaza Ekle',
-                style: TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.bold,
-                  color: colors.primaryText,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 6),
-        Text(
-          'Her vakit için eklemek istediğiniz miktarı ayarlayabilirsiniz:',
-          style: TextStyle(
-            fontSize: 12,
-            color: colors.secondaryTextAlt,
-          ),
-        ),
-        const SizedBox(height: 12),
-
-        // List of + / - counters for each prayer
-        Flexible(
-          child: ListView.separated(
-            shrinkWrap: true,
-            padding: EdgeInsets.zero,
-            itemCount: _kazaPrayerTypes.length,
-            separatorBuilder: (_, __) => const SizedBox(height: 6),
-            itemBuilder: (context, index) {
-              final prayer = _kazaPrayerTypes[index];
-              final count = _kazaCounts[prayer] ?? 0;
-              final meta = _kazaPrayerMeta[prayer] ?? ('🕌', '#D4A574');
-
-              return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: colors.cardBackgroundAlt.withValues(alpha: 0.6),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: colors.borderStroke.withValues(alpha: 0.3),
-                    width: 1,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    Text(meta.$1, style: const TextStyle(fontSize: 18)),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        prayer,
-                        style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w600,
-                          color: colors.primaryText,
-                        ),
-                      ),
-                    ),
-                    // Decrement Button
-                    _buildStepperBtn(
-                      icon: Icons.remove_rounded,
-                      onTap: count > 0
-                          ? () => setState(() => _kazaCounts[prayer] = count - 1)
-                          : null,
-                      colors: colors,
-                    ),
-                    // Count Badge
-                    Container(
-                      constraints: const BoxConstraints(minWidth: 36),
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      alignment: Alignment.center,
-                      child: Text(
-                        '$count',
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: count > 0 ? colors.accent : colors.secondaryTextAlt,
-                        ),
-                      ),
-                    ),
-                    // Increment Button
-                    _buildStepperBtn(
-                      icon: Icons.add_rounded,
-                      onTap: () => setState(() => _kazaCounts[prayer] = count + 1),
-                      colors: colors,
-                    ),
-                  ],
-                ),
-              );
-            },
-          ),
-        ),
-        const SizedBox(height: 16),
-
-        // Submit Button
-        ElevatedButton(
-          onPressed: _isSubmitting ? null : _handleSaveBulkKaza,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: const Color(0xFF2E7D32),
-            foregroundColor: Colors.white,
-            elevation: 3,
-            shadowColor: const Color(0xFF2E7D32).withValues(alpha: 0.4),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 13),
-          ),
-          child: _isSubmitting
-              ? const SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Text(
-                  'Kaza Borcuna Ekle ve Tamamla',
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildStepperBtn({
-    required IconData icon,
-    required VoidCallback? onTap,
-    required AppThemeColors colors,
-  }) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          width: 28,
-          height: 28,
-          decoration: BoxDecoration(
-            color: colors.streakBg.withValues(alpha: 0.6),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: colors.borderStroke.withValues(alpha: 0.4),
-              width: 0.8,
-            ),
-          ),
-          alignment: Alignment.center,
-          child: Icon(
-            icon,
-            size: 16,
-            color: onTap != null ? colors.primaryText : colors.secondaryTextAlt.withValues(alpha: 0.4),
           ),
         ),
       ),

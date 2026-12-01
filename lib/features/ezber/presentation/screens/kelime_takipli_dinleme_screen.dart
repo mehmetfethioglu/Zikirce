@@ -1,62 +1,24 @@
 import 'dart:async';
-import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
-import '../../../../core/constants/surah_data_provider.dart';
 import '../../../../core/services/audio_download_service.dart';
 import '../../../../core/services/audio_sync_service.dart';
 import '../../../../core/services/ios_now_playing_service.dart';
 import '../../../../core/services/quran_page_repository.dart';
 import '../../../../core/utils/quran_tracking_scroll_helper.dart';
-import '../../../../core/utils/quran_word_highlighter.dart';
-import '../../../kuran/presentation/widgets/besmele_playback_banner.dart';
 import '../../../kuran/presentation/widgets/synchronized_arabic_ayah_wrap.dart';
-import '../../../kuran/presentation/widgets/zikirce_ayah_stop_marker.dart';
-import '../../../kuran/data/tilavet_secdesi_data.dart';
-import '../../../kuran/presentation/widgets/tilavet_secdesi_guide_sheet.dart';
 import '../../../kuran/providers/kuran_providers.dart';
 import '../../../settings/providers/settings_provider.dart';
-import '../../../../core/services/haptic_service.dart';
-import '../../../../core/session/session_providers.dart';
-import '../../../gamification/providers/gamification_providers.dart';
-import '../../../gamification/services/custom_badge_service.dart';
-import '../../../kuran/presentation/widgets/add_custom_quran_badge_sheet.dart';
-import '../../../zikir/presentation/widgets/zikir_share_card_widget.dart';
-import '../../../zikir/presentation/widgets/zikir_share_preview_modal.dart';
+import '../../data/kelime_takipli_audio_repository.dart';
+import '../../domain/kelime_takipli_models.dart';
+import '../../domain/kelime_takipli_sync_clock.dart';
+import '../widgets/kelime_takipli_app_bar.dart';
+import '../widgets/kelime_takipli_body_view.dart';
+import '../widgets/kelime_takipli_completion_sheets.dart';
+import '../widgets/kelime_takipli_session_actions.dart';
 
-enum TalimTargetType { page, surah, juz, ashr }
-
-class _PlaylistItemMeta {
-  final int verseIndex;
-  final bool isBesmele;
-  final int repeatIteration;
-
-  const _PlaylistItemMeta({
-    required this.verseIndex,
-    required this.isBesmele,
-    this.repeatIteration = 0,
-  });
-}
-
-class TalimSelectionResult {
-  final TalimTargetType type;
-  final int id; // pageNumber, surahId, or juzNumber
-  final String title;
-  final int? startAyah;
-  final int? endAyah;
-  final String? customTitle;
-
-  const TalimSelectionResult({
-    required this.type,
-    required this.id,
-    required this.title,
-    this.startAyah,
-    this.endAyah,
-    this.customTitle,
-  });
-}
+export '../../domain/kelime_takipli_models.dart';
 
 class KelimeTakipliDinlemeScreen extends ConsumerStatefulWidget {
   final TalimTargetType targetType;
@@ -83,6 +45,8 @@ class KelimeTakipliDinlemeScreen extends ConsumerStatefulWidget {
 
 class _KelimeTakipliDinlemeScreenState
     extends ConsumerState<KelimeTakipliDinlemeScreen> {
+  final KelimeTakipliAudioRepository _repo = const KelimeTakipliAudioRepository();
+  final KelimeTakipliSyncClock _clock = KelimeTakipliSyncClock();
   final AudioPlayer _player = AudioPlayer();
   final ScrollController _scrollController = ScrollController();
   final Map<int, GlobalKey> _verseKeys = {};
@@ -90,8 +54,8 @@ class _KelimeTakipliDinlemeScreenState
 
   bool _isLoading = true;
   List<QuranAyatModel> _verses = [];
-  Map<String, String> _meals = {}; // key: "surahId_ayahId" -> meal text
-  List<_PlaylistItemMeta> _playlistItems = [];
+  Map<String, String> _meals = {};
+  List<TalimPlaylistItemMeta> _playlistItems = [];
 
   int _currentVerseIndex = 0;
   int _activeWordOrder = 0;
@@ -100,12 +64,12 @@ class _KelimeTakipliDinlemeScreenState
   bool _isAudioBuffering = false;
   bool _isPlayingBesmele = false;
   double _playbackSpeed = 1.0;
-  int _repeatMode = 1; // 1 = Once, 3 = 3x, 5 = 5x, 0 = Infinite for current ayah
-  bool _isScopeLoopEnabled = false; // Loop whole Surah/Juz/Ashr/Page when finished
-  bool _autoAdvancePage = true; // Auto advance to next page in Page mode
+  int _repeatMode = 1; // 1 = Once, 3 = 3x, 5 = 5x, 0 = Infinite
+  bool _isScopeLoopEnabled = false;
+  bool _autoAdvancePage = true;
   late int _currentPageId;
   bool _showMeal = true;
-  bool _maskingMode = false; // Ezber için henüz okunmayan kelimeleri gizleme
+  bool _maskingMode = false;
   double _fontSize = 26.0;
   bool _isBatchDownloading = false;
   bool _isCurrentScopeDownloaded = false;
@@ -113,13 +77,7 @@ class _KelimeTakipliDinlemeScreenState
   int _lastHandledQueueIndex = -1;
   int _queueGeneration = 0;
   bool _isAdvancingWindowsItem = false;
-  final Stopwatch _verseStopwatch = Stopwatch();
-  final Stopwatch _microInterpStopwatch = Stopwatch();
-  double _verseSeekAnchorMs = 0.0;
-  double _lastSampledPlayerMs = -1.0;
-  double _maxObservedVerseMs = 0.0;
   Timer? _wordSyncTimer;
-
   StreamSubscription? _posSub;
   StreamSubscription? _playerStateSub;
   StreamSubscription<int?>? _currentIndexSub;
@@ -135,31 +93,11 @@ class _KelimeTakipliDinlemeScreenState
 
   void _handleRemoteCommand(String cmd) {
     if (!mounted) return;
-    switch (cmd) {
-      case 'play':
-        if (!_isPlaying) _togglePlayPause();
-        break;
-      case 'pause':
-        if (_isPlaying) _togglePlayPause();
-        break;
-      case 'togglePlayPause':
-        _togglePlayPause();
-        break;
-      case 'next':
-        if (_isPlayingBesmele) {
-          _goToVerse(_currentVerseIndex);
-        } else if (_currentVerseIndex < _verses.length - 1) {
-          _goToVerse(_currentVerseIndex + 1);
-        }
-        break;
-      case 'previous':
-        if (_isPlayingBesmele) {
-          _goToVerse(_currentVerseIndex);
-        } else if (_currentVerseIndex > 0) {
-          _goToVerse(_currentVerseIndex - 1);
-        }
-        break;
-    }
+    if (cmd == 'play' && !_isPlaying) _togglePlayPause();
+    if (cmd == 'pause' && _isPlaying) _togglePlayPause();
+    if (cmd == 'togglePlayPause') _togglePlayPause();
+    if (cmd == 'next') _goToVerse(_isPlayingBesmele ? _currentVerseIndex : _currentVerseIndex + 1);
+    if (cmd == 'previous') _goToVerse(_isPlayingBesmele ? _currentVerseIndex : _currentVerseIndex - 1);
   }
 
   Future<void> _initDataAndPlayer() async {
@@ -167,250 +105,90 @@ class _KelimeTakipliDinlemeScreenState
     await _loadVerses();
     _checkScopeDownloaded();
     _initAudioListeners();
-
-    if (_verses.isNotEmpty) {
-      final startIndex = widget.initialVerseIndex.clamp(0, _verses.length - 1);
-      _currentVerseIndex = startIndex;
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-        await _buildAndPlayQueue(
-          _currentVerseIndex,
-          includeInitialBesmele: true,
-        );
-      }
-    } else {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+    if (_verses.isEmpty) {
+      if (mounted) setState(() => _isLoading = false);
+      return;
     }
+    _currentVerseIndex = widget.initialVerseIndex.clamp(0, _verses.length - 1);
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    await _buildAndPlayQueue(_currentVerseIndex, includeInitialBesmele: true);
   }
 
   Future<void> _loadVerses() async {
-    final loadedVerses = <QuranAyatModel>[];
-    final loadedMeals = <String, String>{};
-
-    try {
-      if (widget.targetType == TalimTargetType.page) {
-        final pageData = await QuranPageRepository.getPage(_currentPageId);
-        loadedVerses.addAll(pageData.quranAyats);
-        for (final m in pageData.mealAyats) {
-          loadedMeals['${m.sureId}_${m.ayetId}'] = m.ayetText;
-        }
-      } else if (widget.targetType == TalimTargetType.surah) {
-        final (startPage, endPage) = SurahDataProvider.getSurahDiyanetPageRange(widget.targetId);
-
-        for (int p = startPage; p <= endPage; p++) {
-          final pData = await QuranPageRepository.getPage(p);
-          for (final a in pData.quranAyats) {
-            if (a.sureId == widget.targetId) {
-              if (!loadedVerses.any((v) => v.sureId == a.sureId && v.ayetId == a.ayetId)) {
-                loadedVerses.add(a);
-              }
-            }
-          }
-          for (final m in pData.mealAyats) {
-            if (m.sureId == widget.targetId) {
-              loadedMeals['${m.sureId}_${m.ayetId}'] = m.ayetText;
-            }
-          }
-        }
-      } else if (widget.targetType == TalimTargetType.juz) {
-        final (startPage, endPage) = AudioSyncService.getJuzPageRange(widget.targetId);
-        for (int p = startPage; p <= endPage; p++) {
-          final pData = await QuranPageRepository.getPage(p);
-          for (final a in pData.quranAyats) {
-            if (!loadedVerses.any((v) => v.sureId == a.sureId && v.ayetId == a.ayetId)) {
-              loadedVerses.add(a);
-            }
-          }
-          for (final m in pData.mealAyats) {
-            loadedMeals['${m.sureId}_${m.ayetId}'] = m.ayetText;
-          }
-        }
-      } else if (widget.targetType == TalimTargetType.ashr) {
-        final startAyah = widget.startAyah ?? 1;
-        final endAyah = widget.endAyah ?? 999;
-        final (startPage, endPage) = SurahDataProvider.getSurahDiyanetPageRange(widget.targetId);
-
-        for (int p = startPage; p <= endPage; p++) {
-          final pData = await QuranPageRepository.getPage(p);
-          for (final a in pData.quranAyats) {
-            if (a.sureId == widget.targetId && a.ayetId >= startAyah && a.ayetId <= endAyah) {
-              if (!loadedVerses.any((v) => v.sureId == a.sureId && v.ayetId == a.ayetId)) {
-                loadedVerses.add(a);
-              }
-            }
-          }
-          for (final m in pData.mealAyats) {
-            if (m.sureId == widget.targetId && m.ayetId >= startAyah && m.ayetId <= endAyah) {
-              loadedMeals['${m.sureId}_${m.ayetId}'] = m.ayetText;
-            }
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('[KelimeTakipliDinlemeScreen] Error loading verses: $e');
-    }
-
-    _verses = loadedVerses;
-    _meals = loadedMeals;
+    final loaded = await _repo.loadVerses(
+      targetType: widget.targetType,
+      targetId: widget.targetId,
+      currentPageId: _currentPageId,
+      startAyah: widget.startAyah,
+      endAyah: widget.endAyah,
+    );
+    _verses = loaded.verses;
+    _meals = loaded.meals;
     _verseKeys.clear();
     for (int i = 0; i < _verses.length; i++) {
       _verseKeys[i] = GlobalKey();
     }
   }
 
-  void _resetVerseClock({int seekMs = 0, bool isPlaying = true}) {
-    _verseSeekAnchorMs = seekMs.toDouble();
-    _lastSampledPlayerMs = -1.0;
-    _maxObservedVerseMs = seekMs.toDouble();
-    _verseStopwatch.reset();
-    _microInterpStopwatch.reset();
-    final isReady = _player.processingState == ProcessingState.ready;
-    if (isPlaying && !_isAudioBuffering && isReady) {
-      _verseStopwatch.start();
-    }
-  }
-
-  double _currentEffectivePositionMs() {
-    if (_isAdvancingWindowsItem ||
-        _player.processingState == ProcessingState.loading ||
-        _player.processingState == ProcessingState.idle) {
-      return _verseSeekAnchorMs;
-    }
-
-    final playerMs = _player.position.inMilliseconds.toDouble();
-    if ((playerMs - _lastSampledPlayerMs).abs() >= 1.0) {
-      _lastSampledPlayerMs = playerMs;
-      _microInterpStopwatch
-        ..reset()
-        ..start();
-    }
-
-    double effectiveMs = playerMs;
-    if (_player.playing &&
-        _player.processingState == ProcessingState.ready &&
-        playerMs > 0) {
-      final interpDelta =
-          (_microInterpStopwatch.elapsedMilliseconds * _playbackSpeed)
-              .clamp(0.0, 45.0);
-      effectiveMs = playerMs + interpDelta;
-    }
-
-    if (effectiveMs > _maxObservedVerseMs) {
-      _maxObservedVerseMs = effectiveMs;
-    }
-    return effectiveMs.clamp(0.0, 600000.0);
-  }
-
   void _tickWordSync() {
-    if (!mounted) return;
-    if (_isAdvancingWindowsItem || _isPlayingBesmele) {
-      return;
-    }
-    if (!_isPlaying && !_player.playing) return;
-    if (_verses.isEmpty || _currentVerseIndex >= _verses.length) return;
-
-    final currentVerse = _verses[_currentVerseIndex];
-    final ms = _currentEffectivePositionMs();
-    final words = QuranAyahWordParser.parse(currentVerse.ayetText);
+    if (!mounted || _isAdvancingWindowsItem || _isPlayingBesmele) return;
+    if ((!_isPlaying && !_player.playing) || _verses.isEmpty || _currentVerseIndex >= _verses.length) return;
+    final verse = _verses[_currentVerseIndex];
+    final words = QuranAyahWordParser.parse(verse.ayetText);
     final pureWords = words.map((w) => w.pureWord).toList();
-
-    final activeWord = AudioSyncService.getActiveWordOrder(
-      currentVerse.sureId,
-      currentVerse.ayetId,
-      ms,
-      renderedWordCount: words.length,
-      ayahWords: pureWords,
-    );
-
-    if (activeWord != _activeWordOrder && mounted) {
-      final wordDur = AudioSyncService.getWordDurationMs(
-        currentVerse.sureId,
-        currentVerse.ayetId,
-        activeWord,
-        ayahWords: pureWords,
-        trackDurationMs: _player.duration?.inMilliseconds,
-      );
-      setState(() {
-        _activeWordOrder = activeWord;
-        _activeWordDurationMs = wordDur;
-      });
-      _scrollToActiveWord();
-    }
+    final ms = _clock.effectivePositionMs(player: _player, isAdvancing: _isAdvancingWindowsItem, playbackSpeed: _playbackSpeed);
+    final activeWord = AudioSyncService.getActiveWordOrder(verse.sureId, verse.ayetId, ms, renderedWordCount: words.length, ayahWords: pureWords);
+    if (activeWord == _activeWordOrder || !mounted) return;
+    final wordDur = AudioSyncService.getWordDurationMs(verse.sureId, verse.ayetId, activeWord, ayahWords: pureWords, trackDurationMs: _player.duration?.inMilliseconds);
+    setState(() {
+      _activeWordOrder = activeWord;
+      _activeWordDurationMs = wordDur;
+    });
+    _scrollToActiveWord();
   }
 
   void _initAudioListeners() {
-    _posSub = _player
-        .createPositionStream(
-          steps: 1000,
-          minPeriod: const Duration(milliseconds: 16),
-          maxPeriod: const Duration(milliseconds: 24),
-        )
-        .listen((_) => _tickWordSync());
-
+    _posSub = _player.createPositionStream(steps: 1000, minPeriod: const Duration(milliseconds: 16), maxPeriod: const Duration(milliseconds: 24)).listen((_) => _tickWordSync());
     _wordSyncTimer?.cancel();
-    _wordSyncTimer = Timer.periodic(
-      const Duration(milliseconds: 20),
-      (_) => _tickWordSync(),
-    );
-
+    _wordSyncTimer = Timer.periodic(const Duration(milliseconds: 20), (_) => _tickWordSync());
     _playerStateSub = _player.playerStateStream.listen((state) {
       if (!mounted) return;
       final wasPlaying = _isPlaying;
-      final isBuffering = state.processingState == ProcessingState.buffering ||
-          state.processingState == ProcessingState.loading;
-      final isReady = state.processingState == ProcessingState.ready;
-
-      if (state.playing && isReady) {
-        if (!_verseStopwatch.isRunning) {
-          _verseStopwatch.start();
-        }
-      } else {
-        if (_verseStopwatch.isRunning) {
-          _verseStopwatch.stop();
-        }
+      final isBuffering = state.processingState == ProcessingState.buffering || state.processingState == ProcessingState.loading;
+      if (state.playing && state.processingState == ProcessingState.ready) {
+        if (!_clock.verseStopwatch.isRunning) _clock.verseStopwatch.start();
+      } else if (_clock.verseStopwatch.isRunning) {
+        _clock.verseStopwatch.stop();
       }
-
       setState(() {
         _isPlaying = state.playing;
         _isAudioBuffering = isBuffering;
       });
-      if (wasPlaying != state.playing) {
-        _syncNowPlaying();
-      }
-
-      if (state.processingState == ProcessingState.completed &&
-          !_isAdvancingWindowsItem) {
-        _isAdvancingWindowsItem = true;
-        if (_repeatMode == 0 && !_isPlayingBesmele) {
-          unawaited(_playWindowsSingleQueueItem(_lastHandledQueueIndex));
-        } else if (_lastHandledQueueIndex >= 0 &&
-            _lastHandledQueueIndex + 1 < _playlistItems.length) {
-          unawaited(_playWindowsSingleQueueItem(_lastHandledQueueIndex + 1));
-        } else {
-          _isAdvancingWindowsItem = false;
-          _handlePlaylistCompleted();
-        }
-      }
+      if (wasPlaying != state.playing) _syncNowPlaying();
+      if (state.processingState == ProcessingState.completed && !_isAdvancingWindowsItem) _advanceQueueOnComplete();
     });
+  }
+
+  void _advanceQueueOnComplete() {
+    _isAdvancingWindowsItem = true;
+    if (_repeatMode == 0 && !_isPlayingBesmele) {
+      unawaited(_playWindowsSingleQueueItem(_lastHandledQueueIndex));
+    } else if (_lastHandledQueueIndex >= 0 && _lastHandledQueueIndex + 1 < _playlistItems.length) {
+      unawaited(_playWindowsSingleQueueItem(_lastHandledQueueIndex + 1));
+    } else {
+      _isAdvancingWindowsItem = false;
+      _handlePlaylistCompleted();
+    }
   }
 
   void _syncNowPlaying() {
     if (_verses.isEmpty || _currentVerseIndex >= _verses.length) return;
-    final verse = _verses[_currentVerseIndex];
-    final surahName = verse.sure?.sureNameTurkish ?? '${verse.sureId}. Sûre';
-    final title = _isPlayingBesmele
-        ? 'Besmele-i Şerif ($surahName)'
-        : '$surahName · ${verse.ayetId}. Âyet';
-    IosNowPlayingService.updateNowPlaying(
-      title: title,
-      subtitle: 'Zikirce • ${_getScreenTitle()}',
+    KelimeTakipliSessionActions.updateNowPlaying(
+      verse: _verses[_currentVerseIndex],
+      isPlayingBesmele: _isPlayingBesmele,
       isPlaying: _isPlaying,
+      screenTitle: _getScreenTitle(),
       durationMs: _player.duration?.inMilliseconds ?? 0,
       positionMs: _player.position.inMilliseconds,
       speed: _playbackSpeed,
@@ -420,9 +198,7 @@ class _KelimeTakipliDinlemeScreenState
   void _handlePlaylistCompleted() {
     if (_isScopeLoopEnabled) {
       _buildAndPlayQueue(0, includeInitialBesmele: true);
-    } else if (widget.targetType == TalimTargetType.page &&
-        _autoAdvancePage &&
-        _currentPageId < 604) {
+    } else if (widget.targetType == TalimTargetType.page && _autoAdvancePage && _currentPageId < 604) {
       _loadAndPlayNextPage();
     } else {
       setState(() {
@@ -431,304 +207,14 @@ class _KelimeTakipliDinlemeScreenState
         _activeWordOrder = 0;
       });
       IosNowPlayingService.clearNowPlaying();
-      if (widget.targetType == TalimTargetType.surah) {
-        _handleSurahCompleted();
-      }
+      if (widget.targetType == TalimTargetType.surah) _handleSurahCompleted();
     }
   }
 
   Future<void> _handleSurahCompleted() async {
     if (_hasMarkedSurahAsCompleted || widget.targetType != TalimTargetType.surah) return;
-
-    final surah = SurahDataProvider.surahs
-        .where((s) => s.id == widget.targetId)
-        .firstOrNull;
-    if (surah == null) return;
-
-    final activeSession = ref.read(activeSessionProvider);
-    final hasCustom = await CustomBadgeService.hasCustomBadgeForSurah(
-        surah.id, activeSession.id);
-    const builtInSurahIds = [18, 36, 48, 55, 56, 67, 78, 112, 113, 114];
-    final hasBuiltIn = builtInSurahIds.contains(surah.id);
-
-    if (!hasCustom && !hasBuiltIn && mounted) {
-      final shouldCreate = await showDialog<bool>(
-        context: context,
-        builder: (ctx) {
-          final isDark = Theme.of(ctx).brightness == Brightness.dark;
-          final cardBg = isDark ? const Color(0xFF1E2129) : Colors.white;
-          final textColor =
-              isDark ? const Color(0xFFE8DDD0) : const Color(0xFF1E2B27);
-          final subColor =
-              isDark ? const Color(0xFFA89888) : const Color(0xFF506861);
-
-          return AlertDialog(
-            backgroundColor: cardBg,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-            title: Row(
-              children: [
-                const Text('🎉 ', style: TextStyle(fontSize: 22)),
-                Expanded(
-                  child: Text(
-                    '${surah.name} Sûresi Tamamlandı',
-                    style: TextStyle(
-                        fontSize: 16.5,
-                        fontWeight: FontWeight.bold,
-                        color: textColor),
-                  ),
-                ),
-              ],
-            ),
-            content: Text(
-              'Mâşâallâh! Bu sure için rozet kartı oluşturup okumalarınızı takip etmek ister misiniz?',
-              style: TextStyle(fontSize: 13.5, color: subColor, height: 1.4),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: Text('Şimdilik Değil',
-                    style: TextStyle(
-                        color: subColor, fontWeight: FontWeight.w600)),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF0D9488),
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Rozet Oluştur',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-              ),
-            ],
-          );
-        },
-      );
-
-      if (shouldCreate == true && mounted) {
-        await AddCustomQuranBadgeSheet.show(
-          context,
-          initialSurahId: surah.id,
-          onBadgeCreated: () {
-            ref.read(badgeRefreshTriggerProvider.notifier).state++;
-          },
-        );
-      }
-    }
-
-    if (!mounted) return;
-    setState(() {
-      _hasMarkedSurahAsCompleted = true;
-    });
-    HapticService.targetReached();
-
-    final result = await ref
-        .read(gamificationNotifierProvider)
-        .recordSurahReadingCompleted(surah: surah);
-
-    if (!mounted) return;
-
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        final isDark = Theme.of(ctx).brightness == Brightness.dark;
-        final cardBg = isDark ? const Color(0xFF1E2129) : Colors.white;
-        final textColor =
-            isDark ? const Color(0xFFE8DDD0) : const Color(0xFF1E2B27);
-        final subColor =
-            isDark ? const Color(0xFFA89888) : const Color(0xFF506861);
-
-        return Container(
-          padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
-          decoration: BoxDecoration(
-            color: cardBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(32)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.3),
-                blurRadius: 20,
-                offset: const Offset(0, -6),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            top: false,
-            bottom: true,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 44,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withValues(alpha: 0.4),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                const Text('🌟', style: TextStyle(fontSize: 48)),
-                const SizedBox(height: 12),
-                Text(
-                  'Tebrikler! Mâşâallâh',
-                  style: TextStyle(
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold,
-                    color: textColor,
-                    letterSpacing: -0.5,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${surah.name} Sûresi kelime takipli dinleme & okuma kaydı başarıyla işlendi.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: subColor,
-                    height: 1.4,
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                  decoration: BoxDecoration(
-                    color: isDark
-                        ? const Color(0xFF262A34)
-                        : const Color(0xFFF4F6F8),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF383D4D)
-                          : const Color(0xFFE2E8F0),
-                    ),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceAround,
-                    children: [
-                      Column(
-                        children: [
-                          const Text('📖', style: TextStyle(fontSize: 22)),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${result.readCount}/40 Okuma',
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF0D9488),
-                            ),
-                          ),
-                          Text('Toplam Okuma',
-                              style: TextStyle(fontSize: 11, color: subColor)),
-                        ],
-                      ),
-                      if (result.currentStreak > 1) ...[
-                        Container(
-                            width: 1,
-                            height: 36,
-                            color: Colors.grey.withValues(alpha: 0.3)),
-                        Column(
-                          children: [
-                            const Text('🔥', style: TextStyle(fontSize: 22)),
-                            const SizedBox(height: 4),
-                            Text(
-                              '${result.currentStreak} Gün',
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                color: Color(0xFFD97706),
-                              ),
-                            ),
-                            Text('Günlük Seri',
-                                style:
-                                    TextStyle(fontSize: 11, color: subColor)),
-                          ],
-                        ),
-                      ],
-                      Container(
-                          width: 1,
-                          height: 36,
-                          color: Colors.grey.withValues(alpha: 0.3)),
-                      Column(
-                        children: [
-                          const Text('✨', style: TextStyle(fontSize: 22)),
-                          const SizedBox(height: 4),
-                          Text(
-                            '+${result.xpGained} XP',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: textColor,
-                            ),
-                          ),
-                          Text('Kazanılan Puan',
-                              style: TextStyle(fontSize: 11, color: subColor)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                if (result.isBadgeUnlocked && result.unlockedBadgeName != null) ...[
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD97706).withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFD97706), width: 1.2),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('🏅', style: TextStyle(fontSize: 20)),
-                        const SizedBox(width: 8),
-                        Text(
-                          'Yeni Rozet: ${result.unlockedBadgeName}!',
-                          style: const TextStyle(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFFD97706),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: 24),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF0D9488),
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                    child: const Text(
-                      'Tamam',
-                      style:
-                          TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+    final done = await KelimeTakipliSessionActions.completeSurahSession(context, ref, targetSurahId: widget.targetId);
+    if (done && mounted) setState(() => _hasMarkedSurahAsCompleted = true);
   }
 
   Future<void> _loadAndPlayNextPage() async {
@@ -748,12 +234,8 @@ class _KelimeTakipliDinlemeScreenState
     if (_verses.isNotEmpty && mounted) {
       _currentVerseIndex = 0;
       setState(() => _isLoading = false);
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0.0);
-      }
-      final firstStartsNewSurah = _verses.first.ayetId == 1 &&
-          _verses.first.sureId != 1 &&
-          _verses.first.sureId != 9;
+      if (_scrollController.hasClients) _scrollController.jumpTo(0.0);
+      final firstStartsNewSurah = _verses.first.ayetId == 1 && _verses.first.sureId != 1 && _verses.first.sureId != 9;
       await _buildAndPlayQueue(0, includeInitialBesmele: firstStartsNewSurah);
     } else if (mounted) {
       setState(() => _isLoading = false);
@@ -761,150 +243,61 @@ class _KelimeTakipliDinlemeScreenState
   }
 
   bool _shouldPlayBesmeleForVerse(QuranAyatModel verse, {required bool isSessionStart}) {
-    final isBesmeleEnabled = ref.read(settingsProvider).isPlayBesmeleOnStartEnabled;
-    if (!isBesmeleEnabled) return false;
-
-    // Never play extra Besmele for Al-Fatihah 1:1 (which is already Besmele) or At-Tawbah (Surah 9)
-    if (verse.sureId == 1 && verse.ayetId == 1) return false;
-    if (verse.sureId == 9) return false;
-
-    // Play Besmele at the start of a Talim session or when a new Surah starts at verse 1
-    if (isSessionStart || verse.ayetId == 1) return true;
-
-    return false;
+    if (!ref.read(settingsProvider).isPlayBesmeleOnStartEnabled) return false;
+    if ((verse.sureId == 1 && verse.ayetId == 1) || verse.sureId == 9) return false;
+    return isSessionStart || verse.ayetId == 1;
   }
 
-  AudioSource _createAyahAudioSource(
-    String soundsDirPath,
-    int surahId,
-    int ayahId, {
-    int? pageId,
-    required bool useFallbackCdn,
-  }) {
-    final localPath = '$soundsDirPath${Platform.pathSeparator}audio_${surahId}_$ayahId.mp3';
-    final localFile = File(localPath);
-    if (AudioDownloadService.isValidDiyanetAudioFile(localFile)) {
-      return AudioSource.file(localPath);
-    }
-    final url = AudioDownloadService.getDiyanetAudioUrl(
-      surahId,
-      ayahId,
-      pageId: pageId,
-    );
-    return AudioSource.uri(Uri.parse(url));
+  void _applyInitialWordSyncForVerse(QuranAyatModel verse, int seekMs) {
+    final pureWords = QuranAyahWordParser.parse(verse.ayetText).map((w) => w.pureWord).toList();
+    final initialWord = seekMs > 0
+        ? AudioSyncService.getActiveWordOrder(verse.sureId, verse.ayetId, seekMs.toDouble(), renderedWordCount: pureWords.length, ayahWords: pureWords)
+        : 1;
+    final firstWordDur = AudioSyncService.getWordDurationMs(verse.sureId, verse.ayetId, initialWord, ayahWords: pureWords, trackDurationMs: _player.duration?.inMilliseconds);
+    setState(() {
+      _activeWordOrder = initialWord;
+      _activeWordDurationMs = firstWordDur;
+    });
   }
 
-  void _prefetchUpcomingVerses(int fromVerseIndex) {
-    for (int offset = 0; offset <= 3; offset++) {
-      final idx = fromVerseIndex + offset;
-      if (idx >= 0 && idx < _verses.length) {
-        final v = _verses[idx];
-        unawaited(AudioDownloadService.ensureVerseDownloaded(
-          v.sureId,
-          v.ayetId,
-          pageId: v.page,
-        ));
-      }
-    }
-  }
-
-  Future<void> _playWindowsSingleQueueItem(
-    int qIdx, {
-    int seekMs = 0,
-    bool useFallbackCdn = false,
-  }) async {
+  Future<void> _playWindowsSingleQueueItem(int qIdx, {int seekMs = 0, bool useFallbackCdn = false}) async {
     if (qIdx < 0 || qIdx >= _playlistItems.length || _verses.isEmpty) {
       _isAdvancingWindowsItem = false;
       return;
     }
-
     final myGen = ++_queueGeneration;
     _isAdvancingWindowsItem = true;
     final meta = _playlistItems[qIdx];
     final prevVerseIndex = _currentVerseIndex;
     final wasPlayingBesmele = _isPlayingBesmele;
-
     _lastHandledQueueIndex = qIdx;
     _isPlayingBesmele = meta.isBesmele;
     _currentVerseIndex = meta.verseIndex;
-    _resetVerseClock(seekMs: seekMs, isPlaying: false);
-
-    if (mounted) {
-      setState(() {
-        _activeWordOrder = meta.isBesmele ? 0 : 1;
-      });
-    }
+    _clock.reset(seekMs: seekMs, isPlaying: false, player: _player, isBuffering: _isAudioBuffering);
+    if (mounted) setState(() => _activeWordOrder = meta.isBesmele ? 0 : 1);
 
     try {
       final soundsDir = await AudioDownloadService.getSoundsDirectory();
-      final soundsDirPath = soundsDir.path;
       final verse = _verses[meta.verseIndex];
       final targetSurah = meta.isBesmele ? 1 : verse.sureId;
       final targetAyah = meta.isBesmele ? 1 : verse.ayetId;
       final targetPage = meta.isBesmele ? 1 : verse.page;
-
-      await AudioDownloadService.ensureVerseDownloaded(
-        targetSurah,
-        targetAyah,
-        pageId: targetPage,
-      ).timeout(const Duration(milliseconds: 1800), onTimeout: () => null);
-
+      await AudioDownloadService.ensureVerseDownloaded(targetSurah, targetAyah, pageId: targetPage).timeout(const Duration(milliseconds: 1800), onTimeout: () => null);
       if (!mounted || myGen != _queueGeneration) return;
-
-      final source = _createAyahAudioSource(
-        soundsDirPath,
-        targetSurah,
-        targetAyah,
-        pageId: targetPage,
-        useFallbackCdn: useFallbackCdn,
-      );
-
-      if (_player.playing) {
-        await _player.pause();
-      }
+      final source = _repo.createAyahAudioSource(soundsDir.path, targetSurah, targetAyah, pageId: targetPage);
+      if (_player.playing) await _player.pause();
       await _player.setLoopMode(LoopMode.off);
-      await _player.setAudioSource(
-        source,
-        initialPosition:
-            seekMs > 0 ? Duration(milliseconds: seekMs) : Duration.zero,
-      );
-
+      await _player.setAudioSource(source, initialPosition: seekMs > 0 ? Duration(milliseconds: seekMs) : Duration.zero);
       if (!mounted || myGen != _queueGeneration) return;
-
       await _player.setSpeed(_playbackSpeed);
-      _resetVerseClock(seekMs: seekMs, isPlaying: true);
+      _clock.reset(seekMs: seekMs, isPlaying: true, player: _player, isBuffering: _isAudioBuffering);
       _isAdvancingWindowsItem = false;
-      if (!meta.isBesmele && mounted) {
-        final pureWords = QuranAyahWordParser.parse(verse.ayetText)
-            .map((w) => w.pureWord)
-            .toList();
-        final initialWord = seekMs > 0
-            ? AudioSyncService.getActiveWordOrder(
-                verse.sureId,
-                verse.ayetId,
-                seekMs.toDouble(),
-                renderedWordCount: pureWords.length,
-                ayahWords: pureWords,
-              )
-            : 1;
-        final firstWordDur = AudioSyncService.getWordDurationMs(
-          verse.sureId,
-          verse.ayetId,
-          initialWord,
-          ayahWords: pureWords,
-          trackDurationMs: _player.duration?.inMilliseconds,
-        );
-        setState(() {
-          _activeWordOrder = initialWord;
-          _activeWordDurationMs = firstWordDur;
-        });
-      }
+      if (!meta.isBesmele && mounted) _applyInitialWordSyncForVerse(verse, seekMs);
       unawaited(_player.play());
-
       if (!meta.isBesmele) {
         _scrollToActiveVerse();
         if (prevVerseIndex != _currentVerseIndex || wasPlayingBesmele) {
-          _prefetchUpcomingVerses(_currentVerseIndex);
+          KelimeTakipliSessionActions.prefetchUpcomingVerses(_verses, _currentVerseIndex);
         }
       }
       _syncNowPlaying();
@@ -912,359 +305,131 @@ class _KelimeTakipliDinlemeScreenState
       _isAdvancingWindowsItem = false;
       debugPrint('[KelimeTakipliDinlemeScreen] Single item playback error: $e');
       if (!useFallbackCdn && myGen == _queueGeneration) {
-        await _playWindowsSingleQueueItem(
-          qIdx,
-          seekMs: seekMs,
-          useFallbackCdn: true,
-        );
+        await _playWindowsSingleQueueItem(qIdx, seekMs: seekMs, useFallbackCdn: true);
       }
     }
   }
 
-  Future<void> _buildAndPlayQueue(
-    int startVerseIndex, {
-    required bool includeInitialBesmele,
-    int seekMs = 0,
-    bool useFallbackCdn = false,
-  }) async {
-    if (_verses.isEmpty || startVerseIndex < 0 || startVerseIndex >= _verses.length) {
-      return;
-    }
-
+  Future<void> _buildAndPlayQueue(int startVerseIndex, {required bool includeInitialBesmele, int seekMs = 0, bool useFallbackCdn = false}) async {
+    if (_verses.isEmpty || startVerseIndex < 0 || startVerseIndex >= _verses.length) return;
     final myQueueGen = ++_queueGeneration;
-
     if (mounted) {
       setState(() {
         _isAudioBuffering = true;
         _activeWordOrder = 0;
       });
     }
-
-    // Stop any conflicting background Quran player only if it is currently active
     try {
-      if (ref.read(kuranAudioNotifierProvider).isPlaying) {
-        await ref.read(kuranAudioNotifierProvider.notifier).stop();
-      }
-    } catch (_) {}
-
+      if (ref.read(kuranAudioNotifierProvider).isPlaying) await ref.read(kuranAudioNotifierProvider.notifier).stop();
+    } catch (e) {
+      debugPrint('[kelime_takipli_dinleme_screen.dart] suppressed error: $e');
+    }
     await AudioSyncService.configureAudioSession();
     await IosNowPlayingService.beginTransitionTask();
-
-    final metas = <_PlaylistItemMeta>[];
-    int initialQueueIndex = 0;
-
-    final repeatCount = (_repeatMode == 3 || _repeatMode == 5) ? _repeatMode : 1;
-
-    for (int i = 0; i < _verses.length; i++) {
-      final v = _verses[i];
-      final isStartVerse = (i == startVerseIndex);
-      final wantBesmele = isStartVerse
-          ? (includeInitialBesmele &&
-              seekMs == 0 &&
-              _shouldPlayBesmeleForVerse(v, isSessionStart: true))
-          : _shouldPlayBesmeleForVerse(v, isSessionStart: false);
-
-      final firstIdxForThisVerse = metas.length;
-
-      if (wantBesmele) {
-        metas.add(_PlaylistItemMeta(
-          verseIndex: i,
-          isBesmele: true,
-          repeatIteration: 0,
-        ));
-        unawaited(AudioDownloadService.ensureVerseDownloaded(1, 1, pageId: 1));
-      }
-
-      final firstAyahQueueIdx = metas.length;
-      for (int r = 0; r < repeatCount; r++) {
-        metas.add(_PlaylistItemMeta(
-          verseIndex: i,
-          isBesmele: false,
-          repeatIteration: r,
-        ));
-      }
-
-      if (isStartVerse) {
-        initialQueueIndex = (wantBesmele && seekMs == 0)
-            ? firstIdxForThisVerse
-            : firstAyahQueueIdx;
-      }
-    }
-
+    final (metas, initialQueueIndex) = _repo.buildPlaylist(verses: _verses, startVerseIndex: startVerseIndex, repeatMode: _repeatMode, includeInitialBesmele: includeInitialBesmele, seekMs: seekMs, shouldPlayBesmele: _shouldPlayBesmeleForVerse);
     if (!mounted || myQueueGen != _queueGeneration) return;
-
     _playlistItems = metas;
-    _prefetchUpcomingVerses(startVerseIndex);
-
-    await _playWindowsSingleQueueItem(
-      initialQueueIndex,
-      seekMs: seekMs,
-      useFallbackCdn: useFallbackCdn,
-    );
+    KelimeTakipliSessionActions.prefetchUpcomingVerses(_verses, startVerseIndex);
+    await _playWindowsSingleQueueItem(initialQueueIndex, seekMs: seekMs, useFallbackCdn: useFallbackCdn);
   }
 
   Future<void> _prepareAndPlayVerse(int verseIndex, {int seekMs = 0}) async {
     if (verseIndex < 0 || verseIndex >= _verses.length) return;
-
-    if (_playlistItems.isNotEmpty) {
-      final targetQIdx = _playlistItems.indexWhere(
-        (m) => m.verseIndex == verseIndex && !m.isBesmele && m.repeatIteration == 0,
-      );
-      if (targetQIdx != -1) {
-        await _playWindowsSingleQueueItem(targetQIdx, seekMs: seekMs);
-        return;
-      }
+    final targetQIdx = _playlistItems.indexWhere((m) => m.verseIndex == verseIndex && !m.isBesmele && m.repeatIteration == 0);
+    if (targetQIdx != -1) {
+      await _playWindowsSingleQueueItem(targetQIdx, seekMs: seekMs);
+    } else {
+      await _buildAndPlayQueue(verseIndex, includeInitialBesmele: false, seekMs: seekMs);
     }
-
-    await _buildAndPlayQueue(
-      verseIndex,
-      includeInitialBesmele: false,
-      seekMs: seekMs,
-    );
   }
 
   void _goToVerse(int index) {
-    if (index < 0 || index >= _verses.length) return;
-    _prepareAndPlayVerse(index);
+    if (index >= 0 && index < _verses.length) _prepareAndPlayVerse(index);
   }
 
   void _scrollToActiveVerse() {
     if (!mounted || _verses.isEmpty) return;
-    QuranTrackingScrollHelper.scrollToVerseCard(
-      scrollController: _scrollController,
-      verseKeys: _verseKeys,
-      targetIndex: _currentVerseIndex,
-      totalCount: _verses.length,
-      activeWordKey: _activeWordKey,
-      preferActiveWord: _activeWordOrder > 1,
-      topSafePadding: 14.0,
-      bottomSafePadding: 18.0,
-    );
+    QuranTrackingScrollHelper.scrollToVerseCard(scrollController: _scrollController, verseKeys: _verseKeys, targetIndex: _currentVerseIndex, totalCount: _verses.length, activeWordKey: _activeWordKey, preferActiveWord: _activeWordOrder > 1, topSafePadding: 14.0, bottomSafePadding: 18.0);
   }
 
-  void _scrollToActiveWord() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      QuranTrackingScrollHelper.ensureContextVisibleInViewport(
-        _activeWordKey.currentContext,
-        topSafePadding: 14.0,
-        bottomSafePadding: 18.0,
-        preferredAlignment: 0.26,
-      );
-    });
-  }
+  void _scrollToActiveWord() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) QuranTrackingScrollHelper.ensureContextVisibleInViewport(_activeWordKey.currentContext, topSafePadding: 14.0, bottomSafePadding: 18.0, preferredAlignment: 0.26);
+      });
 
   void _togglePlayPause() {
     if (_isPlaying) {
-      _verseStopwatch.stop();
+      _clock.verseStopwatch.stop();
       _player.pause();
+    } else if (_player.processingState == ProcessingState.completed || _player.processingState == ProcessingState.idle) {
+      _buildAndPlayQueue(_currentVerseIndex, includeInitialBesmele: false);
     } else {
-      if (_player.processingState == ProcessingState.completed ||
-          _player.processingState == ProcessingState.idle) {
-        _buildAndPlayQueue(_currentVerseIndex, includeInitialBesmele: false);
-      } else {
-        AudioSyncService.configureAudioSession();
-        _verseStopwatch.start();
-        _player.play();
-      }
+      AudioSyncService.configureAudioSession();
+      _clock.verseStopwatch.start();
+      _player.play();
     }
   }
 
   void _cyclePlaybackSpeed() {
     const speeds = [0.75, 1.0, 1.25, 1.5];
-    final nextIndex = (speeds.indexOf(_playbackSpeed) + 1) % speeds.length;
-    final newSpeed = speeds[nextIndex];
-    _verseSeekAnchorMs = _currentEffectivePositionMs();
-    _verseStopwatch.reset();
-    if (_isPlaying && !_isAudioBuffering) {
-      _verseStopwatch.start();
-    }
-    setState(() {
-      _playbackSpeed = newSpeed;
-    });
+    final newSpeed = speeds[(speeds.indexOf(_playbackSpeed) + 1) % speeds.length];
+    _clock.verseSeekAnchorMs = _clock.effectivePositionMs(player: _player, isAdvancing: _isAdvancingWindowsItem, playbackSpeed: _playbackSpeed);
+    _clock.verseStopwatch.reset();
+    if (_isPlaying && !_isAudioBuffering) _clock.verseStopwatch.start();
+    setState(() => _playbackSpeed = newSpeed);
     _player.setSpeed(newSpeed);
     _syncNowPlaying();
   }
 
   void _cycleRepeatMode() {
-    // 1 -> 3 -> 5 -> 0 (Infinite) -> 1
-    int nextRepeat = 1;
-    if (_repeatMode == 1) {
-      nextRepeat = 3;
-    } else if (_repeatMode == 3) {
-      nextRepeat = 5;
-    } else if (_repeatMode == 5) {
-      nextRepeat = 0;
-    } else {
-      nextRepeat = 1;
-    }
-
-    setState(() {
-      _repeatMode = nextRepeat;
-    });
-    final currentPos = _currentEffectivePositionMs().toInt();
-    _buildAndPlayQueue(
-      _currentVerseIndex,
-      includeInitialBesmele: false,
-      seekMs: currentPos,
-    );
+    const nextMap = {1: 3, 3: 5, 5: 0, 0: 1};
+    setState(() => _repeatMode = nextMap[_repeatMode] ?? 1);
+    _buildAndPlayQueue(_currentVerseIndex, includeInitialBesmele: false, seekMs: _clock.effectivePositionMs(player: _player, isAdvancing: _isAdvancingWindowsItem, playbackSpeed: _playbackSpeed).toInt());
   }
 
   void _onWordTapped(int verseIndex, int wordOrder) {
     final verse = _verses[verseIndex];
-    final words = QuranAyahWordParser.parse(verse.ayetText);
-    final pureWords = words.map((w) => w.pureWord).toList();
-    final ts = AudioSyncService.getWordTimestamp(
-      verse.sureId,
-      verse.ayetId,
-      wordOrder,
-      ayahWords: pureWords,
-    );
-
-    if (!_isPlayingBesmele &&
-        verseIndex == _currentVerseIndex &&
-        _player.duration != null) {
-      if (ts != null) {
-        final seekTarget = (ts.startTime - 25.0).clamp(0.0, 999999.0).toInt();
-        final wordDur = AudioSyncService.getWordDurationMs(
-          verse.sureId,
-          verse.ayetId,
-          wordOrder,
-          ayahWords: pureWords,
-          trackDurationMs: _player.duration?.inMilliseconds,
-        );
-        _resetVerseClock(seekMs: seekTarget, isPlaying: true);
-        setState(() {
-          _activeWordOrder = wordOrder;
-          _activeWordDurationMs = wordDur;
-        });
-        _player.seek(Duration(milliseconds: seekTarget));
-        if (!_isPlaying) _player.play();
-        _scrollToActiveWord();
-      }
+    final pureWords = QuranAyahWordParser.parse(verse.ayetText).map((w) => w.pureWord).toList();
+    final ts = AudioSyncService.getWordTimestamp(verse.sureId, verse.ayetId, wordOrder, ayahWords: pureWords);
+    final seekTarget = ts != null ? (ts.startTime - 25.0).clamp(0.0, 999999.0).toInt() : 0;
+    if (!_isPlayingBesmele && verseIndex == _currentVerseIndex && _player.duration != null && ts != null) {
+      final wordDur = AudioSyncService.getWordDurationMs(verse.sureId, verse.ayetId, wordOrder, ayahWords: pureWords, trackDurationMs: _player.duration?.inMilliseconds);
+      _clock.reset(seekMs: seekTarget, isPlaying: true, player: _player, isBuffering: _isAudioBuffering);
+      setState(() {
+        _activeWordOrder = wordOrder;
+        _activeWordDurationMs = wordDur;
+      });
+      _player.seek(Duration(milliseconds: seekTarget));
+      if (!_isPlaying) _player.play();
+      _scrollToActiveWord();
     } else {
-      final seekTarget = ts != null ? (ts.startTime - 25.0).clamp(0.0, 999999.0).toInt() : 0;
       _prepareAndPlayVerse(verseIndex, seekMs: seekTarget);
     }
   }
 
   Future<void> _checkScopeDownloaded() async {
-    if (_verses.isEmpty) return;
-    try {
-      final dir = await AudioDownloadService.getSoundsDirectory();
-      final allExist = _verses.every(
-        (v) => AudioDownloadService.isAudioFileDownloaded(dir.path, v.sureId, v.ayetId),
-      );
-      if (mounted) {
-        setState(() {
-          _isCurrentScopeDownloaded = allExist;
-        });
-      }
-    } catch (_) {}
+    final allExist = await _repo.isScopeDownloaded(_verses);
+    if (mounted) setState(() => _isCurrentScopeDownloaded = allExist);
   }
 
   Future<void> _handleDownloadCurrentScope() async {
     if (_verses.isEmpty) return;
     setState(() => _isBatchDownloading = true);
-
-    final verseInfos = _verses.map((v) => VerseAudioInfo(
-      pageId: v.page,
-      surahId: v.sureId,
-      ayahId: v.ayetId,
-    )).toList();
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_getScreenTitle()} Diyanet sesleri indiriliyor...'),
-        duration: const Duration(seconds: 2),
-      ),
-    );
-
-    final success = await AudioDownloadService().downloadVerses(
-      verses: verseInfos,
-      title: _getScreenTitle(),
-    );
-
-    if (mounted) {
-      setState(() {
-        _isBatchDownloading = false;
-        _isCurrentScopeDownloaded = success;
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(success ? 'Tüm Diyanet sesleri başarıyla indirildi.' : 'İndirme tamamlanamadı.'),
-          backgroundColor: success ? const Color(0xFF0D9488) : Colors.redAccent,
-        ),
-      );
-    }
+    final success = await KelimeTakipliSessionActions.downloadScopeAudio(context, verses: _verses, screenTitle: _getScreenTitle());
+    if (!mounted) return;
+    setState(() {
+      _isBatchDownloading = false;
+      _isCurrentScopeDownloaded = success;
+    });
   }
 
-  String _getScreenTitle() {
-    if (widget.customTitle != null && widget.customTitle!.isNotEmpty) {
-      return widget.customTitle!;
-    }
-    if (widget.targetType == TalimTargetType.page) {
-      final juz = SurahDataProvider.getJuzForPage(_currentPageId);
-      return 'Sayfa $_currentPageId • $juz. Cüz';
-    } else if (widget.targetType == TalimTargetType.surah) {
-      final surah = SurahDataProvider.surahs.firstWhere(
-        (s) => s.id == widget.targetId,
-        orElse: () => SurahDataProvider.surahs.first,
-      );
-      return '${surah.id}. ${surah.name} Sûresi (${surah.ayetSayisi} Âyet)';
-    } else if (widget.targetType == TalimTargetType.juz) {
-      return '${widget.targetId}. Cüz Dinleme Talimi';
-    } else {
-      // ashr
-      final surah = SurahDataProvider.surahs.firstWhere(
-        (s) => s.id == widget.targetId,
-        orElse: () => SurahDataProvider.surahs.first,
-      );
-      final sAyah = widget.startAyah ?? 1;
-      final eAyah = widget.endAyah ?? surah.ayetSayisi;
-      return '${surah.name} Sûresi ($sAyah-$eAyah. Âyetler)';
-    }
-  }
+  String _getScreenTitle() => _repo.resolveScreenTitle(targetType: widget.targetType, targetId: widget.targetId, currentPageId: _currentPageId, startAyah: widget.startAyah, endAyah: widget.endAyah, customTitle: widget.customTitle);
 
-  Widget _buildPageSeparator(int pageNumber, bool isDark, Color borderStroke) {
-    final juz = SurahDataProvider.getJuzForPage(pageNumber);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
-      child: Row(
-        children: [
-          Expanded(child: Divider(color: borderStroke, thickness: 1)),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-              decoration: BoxDecoration(
-                color: isDark ? const Color(0xFF1E2631) : const Color(0xFFE6F4F1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: isDark ? const Color(0xFF30363D) : const Color(0xFFB2DFDB),
-                ),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text('📄', style: TextStyle(fontSize: 11)),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Sayfa $pageNumber • $juz. Cüz',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.bold,
-                      color: isDark ? const Color(0xFF5EEAD4) : const Color(0xFF0F766E),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Expanded(child: Divider(color: borderStroke, thickness: 1)),
-        ],
-      ),
-    );
+  void _showStatusSnack(String msg) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+
+  void _toggleScopeLoop() {
+    setState(() => _isScopeLoopEnabled = !_isScopeLoopEnabled);
+    if (_repeatMode != 0) _player.setLoopMode(_isScopeLoopEnabled ? LoopMode.all : LoopMode.off);
+    _showStatusSnack(_isScopeLoopEnabled ? 'Bölüm Döngüsü Açık: Bölüm bitince baştan tekrar başlayacak.' : 'Bölüm Döngüsü Kapalı: Bölüm bitince tilavet duracak.');
   }
 
   @override
@@ -1272,8 +437,7 @@ class _KelimeTakipliDinlemeScreenState
     IosNowPlayingService.setRemoteCommandCallback(null);
     IosNowPlayingService.clearNowPlaying();
     _wordSyncTimer?.cancel();
-    _verseStopwatch.stop();
-    _microInterpStopwatch.stop();
+    _clock.stopAll();
     _currentIndexSub?.cancel();
     _posSub?.cancel();
     _playerStateSub?.cancel();
@@ -1284,701 +448,49 @@ class _KelimeTakipliDinlemeScreenState
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    final bgColor = isDark ? const Color(0xFF0D1117) : const Color(0xFFFAF8F2);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardBg = isDark ? const Color(0xFF161B22) : const Color(0xFFFFFFFF);
-    final primaryTextColor = isDark ? const Color(0xFFE6EDF3) : const Color(0xFF1F2937);
-    final secondaryTextColor = isDark ? const Color(0xFF8B949E) : const Color(0xFF6B7280);
-    final borderStroke = isDark ? const Color(0xFF30363D) : const Color(0xFFE5E7EB);
-    const accentTeal = Color(0xFF0D9488);
+    final primaryText = isDark ? const Color(0xFFE6EDF3) : const Color(0xFF1F2937);
+    final secondaryText = isDark ? const Color(0xFF8B949E) : const Color(0xFF6B7280);
     final fontFamily = ref.watch(arabicFontFamilyProvider);
-    final isBoldArabic = ref.watch(isBoldArabicProvider);
-    final isArrowTracking = ref.watch(
-      settingsProvider.select((s) => s.wordTrackingMode == 'arrow'),
-    );
 
     return Scaffold(
-      backgroundColor: bgColor,
-      appBar: AppBar(
-        backgroundColor: cardBg,
-        elevation: 0,
-        scrolledUnderElevation: 2,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new_rounded, color: primaryTextColor, size: 20),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _getScreenTitle(),
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: primaryTextColor,
-              ),
-            ),
-            const SizedBox(height: 2),
-            const Text(
-              '🎧 Kelime Takipli Dinleme & Talim',
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: accentTeal,
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          if (widget.targetType == TalimTargetType.page)
-            IconButton(
-              icon: Icon(
-                _autoAdvancePage ? Icons.auto_stories_rounded : Icons.menu_book_rounded,
-                color: _autoAdvancePage ? accentTeal : secondaryTextColor,
-                size: 22,
-              ),
-              tooltip: _autoAdvancePage ? 'Sonraki Sayfaya Kesintisiz Geçiş: Açık' : 'Sonraki Sayfaya Kesintisiz Geçiş: Kapalı',
-              onPressed: () {
-                setState(() => _autoAdvancePage = !_autoAdvancePage);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(_autoAdvancePage ? 'Sayfa bitince sonraki sayfaya devam edilecek.' : 'Sadece bu sayfa okunacak.'),
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              },
-            ),
-          IconButton(
-            icon: _isBatchDownloading
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0D9488)),
-                  )
-                : Icon(
-                    _isCurrentScopeDownloaded ? Icons.download_done_rounded : Icons.download_for_offline_rounded,
-                    color: _isCurrentScopeDownloaded ? accentTeal : secondaryTextColor,
-                    size: 22,
-                  ),
-            tooltip: _isCurrentScopeDownloaded ? 'Diyanet Sesleri İndirildi' : 'Bu Bölümün Seslerini İndir',
-            onPressed: _isBatchDownloading ? null : _handleDownloadCurrentScope,
-          ),
-          IconButton(
-            icon: Icon(
-              _showMeal ? Icons.auto_stories_rounded : Icons.menu_book_outlined,
-              color: _showMeal ? accentTeal : secondaryTextColor,
-              size: 22,
-            ),
-            tooltip: 'Türkçe Meal Aç/Kapat',
-            onPressed: () => setState(() => _showMeal = !_showMeal),
-          ),
-          IconButton(
-            icon: Icon(
-              _maskingMode ? Icons.visibility_off_rounded : Icons.visibility_rounded,
-              color: _maskingMode ? Colors.amber : secondaryTextColor,
-              size: 22,
-            ),
-            tooltip: 'Ezber / Maskeleme Modu',
-            onPressed: () => setState(() => _maskingMode = !_maskingMode),
-          ),
-          IconButton(
-            icon: Icon(Icons.text_fields_rounded, color: primaryTextColor, size: 22),
-            tooltip: 'Yazı Boyutu',
-            onPressed: () => _showFontSizeSlider(context, ref.read(arabicFontFamilyProvider)),
-          ),
-        ],
+      backgroundColor: isDark ? const Color(0xFF0D1117) : const Color(0xFFFAF8F2),
+      appBar: KelimeTakipliAppBar(
+        title: _getScreenTitle(), targetType: widget.targetType, autoAdvancePage: _autoAdvancePage,
+        isBatchDownloading: _isBatchDownloading, isCurrentScopeDownloaded: _isCurrentScopeDownloaded,
+        showMeal: _showMeal, maskingMode: _maskingMode, cardBg: cardBg,
+        primaryTextColor: primaryText, secondaryTextColor: secondaryText,
+        onBack: () => Navigator.of(context).pop(),
+        onToggleAutoAdvance: () {
+          setState(() => _autoAdvancePage = !_autoAdvancePage);
+          _showStatusSnack(_autoAdvancePage ? 'Sayfa bitince sonraki sayfaya devam edilecek.' : 'Sadece bu sayfa okunacak.');
+        },
+        onDownloadScope: _handleDownloadCurrentScope,
+        onToggleMeal: () => setState(() => _showMeal = !_showMeal),
+        onToggleMasking: () => setState(() => _maskingMode = !_maskingMode),
+        onOpenFontSlider: () => showKelimeTakipliFontSizeSheet(context, initialFontSize: _fontSize, fontFamily: fontFamily, onChanged: (v) => setState(() => _fontSize = v)),
       ),
-      body: _isLoading
-          ? Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const CircularProgressIndicator(color: accentTeal, strokeWidth: 3),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Kelime senkronize ayetler yükleniyor...',
-                    style: TextStyle(color: secondaryTextColor, fontSize: 13),
-                  ),
-                ],
-              ),
-            )
-          : Column(
-              children: [
-                // Top Progress Bar for the entire Surah/Page/Juz
-                LinearProgressIndicator(
-                  value: _verses.isNotEmpty
-                      ? ((_currentVerseIndex + 1) / _verses.length)
-                      : 0.0,
-                  backgroundColor: borderStroke,
-                  valueColor: const AlwaysStoppedAnimation<Color>(accentTeal),
-                  minHeight: 3,
-                ),
-
-                // BESMELE-I SERIF PLAYBACK BANNER
-                if (_isPlayingBesmele)
-                  const BesmelePlaybackBanner(),
-
-                // Main Quran Verses List
-                Expanded(
-                  child: ListView.builder(
-                    controller: _scrollController,
-                    scrollCacheExtent: const ScrollCacheExtent.pixels(1800),
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                    itemCount: _verses.length,
-                    itemBuilder: (context, vIdx) {
-                      final verse = _verses[vIdx];
-                      final isCurrentVerse = vIdx == _currentVerseIndex;
-                      final mealText = _meals['${verse.sureId}_${verse.ayetId}'];
-                      final showPageDivider = (widget.targetType != TalimTargetType.page) &&
-                          (vIdx == 0 || _verses[vIdx - 1].page != verse.page);
-                      final secdeItem = TilavetSecdesiData.getSecdeForVerse(
-                        verse.sureId,
-                        verse.ayetId,
-                      );
-                      final isSecdeAyah = secdeItem != null;
-
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          if (showPageDivider)
-                            _buildPageSeparator(verse.page, isDark, borderStroke),
-                          Container(
-                            key: _verseKeys[vIdx],
-                            margin: const EdgeInsets.only(bottom: 16),
-                            padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isCurrentVerse
-                              ? (isDark ? const Color(0xFF1E2631) : const Color(0xFFF0FDF9))
-                              : (isSecdeAyah
-                                  ? (isDark ? const Color(0xFF1F1914) : const Color(0xFFFFFBEB))
-                                  : cardBg),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isCurrentVerse
-                                ? accentTeal.withValues(alpha: 0.8)
-                                : (isSecdeAyah
-                                    ? const Color(0xFFD97706).withValues(alpha: 0.65)
-                                    : borderStroke),
-                            width: isCurrentVerse || isSecdeAyah ? 1.8 : 1.0,
-                          ),
-                          boxShadow: [
-                            if (isCurrentVerse)
-                              BoxShadow(
-                                color: accentTeal.withValues(alpha: 0.15),
-                                blurRadius: 16,
-                                offset: const Offset(0, 4),
-                              ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            // Header Row: Surah & Ayah Badge + Play Button
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Flexible(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Flexible(
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                          decoration: BoxDecoration(
-                                            color: isCurrentVerse
-                                                ? accentTeal
-                                                : borderStroke.withValues(alpha: 0.6),
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            '${verse.sure?.sureNameTurkish ?? '${verse.sureId}. Sure'} · ${verse.ayetId}. Âyet',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: TextStyle(
-                                              fontSize: 11.5,
-                                              fontWeight: FontWeight.bold,
-                                              color: isCurrentVerse ? Colors.white : primaryTextColor,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      if (isSecdeAyah) ...[
-                                        const SizedBox(width: 6),
-                                        ZikirceSecdeInlineBadge(
-                                          isDark: isDark,
-                                          compact: true,
-                                          label: '${secdeItem.no}. Secde Âyeti',
-                                          onTap: () => TilavetSecdesiGuideSheet.show(
-                                            context,
-                                            initialSecdeItem: secdeItem,
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: Icon(
-                                        Icons.share_rounded,
-                                        color: isCurrentVerse ? accentTeal : secondaryTextColor,
-                                        size: 20,
-                                      ),
-                                      tooltip: 'Ayet ve Mealini Paylaş',
-                                      visualDensity: VisualDensity.compact,
-                                      onPressed: () {
-                                        HapticService.selectionClick();
-                                        final surahTitle =
-                                            verse.sure?.sureNameTurkish ?? '${verse.sureId}. Sûre';
-                                        ZikirSharePreviewModal.show(
-                                          context: context,
-                                          zikirName: '$surahTitle • ${verse.ayetId}. Âyet',
-                                          arabicText: QuranWordHighlighter.cleanArabicText(verse.ayetText),
-                                          virtue: (mealText != null && mealText.isNotEmpty)
-                                              ? mealText
-                                              : verse.ayetText,
-                                          customSource: '$surahTitle Sûresi, ${verse.ayetId}. Âyet',
-                                          category: 'Kur’an',
-                                          currentCount: verse.page,
-                                          targetCount: 604,
-                                          totalCount: verse.page,
-                                          initialTheme: ZikirShareCardTheme.emeraldSufi,
-                                          initialShowCounterStats: false,
-                                        );
-                                      },
-                                    ),
-                                    IconButton(
-                                      icon: Icon(
-                                        isCurrentVerse && _isPlaying
-                                            ? Icons.pause_circle_filled_rounded
-                                            : Icons.play_circle_fill_rounded,
-                                        color: isCurrentVerse ? accentTeal : secondaryTextColor,
-                                        size: 28,
-                                      ),
-                                      onPressed: () {
-                                        if (isCurrentVerse) {
-                                          _togglePlayPause();
-                                        } else {
-                                          _goToVerse(vIdx);
-                                        }
-                                      },
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-
-                            // Word-by-Word Interactive Arabic Text
-                            SynchronizedArabicAyahWrap(
-                              verse: verse,
-                              verseIndex: vIdx,
-                              isActiveVerse: isCurrentVerse,
-                              activeWordOrder: isCurrentVerse ? _activeWordOrder : 0,
-                              activeWordDurationMs: _activeWordDurationMs,
-                              playbackSpeed: _playbackSpeed,
-                              isPlaying: _isPlaying,
-                              isDark: isDark,
-                              fontFamily: fontFamily,
-                              fontSize: _fontSize,
-                              isBoldArabic: isBoldArabic,
-                              isArrowTracking: isArrowTracking,
-                              maskingMode: _maskingMode,
-                              activeWordKey: isCurrentVerse ? _activeWordKey : null,
-                              onWordTap: _onWordTapped,
-                              onAyahMarkerTap: () => _prepareAndPlayVerse(vIdx),
-                            ),
-
-                            // Turkish Meal
-                            if (_showMeal && mealText != null && mealText.isNotEmpty) ...[
-                              const SizedBox(height: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                                decoration: BoxDecoration(
-                                  color: isDark
-                                      ? const Color(0xFF0F141C)
-                                      : const Color(0xFFF9FAFB),
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: borderStroke),
-                                ),
-                                child: Text(
-                                  mealText,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    color: isDark ? const Color(0xFFBAC5D0) : const Color(0xFF4B5563),
-                                    height: 1.45,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ],
-                  );
-                },
-                  ),
-                ),
-
-                // Floating Bottom Player Controller Bar
-                _buildBottomAudioControlBar(
-                  cardBg: cardBg,
-                  primaryTextColor: primaryTextColor,
-                  secondaryTextColor: secondaryTextColor,
-                  borderStroke: borderStroke,
-                  accentTeal: accentTeal,
-                  isDark: isDark,
-                ),
-              ],
-            ),
-    );
-  }
-
-  /// Floating Glassmorphism Player Control Bar
-  Widget _buildBottomAudioControlBar({
-    required Color cardBg,
-    required Color primaryTextColor,
-    required Color secondaryTextColor,
-    required Color borderStroke,
-    required Color accentTeal,
-    required bool isDark,
-  }) {
-    final currentVerse = _verses.isNotEmpty && _currentVerseIndex < _verses.length
-        ? _verses[_currentVerseIndex]
-        : null;
-    final totalWords = currentVerse != null
-        ? QuranAyahWordParser.parse(currentVerse.ayetText).length
-        : 0;
-
-    final repeatLabel = _repeatMode == 1
-        ? '1x'
-        : (_repeatMode == 0 ? '∞' : '${_repeatMode}x');
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-      decoration: BoxDecoration(
-        color: cardBg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border.all(color: borderStroke),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.4 : 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+      body: KelimeTakipliBodyView(
+        isLoading: _isLoading, targetType: widget.targetType, verses: _verses, meals: _meals,
+        verseKeys: _verseKeys, scrollController: _scrollController, activeWordKey: _activeWordKey,
+        currentVerseIndex: _currentVerseIndex, activeWordOrder: _activeWordOrder,
+        activeWordDurationMs: _activeWordDurationMs, playbackSpeed: _playbackSpeed,
+        repeatMode: _repeatMode, isPlaying: _isPlaying, isAudioBuffering: _isAudioBuffering,
+        isPlayingBesmele: _isPlayingBesmele, isScopeLoopEnabled: _isScopeLoopEnabled,
+        hasMarkedSurahAsCompleted: _hasMarkedSurahAsCompleted, showMeal: _showMeal,
+        maskingMode: _maskingMode, isDark: isDark, fontFamily: fontFamily, fontSize: _fontSize,
+        isBoldArabic: ref.watch(isBoldArabicProvider),
+        isArrowTracking: ref.watch(settingsProvider.select((s) => s.wordTrackingMode == 'arrow')),
+        cardBg: cardBg, primaryText: primaryText, secondaryText: secondaryText,
+        borderStroke: isDark ? const Color(0xFF30363D) : const Color(0xFFE5E7EB),
+        onWordTap: _onWordTapped, onAyahMarkerTap: (i) => _prepareAndPlayVerse(i),
+        onVersePlayOrPause: (i) => i == _currentVerseIndex ? _togglePlayPause() : _goToVerse(i),
+        onMarkSurahCompleted: _handleSurahCompleted, onCyclePlaybackSpeed: _cyclePlaybackSpeed,
+        onCycleRepeatMode: _cycleRepeatMode, onPreviousVerse: _currentVerseIndex > 0 ? () => _goToVerse(_currentVerseIndex - 1) : null,
+        onTogglePlayPause: _togglePlayPause, onNextVerse: _currentVerseIndex < _verses.length - 1 ? () => _goToVerse(_currentVerseIndex + 1) : null,
+        onToggleScopeLoop: _toggleScopeLoop,
       ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (widget.targetType == TalimTargetType.surah &&
-                _verses.isNotEmpty &&
-                _currentVerseIndex == _verses.length - 1) ...[
-              Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _hasMarkedSurahAsCompleted
-                        ? const Color(0xFF0F766E)
-                        : accentTeal,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 9),
-                  ),
-                  onPressed: _hasMarkedSurahAsCompleted
-                      ? null
-                      : () => _handleSurahCompleted(),
-                  icon: Icon(
-                    _hasMarkedSurahAsCompleted
-                        ? Icons.check_circle_rounded
-                        : Icons.check_circle_outline_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                  label: Text(
-                    _hasMarkedSurahAsCompleted
-                        ? 'Sûre Okundu / Dinlendi'
-                        : 'Sûreyi Dinledim & Tamamladım',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13.5,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            // Top mini row: Current Ayah title & Word Indicator
-            if (currentVerse != null)
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    _isPlayingBesmele
-                        ? 'Besmele-i Şerif'
-                        : '${currentVerse.sure?.sureNameTurkish ?? ''} · ${currentVerse.ayetId}. Âyet',
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.bold,
-                      color: primaryTextColor,
-                    ),
-                  ),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!_isPlayingBesmele && _activeWordOrder > 0 && totalWords > 0) ...[
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: accentTeal.withValues(alpha: 0.15),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            'Kelime: $_activeWordOrder / $totalWords',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: accentTeal,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                      ],
-                      InkWell(
-                        onTap: _cyclePlaybackSpeed,
-                        borderRadius: BorderRadius.circular(8),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: borderStroke.withValues(alpha: 0.6),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '${_playbackSpeed}x',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold,
-                              color: primaryTextColor,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            const SizedBox(height: 10),
-
-            // Controls Row
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                // Repeat Mode Button (Ayat Repeat)
-                IconButton(
-                  icon: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.repeat_rounded,
-                          color: _repeatMode != 1 ? accentTeal : secondaryTextColor,
-                          size: 20),
-                      Text(
-                        repeatLabel,
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: _repeatMode != 1 ? accentTeal : secondaryTextColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  tooltip: 'Âyet Tekrar Sayısı',
-                  onPressed: _cycleRepeatMode,
-                ),
-
-                // Previous Verse
-                IconButton(
-                  icon: Icon(
-                    Icons.skip_previous_rounded,
-                    color: _isPlayingBesmele ? primaryTextColor.withValues(alpha: 0.3) : primaryTextColor,
-                    size: 28,
-                  ),
-                  tooltip: 'Önceki Âyet',
-                  onPressed: _isPlayingBesmele
-                      ? null
-                      : (_currentVerseIndex > 0
-                          ? () => _goToVerse(_currentVerseIndex - 1)
-                          : null),
-                ),
-
-                // Big Play / Pause Button
-                GestureDetector(
-                  onTap: _togglePlayPause,
-                  child: Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [accentTeal, const Color(0xFF0F766E)],
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                      ),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: accentTeal.withValues(alpha: 0.4),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: _isAudioBuffering
-                          ? const SizedBox(
-                              width: 24,
-                              height: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : Icon(
-                              _isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                              color: Colors.white,
-                              size: 32,
-                            ),
-                    ),
-                  ),
-                ),
-
-                // Next Verse
-                IconButton(
-                  icon: Icon(
-                    Icons.skip_next_rounded,
-                    color: _isPlayingBesmele ? primaryTextColor.withValues(alpha: 0.3) : primaryTextColor,
-                    size: 28,
-                  ),
-                  tooltip: 'Sonraki Âyet',
-                  onPressed: _isPlayingBesmele
-                      ? null
-                      : (_currentVerseIndex < _verses.length - 1
-                          ? () => _goToVerse(_currentVerseIndex + 1)
-                          : null),
-                ),
-
-                // Scope Loop Button (Bölüm Döngüsü)
-                IconButton(
-                  icon: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.sync_rounded,
-                        color: _isScopeLoopEnabled ? accentTeal : secondaryTextColor,
-                        size: 20,
-                      ),
-                      Text(
-                        _isScopeLoopEnabled ? 'Döngü' : 'Bölüm',
-                        style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.bold,
-                          color: _isScopeLoopEnabled ? accentTeal : secondaryTextColor,
-                        ),
-                      ),
-                    ],
-                  ),
-                  tooltip: _isScopeLoopEnabled
-                      ? 'Bölüm Döngüsü: Açık (Bölüm bitince baştan başlar)'
-                      : 'Bölüm Döngüsü: Kapalı (Bölüm bitince durur)',
-                  onPressed: () {
-                    setState(() => _isScopeLoopEnabled = !_isScopeLoopEnabled);
-                    if (_repeatMode != 0) {
-                      _player.setLoopMode(
-                        _isScopeLoopEnabled ? LoopMode.all : LoopMode.off,
-                      );
-                    }
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          _isScopeLoopEnabled
-                              ? 'Bölüm Döngüsü Açık: Bölüm bitince baştan tekrar başlayacak.'
-                              : 'Bölüm Döngüsü Kapalı: Bölüm bitince tilavet duracak.',
-                        ),
-                        duration: const Duration(seconds: 2),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showFontSizeSlider(BuildContext context, String fontFamily) {
-    showModalBottomSheet(
-      context: context,
-      useRootNavigator: true,
-      useSafeArea: true,
-      backgroundColor: Theme.of(context).cardColor,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (ctx, setModalState) {
-            return SafeArea(
-              top: false,
-              bottom: true,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Arapça Yazı Boyutu',
-                      style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-                    ),
-                    const SizedBox(height: 16),
-                    Slider(
-                      value: _fontSize,
-                      min: 18.0,
-                      max: 42.0,
-                      divisions: 12,
-                      activeColor: const Color(0xFF0D9488),
-                      label: _fontSize.toInt().toString(),
-                      onChanged: (val) {
-                        setModalState(() => _fontSize = val);
-                        setState(() => _fontSize = val);
-                      },
-                    ),
-                    const SizedBox(height: 8),
-                    Center(
-                      child: Text(
-                        'بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ',
-                        textDirection: TextDirection.rtl,
-                        style: TextStyle(
-                          fontFamily: fontFamily,
-                          fontSize: _fontSize,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
     );
   }
 }

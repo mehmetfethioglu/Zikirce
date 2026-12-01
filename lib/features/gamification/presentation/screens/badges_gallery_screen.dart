@@ -45,7 +45,7 @@ class BadgesGalleryScreen extends ConsumerWidget {
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
-                      color: AppColors.gold500.withOpacity(0.2),
+                      color: AppColors.gold500.withValues(alpha: 0.2),
                       blurRadius: 16,
                     ),
                   ],
@@ -118,7 +118,7 @@ class BadgesGalleryScreen extends ConsumerWidget {
                           color: isUnlocked ? AppColors.darkCard : AppColors.darkBackground,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: isUnlocked ? AppColors.gold500.withOpacity(0.5) : AppColors.darkBorder,
+                            color: isUnlocked ? AppColors.gold500.withValues(alpha: 0.5) : AppColors.darkBorder,
                             width: isUnlocked ? 1.5 : 1.0,
                           ),
                         ),

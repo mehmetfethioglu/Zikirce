@@ -74,6 +74,8 @@
 		<string>Zikirce, ezber ve talim modülünde Kur'an-ı Kerim telaffuzunuzu analiz etmek için mikrofon erişimine ihtiyaç duyar.</string>
 		<key>NSPhotoLibraryUsageDescription</key>
 		<string>Zikirce, profil fotoğrafı belirlemeniz ve zikir yedeklerinizi içe/dışa aktarabilmeniz için fotoğraf/dosya erişimine ihtiyaç duyar.</string>
+		<key>NSAlarmKitUsageDescription</key>
+		<string>Zikirce, iOS 26 ve üzeri cihazlarda Ezan, Cuma Salâsı ve Feraciye Duası vakitlerini sessiz modda dahi kesintisiz çalabilmek için alarm iznine ihtiyaç duyar.</string>
 		<key>UIBackgroundModes</key>
 		<array>
 			<string>audio</string>

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:lottie/lottie.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/sound_pool_service.dart';
 import '../../../gamification/models/surprise_chest_reward.dart';
+import 'surprise_chest_reward_card.dart';
 
 class SurpriseChestDialog extends StatefulWidget {
   final SurpriseChestReward reward;
@@ -157,57 +157,15 @@ class _SurpriseChestDialogState extends State<SurpriseChestDialog>
               const SizedBox(height: 16),
 
               // 2. Chest & Glow Animation Area
-              GestureDetector(
+              _ChestShakeArea(
                 onTap: _handleChestTap,
-                child: SizedBox(
-                  width: 150,
-                  height: 140,
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      // Glow Background Aura
-                      AnimatedScale(
-                        scale: _glowScale,
-                        duration: const Duration(milliseconds: 350),
-                        curve: Curves.easeOutBack,
-                        child: AnimatedOpacity(
-                          opacity: _glowOpacity,
-                          duration: const Duration(milliseconds: 350),
-                          child: Container(
-                            width: 130,
-                            height: 130,
-                            decoration: const BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Color(0xFFFFD700),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Chest Emoji with Shake Transition
-                      AnimatedBuilder(
-                        animation: _shakeController,
-                        builder: (context, child) {
-                          final offset = _isOpened && !_showReward
-                              ? (12 * (_shakeController.value < 0.5 ? 1 : -1) * (1 - _shakeController.value))
-                              : 0.0;
-                          return Transform.translate(
-                            offset: Offset(offset, 0),
-                            child: AnimatedScale(
-                              scale: _chestScale,
-                              duration: const Duration(milliseconds: 250),
-                              curve: Curves.easeOutBack,
-                              child: Text(
-                                _chestEmoji,
-                                style: const TextStyle(fontSize: 84),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ],
-                  ),
-                ),
+                glowScale: _glowScale,
+                glowOpacity: _glowOpacity,
+                shakeController: _shakeController,
+                isOpened: _isOpened,
+                showReward: _showReward,
+                chestScale: _chestScale,
+                chestEmoji: _chestEmoji,
               ),
 
               const SizedBox(height: 12),
@@ -216,7 +174,9 @@ class _SurpriseChestDialogState extends State<SurpriseChestDialog>
               AnimatedOpacity(
                 opacity: _showReward ? 1.0 : 0.0,
                 duration: const Duration(milliseconds: 350),
-                child: _showReward ? _buildRewardCard(isDark) : const SizedBox(height: 80),
+                child: _showReward
+                    ? SurpriseChestRewardCard(reward: widget.reward, isDark: isDark)
+                    : const SizedBox(height: 80),
               ),
 
               const SizedBox(height: 12),
@@ -236,34 +196,14 @@ class _SurpriseChestDialogState extends State<SurpriseChestDialog>
               const SizedBox(height: 18),
 
               // 5. Action Button
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: ElevatedButton(
-                  onPressed: _showReward
-                      ? () {
-                          HapticService.selectionClick();
-                          Navigator.of(context).pop();
-                          widget.onClaimed?.call();
-                        }
-                      : null,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFFEAB308),
-                    disabledBackgroundColor: const Color(0xFFEAB308).withValues(alpha: 0.3),
-                    foregroundColor: Colors.white,
-                    disabledForegroundColor: Colors.white60,
-                    elevation: _showReward ? 4 : 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    widget.reward.isPendingYatsi
-                        ? 'Tamam (Yatsı Namazında Aktarılacak)'
-                        : 'Ödülü Al ve Devam Et',
-                    style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
-                  ),
-                ),
+              _ChestClaimButton(
+                showReward: _showReward,
+                isPendingYatsi: widget.reward.isPendingYatsi,
+                onClaim: () {
+                  HapticService.selectionClick();
+                  Navigator.of(context).pop();
+                  widget.onClaimed?.call();
+                },
               ),
             ],
           ),
@@ -271,193 +211,115 @@ class _SurpriseChestDialogState extends State<SurpriseChestDialog>
       ),
     );
   }
+}
 
-  Widget _buildRewardCard(bool isDark) {
-    switch (widget.reward.type) {
-      case ChestRewardType.gold:
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF2A2510) : const Color(0xFFFEF08A),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFEAB308), width: 1.5),
-          ),
-          child: Column(
-            children: [
-              const Text('🪙', style: TextStyle(fontSize: 32)),
-              Text(
-                '+${widget.reward.goldAmount}',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFCA8A04),
-                ),
-              ),
-              Text(
-                'Altın Kazandınız!',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFFFACC15) : const Color(0xFF854D0E),
-                ),
-              ),
-              if (widget.reward.isPendingYatsi) ...[
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: (isDark ? Colors.black38 : Colors.white70),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('🌙', style: TextStyle(fontSize: 11)),
-                      const SizedBox(width: 4),
-                      Text(
-                        'Yatsı namazı kılındığında hesaba aktarılacak',
-                        style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? const Color(0xFFFDE047) : const Color(0xFF78350F),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        );
+class _ChestClaimButton extends StatelessWidget {
+  final bool showReward;
+  final bool isPendingYatsi;
+  final VoidCallback onClaim;
 
-      case ChestRewardType.diamond:
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF102A35) : const Color(0xFFCFFAFE),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF06B6D4), width: 1.5),
-          ),
-          child: Column(
-            children: [
-              const Text('💎', style: TextStyle(fontSize: 32)),
-              Text(
-                '+${widget.reward.diamondAmount}',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0891B2),
-                ),
-              ),
-              Text(
-                'Elmas Kazandınız!',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFF22D3EE) : const Color(0xFF155E75),
-                ),
-              ),
-            ],
-          ),
-        );
+  const _ChestClaimButton({
+    required this.showReward,
+    required this.isPendingYatsi,
+    required this.onClaim,
+  });
 
-      case ChestRewardType.bird:
-        final birdFile = widget.reward.birdFileName;
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF0C4A6E) : const Color(0xFFE0F2FE),
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: 48,
+      child: ElevatedButton(
+        onPressed: showReward ? onClaim : null,
+        style: ElevatedButton.styleFrom(
+          backgroundColor: const Color(0xFFEAB308),
+          disabledBackgroundColor: const Color(0xFFEAB308).withValues(alpha: 0.3),
+          foregroundColor: Colors.white,
+          disabledForegroundColor: Colors.white60,
+          elevation: showReward ? 4 : 0,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF0284C7), width: 1.5),
           ),
-          child: Column(
-            children: [
-              if (birdFile != null && birdFile.isNotEmpty)
-                SizedBox(
-                  width: 50,
-                  height: 50,
-                  child: Lottie.asset(
-                    birdFile,
-                    errorBuilder: (_, __, ___) => Text(
-                      widget.reward.birdBadge ?? '🕊️',
-                      style: const TextStyle(fontSize: 32),
-                    ),
-                  ),
-                )
-              else
-                Text(widget.reward.birdBadge ?? '🕊️', style: const TextStyle(fontSize: 32)),
-              const SizedBox(height: 2),
-              Text(
-                widget.reward.birdName ?? 'Mertebe Kuşu',
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFF0284C7),
-                ),
-              ),
-              Text(
-                'Yeni Kuş Kilidi Açıldı! 🎉',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? const Color(0xFF38BDF8) : const Color(0xFF0369A1),
-                ),
-              ),
-            ],
-          ),
-        );
+        ),
+        child: Text(
+          isPendingYatsi
+              ? 'Tamam (Yatsı Namazında Aktarılacak)'
+              : 'Ödülü Al ve Devam Et',
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
+        ),
+      ),
+    );
+  }
+}
 
-      case ChestRewardType.legendaryBonus:
-        return Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
-          decoration: BoxDecoration(
-            color: isDark ? const Color(0xFF312E1B) : const Color(0xFFFEF3C7),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFF59E0B), width: 2),
-          ),
-          child: Column(
-            children: [
-              const Text(
-                '👑 EFSANEVİ USTA BONUSU',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: Color(0xFFD97706),
+class _ChestShakeArea extends StatelessWidget {
+  final VoidCallback onTap;
+  final double glowScale;
+  final double glowOpacity;
+  final AnimationController shakeController;
+  final bool isOpened;
+  final bool showReward;
+  final double chestScale;
+  final String chestEmoji;
+
+  const _ChestShakeArea({
+    required this.onTap,
+    required this.glowScale,
+    required this.glowOpacity,
+    required this.shakeController,
+    required this.isOpened,
+    required this.showReward,
+    required this.chestScale,
+    required this.chestEmoji,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: SizedBox(
+        width: 150,
+        height: 140,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            AnimatedScale(
+              scale: glowScale,
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutBack,
+              child: AnimatedOpacity(
+                opacity: glowOpacity,
+                duration: const Duration(milliseconds: 350),
+                child: Container(
+                  width: 130,
+                  height: 130,
+                  decoration: const BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Color(0xFFFFD700),
+                  ),
                 ),
               ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: [
-                  Column(
-                    children: [
-                      const Text('🪙', style: TextStyle(fontSize: 24)),
-                      Text(
-                        '+${widget.reward.goldAmount}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFCA8A04)),
-                      ),
-                      const Text('Altın', style: TextStyle(fontSize: 10, color: Color(0xFF854D0E))),
-                    ],
+            ),
+            AnimatedBuilder(
+              animation: shakeController,
+              builder: (context, child) {
+                final offset = isOpened && !showReward
+                    ? (12 * (shakeController.value < 0.5 ? 1 : -1) * (1 - shakeController.value))
+                    : 0.0;
+                return Transform.translate(
+                  offset: Offset(offset, 0),
+                  child: AnimatedScale(
+                    scale: chestScale,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutBack,
+                    child: Text(chestEmoji, style: const TextStyle(fontSize: 84)),
                   ),
-                  Column(
-                    children: [
-                      const Text('💎', style: TextStyle(fontSize: 24)),
-                      Text(
-                        '+${widget.reward.diamondAmount}',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFF0891B2)),
-                      ),
-                      const Text('Elmas', style: TextStyle(fontSize: 10, color: Color(0xFF155E75))),
-                    ],
-                  ),
-                ],
-              ),
-            ],
-          ),
-        );
-    }
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

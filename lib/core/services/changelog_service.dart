@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+part 'changelog_recent_releases.dart';
+
 enum ChangelogType {
   newFeature,
   improvement,
@@ -51,11 +53,12 @@ class ChangelogRelease {
 
 class ChangelogService {
   static const String _prefKeyLastSeenVersionCode = 'Changelog_LastSeenVersionCode';
-  static const int currentVersionCode = 71;
-  static const String currentVersionName = '2.4.1';
+  static const int currentVersionCode = 72;
+  static const String currentVersionName = '2.5.0';
 
   /// Sürüm geçmişi (En yeni sürüm en başta yer alır)
   static const List<ChangelogRelease> releases = [
+    ...kRecentChangelogReleases,
     ChangelogRelease(
       versionCode: 71,
       versionName: '2.4.1',

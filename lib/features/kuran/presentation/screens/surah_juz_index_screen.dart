@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/surah_data_provider.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_typography.dart';
+import '../../../../core/widgets/quran_style_arabic_text.dart';
 import '../../providers/kuran_providers.dart';
 
 class SurahInfo {
@@ -116,8 +117,22 @@ class _SurahJuzIndexScreenState extends ConsumerState<SurahJuzIndexScreen>
             child: TabBarView(
               controller: _tabController,
               children: [
-                _buildSurahList(cardBg, borderColor, primaryTextColor, secondaryTextColor, goldAccent, isDark),
-                _buildJuzList(cardBg, borderColor, primaryTextColor, secondaryTextColor, goldAccent, isDark),
+                _SurahIndexList(
+                  searchQuery: _searchQuery,
+                  arabicFontFamily: ref.watch(arabicFontFamilyProvider),
+                  cardBg: cardBg,
+                  borderColor: borderColor,
+                  primaryTextColor: primaryTextColor,
+                  secondaryTextColor: secondaryTextColor,
+                  goldAccent: goldAccent,
+                  isDark: isDark,
+                ),
+                _JuzIndexList(
+                  cardBg: cardBg,
+                  borderColor: borderColor,
+                  primaryTextColor: primaryTextColor,
+                  secondaryTextColor: secondaryTextColor,
+                ),
               ],
             ),
           ),
@@ -125,13 +140,36 @@ class _SurahJuzIndexScreenState extends ConsumerState<SurahJuzIndexScreen>
       ),
     );
   }
+}
 
-  Widget _buildSurahList(Color cardBg, Color borderColor, Color primaryTextColor, Color secondaryTextColor, Color goldAccent, bool isDark) {
-    final filtered = surahs.where((s) {
-      if (_searchQuery.isEmpty) return true;
-      return s.name.toLowerCase().contains(_searchQuery) ||
-          s.arabicName.contains(_searchQuery) ||
-          s.id.toString() == _searchQuery;
+class _SurahIndexList extends StatelessWidget {
+  final String searchQuery;
+  final String arabicFontFamily;
+  final Color cardBg;
+  final Color borderColor;
+  final Color primaryTextColor;
+  final Color secondaryTextColor;
+  final Color goldAccent;
+  final bool isDark;
+
+  const _SurahIndexList({
+    required this.searchQuery,
+    required this.arabicFontFamily,
+    required this.cardBg,
+    required this.borderColor,
+    required this.primaryTextColor,
+    required this.secondaryTextColor,
+    required this.goldAccent,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _SurahJuzIndexScreenState.surahs.where((s) {
+      if (searchQuery.isEmpty) return true;
+      return s.name.toLowerCase().contains(searchQuery) ||
+          s.arabicName.contains(searchQuery) ||
+          s.id.toString() == searchQuery;
     }).toList();
 
     return ListView.separated(
@@ -155,7 +193,7 @@ class _SurahJuzIndexScreenState extends ConsumerState<SurahJuzIndexScreen>
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: isDark ? AppColors.darkBackground : const Color(0xFFF0EBE0),
-                border: Border.all(color: goldAccent.withOpacity(0.5)),
+                border: Border.all(color: goldAccent.withValues(alpha: 0.5)),
               ),
               child: Text(
                 '${surah.id}',
@@ -178,13 +216,14 @@ class _SurahJuzIndexScreenState extends ConsumerState<SurahJuzIndexScreen>
                     ),
                   ),
                 ),
-                Text(
-                  surah.arabicName,
-                  style: TextStyle(
-                    fontFamily: ref.watch(arabicFontFamilyProvider),
-                    color: goldAccent,
-                    fontSize: 20,
-                  ),
+                QuranStyleArabicText(
+                  text: surah.arabicName,
+                  fontFamilyOverride: arabicFontFamily,
+                  color: goldAccent,
+                  fontSize: 20,
+                  height: 1.5,
+                  highlightDivineOverride: false,
+                  textAlign: TextAlign.right,
                 ),
               ],
             ),
@@ -198,8 +237,23 @@ class _SurahJuzIndexScreenState extends ConsumerState<SurahJuzIndexScreen>
       },
     );
   }
+}
 
-  Widget _buildJuzList(Color cardBg, Color borderColor, Color primaryTextColor, Color secondaryTextColor, Color goldAccent, bool isDark) {
+class _JuzIndexList extends StatelessWidget {
+  final Color cardBg;
+  final Color borderColor;
+  final Color primaryTextColor;
+  final Color secondaryTextColor;
+
+  const _JuzIndexList({
+    required this.cardBg,
+    required this.borderColor,
+    required this.primaryTextColor,
+    required this.secondaryTextColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return ListView.separated(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       itemCount: 30,
@@ -244,7 +298,7 @@ class _SurahJuzIndexScreenState extends ConsumerState<SurahJuzIndexScreen>
               'Başlangıç Sayfası: $startPage',
               style: TextStyle(color: secondaryTextColor, fontSize: 12),
             ),
-            trailing: Icon(Icons.arrow_forward_ios_rounded, color: isDark ? Colors.white30 : const Color(0xFF9E9E9E), size: 14),
+            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
           ),
         );
       },

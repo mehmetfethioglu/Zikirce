@@ -1,29 +1,27 @@
 import 'dart:io';
 import 'package:desktop_webview_window/desktop_webview_window.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'core/database/app_database.dart';
-import 'core/database/migration/maui_migration_service.dart';
-import 'core/database/zikir_seed_data.dart';
 import 'core/services/audio_sync_service.dart';
 import 'core/services/tafseer_service.dart';
 import 'core/services/notification_db_service.dart';
 import 'core/services/sound_pool_service.dart';
 import 'core/services/local_notification_service.dart';
-import 'core/services/widget_sync_service.dart';
 import 'core/services/prayer_times_service.dart';
 import 'core/session/session_manager_service.dart';
 import 'core/session/session_providers.dart';
 import 'core/session/user_session.dart';
 import 'core/theme/theme_provider.dart';
 import 'features/namaz_vakitleri/providers/prayer_providers.dart';
-import 'features/gamification/services/daily_streak_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'core/config/sentry_config.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
+import 'core/services/backup_service.dart';
 import 'core/services/cloud_sync_engine.dart';
+import 'core/services/core_sync_hooks.dart';
 import 'core/providers/tv_mode_provider.dart';
 import 'app/app.dart';
 import 'app/router/app_router.dart';
@@ -74,14 +72,9 @@ void main(List<String> args) async {
     );
   }
 
-  // Get active session and initialize database
+  // Get active session
   final activeSessionId = await SessionManagerService.getActiveSessionId();
   final sessions = await SessionManagerService.loadSessions();
-  final currentSession = sessions.firstWhere(
-    (s) => s.id == activeSessionId,
-    orElse: () => sessions.isNotEmpty ? sessions.first : UserSession.defaultSession(),
-  );
-  final db = AppDatabase(null, currentSession.dbFileName);
 
   if (!isHardwareTv) {
     await Future.wait([
@@ -89,34 +82,6 @@ void main(List<String> args) async {
       SoundPoolService.initialize(),
       LocalNotificationService.initialize(),
     ]);
-
-    // Execute seamless MAUI data migration if upgrading from .NET MAUI
-    try {
-      await MauiMigrationService.checkAndMigrate(db);
-    } catch (e) {
-      debugPrint('[Main] Migration check notice: $e');
-    }
-
-    // Populate 1:1 MAUI Zikir Database (Hadislerden Zikirler, Esmaül-Hüsna, Dualar)
-    try {
-      await ZikirSeedData.ensureAllDefaultZikirsExist(db);
-    } catch (e) {
-      debugPrint('[Main] ZikirSeedData notice: $e');
-    }
-
-    // Check and advance daily streak on app launch
-    try {
-      await DailyStreakService.checkDailyStreakOnStartup(db);
-    } catch (e) {
-      debugPrint('[Main] DailyStreakService notice: $e');
-    }
-
-    // Initialize and synchronize all 9 Home Screen AppWidgets
-    try {
-      await WidgetSyncService.syncAll(db, sessionId: currentSession.id);
-    } catch (e) {
-      debugPrint('[Main] WidgetSync notice: $e');
-    }
   }
 
   // Pre-load theme settings and prayer city before runApp to prevent flickering / race conditions
@@ -134,13 +99,6 @@ void main(List<String> args) async {
             false);
   } catch (e) {
     debugPrint('[Main] Start route pref notice: $e');
-  }
-
-  // Close the initial startup DB instance so Riverpod's databaseProvider manages the single active connection
-  try {
-    await db.close();
-  } catch (e) {
-    debugPrint('[Main] Initial db.close notice: $e');
   }
 
   // Initialize Sentry with Crash Monitoring & ANR Watchdog
@@ -222,10 +180,17 @@ void main(List<String> args) async {
           initialIsTvModeProvider.overrideWithValue(isTvMode),
         ],
       );
-      CloudSyncEngine.instance.setContainer(container);
+      _registerCoreSyncHooks(container);
 
       ErrorWidget.builder = (FlutterErrorDetails details) {
         debugPrint('[FlutterError] Caught by ErrorWidget.builder: ${details.exception}');
+        final isTurkish = WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'tr';
+        final title = isTurkish
+            ? 'Bileşen Yüklenirken Bir Sorun Oluştu'
+            : 'Something Went Wrong Loading This View';
+        final fallbackSubtitle = isTurkish
+            ? 'Lütfen sayfayı yenileyin veya tekrar deneyin.'
+            : 'Please refresh or try again.';
         return Material(
           color: const Color(0xFFECF3F0),
           child: SafeArea(
@@ -237,13 +202,14 @@ void main(List<String> args) async {
                   children: [
                     const Icon(Icons.info_outline_rounded, color: Color(0xFF236B56), size: 48),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Bileşen Yüklenirken Bir Sorun Oluştu',
-                      style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E2B27)),
+                    Text(
+                      title,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF1E2B27)),
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      details.exceptionAsString(),
+                      kDebugMode ? details.exceptionAsString() : fallbackSubtitle,
                       textAlign: TextAlign.center,
                       style: const TextStyle(fontSize: 12, color: Color(0xFF506861)),
                     ),
@@ -263,4 +229,15 @@ void main(List<String> args) async {
       );
     },
   );
+}
+
+void _registerCoreSyncHooks(ProviderContainer container) {
+  CloudSyncEngine.instance.setContainer(container);
+  CoreSyncHooks.onTriggerDebouncedCloudSync =
+      (r, {Duration delay = const Duration(seconds: 3)}) {
+    CloudSyncEngine.instance.triggerDebouncedSync(r, delay: delay);
+  };
+  CoreSyncHooks.onTriggerAutoBackup = (db, {String? sessionId}) {
+    BackupService.triggerAutoBackupBackground(db, sessionId: sessionId);
+  };
 }

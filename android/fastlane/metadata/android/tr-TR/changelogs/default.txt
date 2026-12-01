@@ -1,3 +1,3 @@
-• Yenilenen Ana Sayfa: Büyütülen profil fotoğrafı, Kaza/Kıble/Hedef/Hatim Duası hızlı erişim şeridi, canlı sonraki vakit sayaçlı minimal 5 vakit namaz kartı ve genişletilmiş trend grafiği.
-• Yerel 3B Kıble Köprüsü: Android ve iOS donanım sensörleriyle daha akıcı ve hassas pusula.
-• Akıllı Bildirim & Widget Yönlendirmesi: Bildirim ve widget dokunuşlarında ilgili detay ekranına doğrudan geçiş.
+• Üç Aylar, Ramazan İmsakiyesi & Sezonluk Widget'lar: Dini günler, kandil hatırlatıcıları ve ana ekran widget'ları eklendi.
+• iOS 26+ AlarmKit & Salâ/Feraciye: Tam sayfa Salâ & Feraciye fazilet ekranı, iOS 26+ kesintisiz alarm desteği ve önceki sürümlerde kilit ekranından kaldığı yerden devam.
+• Cuma Karşılaması & Düzeltmeler: Cuma ilk girişte Hayırlı Cumalar popup'ı, Seri Koruma Kalkanı ana ekran dönüşü ve boyut/performans iyileştirmeleri.

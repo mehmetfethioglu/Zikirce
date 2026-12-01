@@ -4,12 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/layout/foldable_layout_info.dart';
-import '../../../../core/layout/foldable_two_pane.dart';
-import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/providers/database_provider.dart';
+import '../../../../core/providers/tv_mode_provider.dart';
 import '../../../../core/services/battery_optimization_service.dart';
 import '../../../../core/services/changelog_service.dart';
-import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/prayer_tracking_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../gamification/providers/gamification_providers.dart';
@@ -20,20 +18,10 @@ import '../../../namaz_vakitleri/presentation/widgets/past_days_prayer_dialog.da
 import '../../../namaz_vakitleri/presentation/widgets/pending_prayer_dialog.dart';
 import '../../../namaz_vakitleri/providers/prayer_providers.dart';
 import '../../../settings/providers/settings_provider.dart';
-import '../../../zikir/presentation/widgets/zikir_share_card_widget.dart';
-import '../../../zikir/presentation/widgets/zikir_share_preview_modal.dart';
-import '../../providers/dashboard_providers.dart';
 import '../../providers/share_reminder_provider.dart';
-import '../widgets/bento/bento_daily_zikir_card.dart';
-import '../widgets/bento/bento_home_action_cards.dart';
-import '../widgets/bento/bento_streak_rhythm_card.dart';
-import '../widgets/bento/home_quick_access_ribbon.dart';
-import '../widgets/bento/last_7_days_activity_trend_card.dart';
-import '../widgets/bento/minimal_five_prayers_card.dart';
-import '../widgets/bento/minimal_home_header.dart';
-import '../widgets/pending_past_prayers_banner.dart';
-import '../widgets/quick_stats_share_preview_modal.dart';
-import '../widgets/streak_share_preview_modal.dart';
+import '../widgets/bismillah_dashboard_body.dart';
+import '../widgets/dashboard_share_reminder_launcher.dart';
+import '../widgets/friday_greeting_dialog.dart';
 import '../widgets/whats_new_bottom_sheet.dart';
 
 class BismillahDashboardScreen extends ConsumerStatefulWidget {
@@ -66,6 +54,17 @@ class _BismillahDashboardScreenState
         }
       } catch (e) {
         debugPrint('[BismillahDashboard] Error checking changelog: $e');
+      }
+
+      if (mounted &&
+          !TvModeService.isHardwareTv &&
+          !ref.read(isTvModeProvider)) {
+        try {
+          final openedFeedback = await FridayGreetingDialog.showIfNeeded(context);
+          if (openedFeedback) return;
+        } catch (e) {
+          debugPrint('[BismillahDashboard] Error showing Friday greeting: $e');
+        }
       }
 
       if (mounted) {
@@ -155,155 +154,6 @@ class _BismillahDashboardScreenState
     }
   }
 
-  void _openShareReminder(BuildContext context, ShareReminderState reminder) {
-    HapticService.selectionClick();
-    if (reminder.hasPendingReminder) {
-      ref.read(shareReminderProvider.notifier).clearReminder();
-    }
-
-    final streak = ref.read(userStreakStreamProvider).valueOrNull;
-    final streakDays = streak?.currentStreak ?? 0;
-    final userRank = ref.read(currentUserRankProvider);
-    final goalsStatus = ref.read(dailyGoalsStatusProvider).valueOrNull;
-    final totalZikirVal = ref.read(totalZikirCountProvider).valueOrNull ?? 0;
-    final quickStats = ref.read(quickStatsProvider).valueOrNull;
-    final l10n = context.l10n;
-
-    if (reminder.hasPendingReminder &&
-        reminder.type == ShareReminderType.streak) {
-      StreakSharePreviewModal.show(
-        context,
-        currentStreak: streakDays,
-        bestStreak: streak?.bestStreak ?? 0,
-        totalDays: streak?.totalDays ?? 0,
-        rankName: userRank.name,
-        rankBadge: userRank.badge,
-        isGoldCompleted: goalsStatus?.isGoldCompleted ?? false,
-        initialTheme: reminder.theme,
-      );
-      return;
-    }
-
-    if (reminder.hasPendingReminder &&
-        reminder.type == ShareReminderType.quickStats) {
-      QuickStatsSharePreviewModal.show(
-        context: context,
-        todayZikir: quickStats?.formattedToday ?? '0',
-        thisWeekZikir: quickStats?.formattedThisWeek ?? '0',
-        dailyAvgZikir: quickStats?.formattedDailyAverage ?? '0',
-        totalZikir:
-            quickStats?.formattedTotal ?? formatCompactNumber(totalZikirVal),
-        quranPages: quickStats?.formattedQuranToday ?? '0',
-        rankName: userRank.name,
-        rankBadge: userRank.badge,
-        initialTheme: reminder.theme,
-      );
-      return;
-    }
-
-    String goalName = l10n.isTurkish
-        ? 'Günlük Zikir & Kalbin Huzuru'
-        : 'Daily Dhikr & Peace of Heart';
-    String category = 'Zikir';
-    String? arabic;
-    int count = 33;
-    int target = 33;
-    bool showCounter = false;
-    ZikirShareCardTheme theme = ZikirShareCardTheme.emeraldSufi;
-
-    if (reminder.hasPendingReminder) {
-      goalName = reminder.metadata['name'] as String? ??
-          (reminder.title.isNotEmpty ? reminder.title : goalName);
-      category = reminder.metadata['category'] as String? ??
-          _categoryForReminderType(reminder.type);
-      arabic = reminder.metadata['arabic'] as String?;
-      target = reminder.metadata['target'] as int? ?? 33;
-      count = reminder.metadata['count'] as int? ?? target;
-      showCounter = reminder.type == ShareReminderType.zikir;
-      theme = reminder.theme;
-    } else if (goalsStatus != null) {
-      if (goalsStatus.isGoldCompleted) {
-        goalName = 'Altın Gün & İbadette İstikamet';
-        category = 'Altın Gün';
-        count = goalsStatus.completedGoalsCount;
-        target = goalsStatus.totalActiveGoals;
-        theme = ZikirShareCardTheme.midnightGold;
-      } else if (goalsStatus.isZikirGoalEnabled &&
-          goalsStatus.isZikirMet &&
-          goalsStatus.todayZikirCount > 0) {
-        goalName = 'Günlük Zikir & Kalbin Huzuru';
-        category = 'Zikir';
-        count = goalsStatus.todayZikirCount;
-        target = goalsStatus.zikirGoal;
-        showCounter = true;
-        theme = ZikirShareCardTheme.emeraldSufi;
-      } else if (goalsStatus.isKuranGoalEnabled &&
-          goalsStatus.isKuranMet &&
-          goalsStatus.todayKuranPages > 0) {
-        goalName = 'Kur’an-ı Kerim Tilaveti';
-        category = 'Kur’an';
-        count = goalsStatus.todayKuranPages;
-        target = goalsStatus.kuranGoal;
-        theme = ZikirShareCardTheme.fajrDawn;
-      } else if (goalsStatus.isPrayersMet) {
-        goalName = '5 Vakit Namaz & Secde Huzuru';
-        category = 'Namaz';
-        count = goalsStatus.completedPrayersCount;
-        target = 5;
-        theme = ZikirShareCardTheme.turquoiseDome;
-      } else if (goalsStatus.isEzberGoalEnabled &&
-          goalsStatus.isEzberMet &&
-          goalsStatus.todayEzberCount > 0) {
-        goalName = 'Ezber & Hafızlık Gayreti';
-        category = 'Ezber';
-        count = goalsStatus.todayEzberCount;
-        target = goalsStatus.ezberGoal;
-        theme = ZikirShareCardTheme.royalAmethyst;
-      } else if (goalsStatus.isKazaGoalEnabled &&
-          goalsStatus.isKazaMet &&
-          goalsStatus.todayKazaCount > 0) {
-        goalName = 'Kaza Telafisi & İstiğfar';
-        category = 'Kaza & Tövbe';
-        count = goalsStatus.todayKazaCount;
-        target = goalsStatus.kazaGoal;
-        theme = ZikirShareCardTheme.roseAmber;
-      }
-    }
-
-    ZikirSharePreviewModal.show(
-      context: context,
-      zikirName: goalName,
-      arabicText: arabic,
-      category: category,
-      currentCount: count,
-      targetCount: target,
-      totalCount: count,
-      initialTheme: theme,
-      initialShowCounterStats: showCounter,
-    );
-  }
-
-  String _categoryForReminderType(ShareReminderType type) {
-    switch (type) {
-      case ShareReminderType.prayers:
-        return 'Namaz';
-      case ShareReminderType.zikir:
-        return 'Zikir';
-      case ShareReminderType.kuran:
-        return 'Kur’an';
-      case ShareReminderType.ezber:
-        return 'Ezber';
-      case ShareReminderType.kaza:
-        return 'Kaza & Tövbe';
-      case ShareReminderType.goldenDay:
-      case ShareReminderType.streak:
-        return 'Altın Gün';
-      case ShareReminderType.quickStats:
-      case ShareReminderType.general:
-        return 'Zikir';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -347,7 +197,11 @@ class _BismillahDashboardScreenState
         ? (rawBottomInset + 16.0)
         : (rawBottomInset > 0 ? (rawBottomInset + 10.0) : 12.0);
     const topPad = 8.0;
-    final hasPendingBanner = pendingPastResult?.hasRecent == true;
+    final recentPendingCount =
+        pendingPastResult?.hasRecent == true
+            ? pendingPastResult!.recentDays.length
+            : 0;
+    final hasPendingBanner = recentPendingCount > 0;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.35);
     final minCanvasHeight = (hasPendingBanner ? 640.0 : 584.0) * textScale;
     final maxCanvasHeight = math.max(minCanvasHeight, 840.0);
@@ -370,83 +224,22 @@ class _BismillahDashboardScreenState
               final twoPaneCanvasHeight = fitsTwoPane
                   ? availableHeight.clamp(minTwoPaneHeight, maxTwoPaneHeight)
                   : minTwoPaneHeight;
-              final gap = (twoPaneCanvasHeight * 0.015).clamp(6.0, 12.0);
 
-              return SingleChildScrollView(
-                physics: fitsTwoPane
-                    ? const ClampingScrollPhysics()
-                    : const BouncingScrollPhysics(),
-                child: SizedBox(
-                  height: twoPaneCanvasHeight + topPad + bottomClearance,
-                  child: FoldableTwoPane(
-                    key: const Key('dashboard_two_pane'),
-                    axis: FoldableSplitAxis.horizontal,
-                    paneProportion: 0.48,
-                    paneSpacing: 16.0,
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      topPad,
-                      16,
-                      bottomClearance,
-                    ),
-                    startPane: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (hasPendingBanner) ...[
-                          PendingPastPrayersBanner(
-                            count: pendingPastResult!.recentDays.length,
-                            onTap: _triggerPastDaysConfirmationFlow,
-                          ),
-                          SizedBox(height: gap),
-                        ],
-                        Expanded(
-                          flex: 28,
-                          child: MinimalHomeHeader(
-                            hasShareBadge: hasShareBadge,
-                            badgePrimaryColor: badgePrimaryColor,
-                            badgeSecondaryColor: badgeSecondaryColor,
-                            onOpenShareReminder: () =>
-                                _openShareReminder(context, shareReminder),
-                          ),
-                        ),
-                        SizedBox(height: gap),
-                        HomeQuickAccessRibbon(
-                          compact: twoPaneCanvasHeight < 520,
-                        ),
-                        SizedBox(height: gap),
-                        const Expanded(
-                          flex: 34,
-                          child: MinimalFivePrayersCard(),
-                        ),
-                        SizedBox(height: gap),
-                        const Expanded(
-                          flex: 30,
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: BentoDailyZikirCard()),
-                              SizedBox(width: 10),
-                              Expanded(child: BentoStreakRhythmCard()),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    endPane: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const Expanded(
-                          flex: 52,
-                          child: FavoriteZikirsCarouselCard(),
-                        ),
-                        SizedBox(height: gap),
-                        const Expanded(
-                          flex: 48,
-                          child: Last7DaysActivityTrendCard(),
-                        ),
-                      ],
-                    ),
-                  ),
+              return BismillahDashboardTwoPaneBody(
+                fitsTwoPane: fitsTwoPane,
+                recentPendingDaysCount: recentPendingCount,
+                hasShareBadge: hasShareBadge,
+                badgePrimaryColor: badgePrimaryColor,
+                badgeSecondaryColor: badgeSecondaryColor,
+                twoPaneCanvasHeight: twoPaneCanvasHeight,
+                topPad: topPad,
+                bottomClearance: bottomClearance,
+                gap: (twoPaneCanvasHeight * 0.015).clamp(6.0, 12.0),
+                onTriggerPastDaysFlow: _triggerPastDaysConfirmationFlow,
+                onOpenShareReminder: () => DashboardShareReminderLauncher.open(
+                  context,
+                  ref,
+                  shareReminder,
                 ),
               );
             }
@@ -455,71 +248,23 @@ class _BismillahDashboardScreenState
             final canvasHeight = fitsViewport
                 ? availableHeight.clamp(minCanvasHeight, maxCanvasHeight)
                 : minCanvasHeight;
-            final gap = (canvasHeight * 0.012).clamp(6.0, 10.0);
 
-            return SingleChildScrollView(
-              physics: fitsViewport
-                  ? const ClampingScrollPhysics()
-                  : const BouncingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                compactHorizontalPad,
-                topPad,
-                compactHorizontalPad,
-                bottomClearance,
-              ),
-              child: SizedBox(
-                height: canvasHeight,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (hasPendingBanner) ...[
-                      PendingPastPrayersBanner(
-                        count: pendingPastResult!.recentDays.length,
-                        onTap: _triggerPastDaysConfirmationFlow,
-                      ),
-                      SizedBox(height: gap),
-                    ],
-                    Expanded(
-                      flex: 14,
-                      child: MinimalHomeHeader(
-                        hasShareBadge: hasShareBadge,
-                        badgePrimaryColor: badgePrimaryColor,
-                        badgeSecondaryColor: badgeSecondaryColor,
-                        onOpenShareReminder: () =>
-                            _openShareReminder(context, shareReminder),
-                      ),
-                    ),
-                    SizedBox(height: gap),
-                    HomeQuickAccessRibbon(compact: canvasHeight < 660),
-                    SizedBox(height: gap),
-                    const Expanded(
-                      flex: 17,
-                      child: MinimalFivePrayersCard(),
-                    ),
-                    SizedBox(height: gap),
-                    const Expanded(
-                      flex: 15,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(child: BentoDailyZikirCard()),
-                          SizedBox(width: 10),
-                          Expanded(child: BentoStreakRhythmCard()),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: gap),
-                    const Expanded(
-                      flex: 29,
-                      child: FavoriteZikirsCarouselCard(),
-                    ),
-                    SizedBox(height: gap),
-                    const Expanded(
-                      flex: 25,
-                      child: Last7DaysActivityTrendCard(),
-                    ),
-                  ],
-                ),
+            return BismillahDashboardCompactBody(
+              fitsViewport: fitsViewport,
+              recentPendingDaysCount: recentPendingCount,
+              hasShareBadge: hasShareBadge,
+              badgePrimaryColor: badgePrimaryColor,
+              badgeSecondaryColor: badgeSecondaryColor,
+              canvasHeight: canvasHeight,
+              compactHorizontalPad: compactHorizontalPad,
+              topPad: topPad,
+              bottomClearance: bottomClearance,
+              gap: (canvasHeight * 0.012).clamp(6.0, 10.0),
+              onTriggerPastDaysFlow: _triggerPastDaysConfirmationFlow,
+              onOpenShareReminder: () => DashboardShareReminderLauncher.open(
+                context,
+                ref,
+                shareReminder,
               ),
             );
           },

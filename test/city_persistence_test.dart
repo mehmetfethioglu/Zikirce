@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:drift/native.dart';
 import 'package:zikirce/core/database/app_database.dart';
 import 'package:zikirce/core/providers/database_provider.dart';
+import 'package:zikirce/core/services/prayer_times_service.dart';
 import 'package:zikirce/core/session/session_providers.dart';
 import 'package:zikirce/core/session/user_session.dart';
 import 'package:zikirce/features/namaz_vakitleri/providers/prayer_providers.dart';
@@ -13,11 +14,13 @@ void main() {
   late AppDatabase db;
 
   setUp(() {
+    PrayerTimesService.skipNetworkForTesting = true;
     SharedPreferences.setMockInitialValues({});
     db = AppDatabase(NativeDatabase.memory());
   });
 
   tearDown(() async {
+    PrayerTimesService.skipNetworkForTesting = false;
     await db.close();
   });
 

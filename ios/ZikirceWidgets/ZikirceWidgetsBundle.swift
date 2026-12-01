@@ -22,6 +22,8 @@ struct SpiritualWidgetsGroup: WidgetBundle {
         ZikirCounterWidget()
         StreakWidget()
         KulliyatWidget()
+        ReligiousDaysWidget()
+        RamadanCountdownWidget()
     }
 }
 

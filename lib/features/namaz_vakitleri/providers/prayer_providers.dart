@@ -8,7 +8,7 @@ import '../../../../core/services/prayer_tracking_service.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/providers/database_provider.dart';
 import '../../dashboard/providers/share_reminder_provider.dart';
-import '../../gamification/providers/gamification_providers.dart';
+import '../../gamification/providers/gamification_refresh_triggers.dart';
 import '../../gamification/services/daily_streak_service.dart';
 import '../../gamification/services/golden_day_service.dart';
 
@@ -27,16 +27,12 @@ class CityNotifier extends StateNotifier<String> {
 
   static Future<String> loadSavedCity(String? sessionId) async {
     final prefs = await SharedPreferences.getInstance();
-    final isDefault = sessionId == null || sessionId == 'default_user';
-    final sfx = isDefault ? '' : '_$sessionId';
-
-    if (!isDefault) {
-      final sessionCity = PrefUtils.getStringOrNull(prefs, 'SelectedCity$sfx') ??
-          PrefUtils.getStringOrNull(prefs, 'AppCity$sfx') ??
-          PrefUtils.getStringOrNull(prefs, 'selected_city$sfx');
-      if (sessionCity != null && sessionCity.isNotEmpty) {
-        return sessionCity;
-      }
+    final effectiveId = (sessionId == null || sessionId.isEmpty) ? 'default_user' : sessionId;
+    final sessionCity = PrefUtils.getStringOrNull(prefs, 'SelectedCity_$effectiveId') ??
+        PrefUtils.getStringOrNull(prefs, 'AppCity_$effectiveId') ??
+        PrefUtils.getStringOrNull(prefs, 'selected_city_$effectiveId');
+    if (sessionCity != null && sessionCity.isNotEmpty) {
+      return sessionCity;
     }
 
     return PrefUtils.getStringFromKeys(
@@ -59,7 +55,9 @@ class CityNotifier extends StateNotifier<String> {
         await prefs.setString('SelectedCity', saved);
         await prefs.setString('AppCity', saved);
         await prefs.setString('selected_city', saved);
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('[CityNotifier] reloadForSession prefs error: $e');
+      }
       if (saved != state) {
         state = saved;
       }
@@ -72,13 +70,12 @@ class CityNotifier extends StateNotifier<String> {
     state = city;
     final prefs = await SharedPreferences.getInstance();
     final activeSession = _ref.read(activeSessionProvider);
-    final sessionId = activeSession.id;
-    final isDefault = sessionId == 'default_user';
-    final sfx = isDefault ? '' : '_$sessionId';
+    final sessionId = activeSession.id.isEmpty ? 'default_user' : activeSession.id;
 
-    await prefs.setString('SelectedCity$sfx', city);
-    await prefs.setString('AppCity$sfx', city);
-    await prefs.setString('selected_city$sfx', city);
+    // Always persist session-scoped keys (including default_user) so switching sessions never overwrites another session's city
+    await prefs.setString('SelectedCity_$sessionId', city);
+    await prefs.setString('AppCity_$sessionId', city);
+    await prefs.setString('selected_city_$sessionId', city);
 
     // Always mirror active session city to global keys used by notifications & native widgets
     await prefs.setString('SelectedCity', city);
@@ -132,7 +129,9 @@ final prayerTimingsProvider = FutureProvider<PrayerTimings>((ref) async {
       timings,
       cityOverride: city,
     );
-  } catch (_) {}
+  } catch (e) {
+   debugPrint('[prayer_providers.dart] suppressed error: $e');
+ }
 
   return timings;
 });
@@ -256,7 +255,9 @@ class KazaNotifier extends StateNotifier<void> {
         kazaMap[k.prayerType] = k.totalCount.clamp(0, 999999);
       }
       await WidgetSyncService.syncKazaCounts(kazaMap, lastCompletedDate: lastCompletedDate);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[prayer_providers.dart] suppressed error: $e');
+ }
   }
 
   Future<void> adjustKaza(String prayerType, int delta) async {
@@ -282,7 +283,7 @@ class KazaNotifier extends StateNotifier<void> {
     await _syncKazaWidgets(db);
     ref.invalidate(todayPrayersProvider);
     ref.invalidate(kazaSummaryProvider);
-    ref.invalidate(dailyGoalsStatusProvider);
+    ref.read(dailyGoalsRefreshTriggerProvider.notifier).state++;
   }
 
   Future<void> setKazaCount(String prayerType, int count) async {
@@ -307,7 +308,7 @@ class KazaNotifier extends StateNotifier<void> {
     await _syncKazaWidgets(db);
     ref.invalidate(todayPrayersProvider);
     ref.invalidate(kazaSummaryProvider);
-    ref.invalidate(dailyGoalsStatusProvider);
+    ref.read(dailyGoalsRefreshTriggerProvider.notifier).state++;
   }
 
   Future<void> performKaza(String prayerType) async {
@@ -342,7 +343,7 @@ class KazaNotifier extends StateNotifier<void> {
       ref.read(badgeRefreshTriggerProvider.notifier).state++;
       ref.invalidate(todayPrayersProvider);
       ref.invalidate(kazaSummaryProvider);
-      ref.invalidate(dailyGoalsStatusProvider);
+      ref.read(dailyGoalsRefreshTriggerProvider.notifier).state++;
 
       try {
         ref.read(shareReminderProvider.notifier).setReminder(
@@ -356,7 +357,9 @@ class KazaNotifier extends StateNotifier<void> {
             'target': 1,
           },
         );
-      } catch (_) {}
+      } catch (e) {
+   debugPrint('[prayer_providers.dart] suppressed error: $e');
+ }
     }
   }
 }

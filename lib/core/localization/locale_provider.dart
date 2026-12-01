@@ -39,7 +39,9 @@ class LocaleNotifier extends StateNotifier<Locale> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(_prefKeySelected, languageCode);
       await prefs.setString(_prefKeyAppLang, languageCode);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[locale_provider.dart] suppressed error: $e');
+ }
   }
 
   Future<void> setLocale(Locale locale) async {

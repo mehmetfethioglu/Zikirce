@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/prayer_times_service.dart';
 import '../../../../core/services/sound_pool_service.dart';
@@ -11,6 +10,10 @@ import '../domain/qibla_models.dart';
 import '../services/qibla_location_service.dart';
 import '../services/qibla_sensor_service.dart';
 import 'prayer_providers.dart';
+import 'qibla_alignment_helper.dart';
+import 'qibla_location_helper.dart';
+
+export 'qibla_alignment_helper.dart' show QiblaParams;
 
 /// Kıble sensör sağlayıcısı (DIP: testlerde sahte kaynakla override edilebilir).
 final qiblaSensorSourceProvider =
@@ -26,32 +29,7 @@ final qiblaLocationSourceProvider =
   return NativeQiblaLocationService();
 });
 
-/// Kıble ekranı için isteğe bağlı koordinat parametresi.
-@immutable
-class QiblaParams {
-  final double? userLat;
-  final double? userLng;
-
-  const QiblaParams({this.userLat, this.userLng});
-
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is QiblaParams &&
-          runtimeType == other.runtimeType &&
-          userLat == other.userLat &&
-          userLng == other.userLng;
-
-  @override
-  int get hashCode => Object.hash(userLat, userLng);
-}
-
 class QiblaController extends StateNotifier<QiblaState> {
-  static const String _prefFigureModeKey = 'qibla_figure_mode_v1';
-  static const String _prefSoundEnabledKey = 'qibla_sound_enabled_v1';
-  static const double _headingSmoothAlpha = 0.28;
-  static const List<double> _approachingDetents = <double>[20.0, 12.0, 6.0];
-
   final QiblaSensorSource _sensorSource;
   final QiblaLocationService? _locationService;
   final bool _hasExplicitCoordinates;
@@ -86,7 +64,7 @@ class QiblaController extends StateNotifier<QiblaState> {
         _hasExplicitCoordinates = hasExplicitCoordinates,
         _prayerCityName = prayerCityName ?? cityName,
         super(
-          _buildInitialState(
+          QiblaLocationHelper.buildInitialState(
             cityName: cityName,
             latitude: latitude,
             longitude: longitude,
@@ -96,58 +74,6 @@ class QiblaController extends StateNotifier<QiblaState> {
           ),
         ) {
     _initialize();
-  }
-
-  static QiblaState _buildInitialState({
-    required String cityName,
-    required double latitude,
-    required double longitude,
-    required QiblaFigureMode initialFigureMode,
-    required bool hasExplicitCoordinates,
-    required bool hasLocationSource,
-  }) {
-    final bearing = QiblaMath.calculateQiblaBearing(latitude, longitude);
-    final distanceKm = QiblaMath.calculateDistanceToKaabaKm(latitude, longitude);
-    final declination = QiblaMath.estimateMagneticDeclination(latitude, longitude);
-    final solar = QiblaMath.calculateSolarPosition(
-      latitude,
-      longitude,
-      DateTime.now().toUtc(),
-    );
-    const initialHeading = 0.0;
-    final initialDelta = QiblaMath.shortestAngleDelta(initialHeading, bearing);
-
-    return QiblaState(
-      cityName: cityName,
-      latitude: latitude,
-      longitude: longitude,
-      qiblaBearingDeg: bearing,
-      distanceKm: distanceKm,
-      declinationDeg: declination,
-      sunAzimuthDeg: solar.azimuthDeg,
-      sunElevationDeg: solar.elevationDeg,
-      headingDeg: initialHeading,
-      angleDeltaDeg: initialDelta,
-      tiltDeg: 0.0,
-      pitchDeg: 0.0,
-      rollDeg: 0.0,
-      magneticFieldUt: 45.0,
-      sensorStatus: QiblaSensorStatus.active,
-      phase: initialDelta.abs() <= QiblaMath.approachingThresholdDeg
-          ? QiblaAlignmentPhase.approaching
-          : QiblaAlignmentPhase.searching,
-      figureMode: initialFigureMode,
-      isSoundEnabled: false,
-      isInteractivePreview: false,
-      locationSource: hasExplicitCoordinates
-          ? QiblaLocationSource.manualParams
-          : QiblaLocationSource.fallbackCity,
-      locationStatus: hasExplicitCoordinates
-          ? QiblaLocationStatus.gpsActive
-          : (hasLocationSource
-              ? QiblaLocationStatus.resolving
-              : QiblaLocationStatus.unavailable),
-    );
   }
 
   void _initialize() {
@@ -161,9 +87,7 @@ class QiblaController extends StateNotifier<QiblaState> {
       onError: (Object err) {
         debugPrint('[QiblaController] Sensor stream error: $err');
         if (!_disposed && !_hasSensorSample) {
-          _activateInteractivePreview(
-            status: QiblaSensorStatus.unavailable,
-          );
+          _activateInteractivePreview(status: QiblaSensorStatus.unavailable);
         }
       },
     );
@@ -192,30 +116,12 @@ class QiblaController extends StateNotifier<QiblaState> {
   }
 
   Future<void> _loadPreferences() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (_disposed) return;
-
-      QiblaFigureMode? savedMode;
-      final modeStr = prefs.getString(_prefFigureModeKey);
-      if (modeStr != null) {
-        for (final mode in QiblaFigureMode.values) {
-          if (mode.name == modeStr) {
-            savedMode = mode;
-            break;
-          }
-        }
-      }
-
-      final savedSound = prefs.getBool(_prefSoundEnabledKey);
-
-      state = state.copyWith(
-        figureMode: _figureModeOverridden ? null : savedMode,
-        isSoundEnabled: _soundOverridden ? null : savedSound,
-      );
-    } catch (e) {
-      debugPrint('[QiblaController] Preferences load warning: $e');
-    }
+    final loaded = await QiblaAlignmentHelper.loadPreferences();
+    if (_disposed) return;
+    state = state.copyWith(
+      figureMode: _figureModeOverridden ? null : loaded.mode,
+      isSoundEnabled: _soundOverridden ? null : loaded.sound,
+    );
   }
 
   void _activateInteractivePreview({required QiblaSensorStatus status}) {
@@ -227,21 +133,12 @@ class QiblaController extends StateNotifier<QiblaState> {
       pitchDeg: 0.0,
       rollDeg: 0.0,
     );
-    _evaluateAlignment(
-      newHeadingDeg: state.headingDeg,
-      tiltDeg: 0.0,
-      pitchDeg: 0.0,
-      rollDeg: 0.0,
-      magneticFieldUt: state.magneticFieldUt,
-      sensorStatus: status,
-      isInteractive: true,
-    );
+    _reevaluateCurrentAlignment(sensorStatus: status, isInteractive: true);
   }
 
   /// Sensörden gelen yeni eğim düzeltmeli manyetik yön ölçümünü işler.
   void onSensorSample(QiblaSensorSample sample) {
     if (_disposed || _userForcedPreview) return;
-
     final isFirstSample = !_hasSensorSample;
     if (isFirstSample) {
       _hasSensorSample = true;
@@ -249,63 +146,24 @@ class QiblaController extends StateNotifier<QiblaState> {
       _sensorTimeoutTimer = null;
     }
 
-    final trueTargetHeading = sample.isTrueNorth
-        ? QiblaMath.normalizeAngleDeg(sample.headingDeg)
-        : QiblaMath.normalizeAngleDeg(sample.headingDeg + state.declinationDeg);
-
-    final double nextHeading;
-    if (isFirstSample || state.isInteractivePreview) {
-      nextHeading = trueTargetHeading;
-    } else {
-      final rawDiff = QiblaMath.shortestAngleDelta(
-        state.headingDeg,
-        trueTargetHeading,
-      ).abs();
-      final isLockedOrAligned = state.phase == QiblaAlignmentPhase.locked ||
-          state.phase == QiblaAlignmentPhase.takbir ||
-          state.phase == QiblaAlignmentPhase.qiyam;
-
-      if (isLockedOrAligned && rawDiff < 1.5) {
-        nextHeading = state.headingDeg;
-      } else {
-        final double alpha;
-        if (isLockedOrAligned) {
-          alpha = 0.08;
-        } else if (state.angleDeltaDeg.abs() < 12.0) {
-          alpha = 0.14;
-        } else {
-          alpha = _headingSmoothAlpha;
-        }
-        nextHeading = QiblaMath.smoothAngleDeg(
-          state.headingDeg,
-          trueTargetHeading,
-          alpha,
-        );
-      }
-    }
-
-    final hasMagneticAnomaly = sample.magneticFieldUt > 0 &&
-        (sample.magneticFieldUt < QiblaMath.minValidMagneticFieldUt ||
-            sample.magneticFieldUt > QiblaMath.maxValidMagneticFieldUt);
-    final hasInterference = sample.needsCalibration || hasMagneticAnomaly;
-
-    final status = hasInterference
-        ? QiblaSensorStatus.interference
-        : QiblaSensorStatus.active;
-
+    final nextHeading = QiblaAlignmentHelper.computeSmoothedHeading(
+      state: state,
+      sample: sample,
+      isFirstSample: isFirstSample,
+    );
     _evaluateAlignment(
       newHeadingDeg: nextHeading,
       tiltDeg: sample.tiltDeg,
       pitchDeg: sample.pitchDeg,
       rollDeg: sample.rollDeg,
       magneticFieldUt: sample.magneticFieldUt,
-      sensorStatus: status,
+      sensorStatus: QiblaAlignmentHelper.resolveSensorStatus(sample),
       isInteractive: false,
       isUsingTrueNorth: sample.isTrueNorth,
     );
   }
 
-  /// Cihaz GPS konumunu tek seferlik yeniler; başarılıysa namaz vakti şehrinden bağımsız kıble açısı hesaplar.
+  /// Cihaz GPS konumunu tek seferlik yeniler; başarılıysa kıble açısını günceller.
   Future<void> refreshGpsLocation({bool requestPermission = true}) async {
     if (_disposed ||
         _hasExplicitCoordinates ||
@@ -327,72 +185,13 @@ class QiblaController extends StateNotifier<QiblaState> {
       if (_disposed) return;
 
       if (result.hasCoordinates) {
-        final lat = result.latitude!;
-        final lng = result.longitude!;
-        final bearing = QiblaMath.calculateQiblaBearing(lat, lng);
-        final distanceKm = QiblaMath.calculateDistanceToKaabaKm(lat, lng);
-        final declination = QiblaMath.estimateMagneticDeclination(lat, lng);
-        final solar = QiblaMath.calculateSolarPosition(
-          lat,
-          lng,
-          DateTime.now().toUtc(),
+        state = QiblaLocationHelper.buildGpsUpdatedState(
+          current: state,
+          result: result,
+          prayerCityName: _prayerCityName,
+          prayerCitySuggestionDismissed: _prayerCitySuggestionDismissed,
         );
-        final newDelta = QiblaMath.shortestAngleDelta(state.headingDeg, bearing);
-
-        final nearest = QiblaMath.findNearestCity(
-          lat,
-          lng,
-          PrayerTimesService.cityCoordinates,
-        );
-        final displayLabel = nearest?.city ??
-            '${lat.toStringAsFixed(2)}°, ${lng.toStringAsFixed(2)}°';
-
-        String? nextSuggestedCity;
-        if (!_prayerCitySuggestionDismissed &&
-            nearest != null &&
-            nearest.city != _prayerCityName) {
-          final prayerCoords =
-              PrayerTimesService.cityCoordinates[_prayerCityName];
-          if (prayerCoords != null) {
-            final mismatchKm = QiblaMath.calculateDistanceKm(
-              lat,
-              lng,
-              prayerCoords.$1,
-              prayerCoords.$2,
-            );
-            if (mismatchKm > 50.0) {
-              nextSuggestedCity = nearest.city;
-            }
-          }
-        }
-
-        state = state.copyWith(
-          cityName: displayLabel,
-          latitude: lat,
-          longitude: lng,
-          qiblaBearingDeg: bearing,
-          distanceKm: distanceKm,
-          declinationDeg: declination,
-          sunAzimuthDeg: solar.azimuthDeg,
-          sunElevationDeg: solar.elevationDeg,
-          angleDeltaDeg: newDelta,
-          locationSource: QiblaLocationSource.gps,
-          locationStatus: QiblaLocationStatus.gpsActive,
-          gpsAccuracyMeters: result.accuracyMeters,
-          clearGpsAccuracy: result.accuracyMeters == null,
-          suggestedPrayerCity: nextSuggestedCity,
-          clearSuggestedPrayerCity: nextSuggestedCity == null,
-        );
-
-        _evaluateAlignment(
-          newHeadingDeg: state.headingDeg,
-          tiltDeg: state.tiltDeg,
-          pitchDeg: state.pitchDeg,
-          rollDeg: state.rollDeg,
-          magneticFieldUt: state.magneticFieldUt,
-          sensorStatus: state.sensorStatus,
-          isInteractive: state.isInteractivePreview,
-        );
+        _reevaluateCurrentAlignment();
       } else if (state.locationSource == QiblaLocationSource.fallbackCity) {
         state = state.copyWith(
           locationStatus: result.status,
@@ -401,7 +200,8 @@ class QiblaController extends StateNotifier<QiblaState> {
       }
     } catch (e) {
       debugPrint('[QiblaController] GPS location warning: $e');
-      if (!_disposed && state.locationSource == QiblaLocationSource.fallbackCity) {
+      if (!_disposed &&
+          state.locationSource == QiblaLocationSource.fallbackCity) {
         state = state.copyWith(
           locationStatus: QiblaLocationStatus.unavailable,
           clearGpsAccuracy: true,
@@ -412,13 +212,11 @@ class QiblaController extends StateNotifier<QiblaState> {
     }
   }
 
-  /// Sistem konum veya uygulama izin ayarlarını açar.
   Future<bool> openLocationSettings() async {
     if (_disposed || _locationService == null) return false;
     return _locationService.openLocationSettings();
   }
 
-  /// Seyahat kaynaklı namaz vakti şehir güncelleme önerisini kapatır.
   void dismissPrayerCitySuggestion() {
     _prayerCitySuggestionDismissed = true;
     if (!_disposed && state.suggestedPrayerCity != null) {
@@ -442,51 +240,23 @@ class QiblaController extends StateNotifier<QiblaState> {
       return;
     }
 
-    final bearing = QiblaMath.calculateQiblaBearing(latitude, longitude);
-    final distanceKm = QiblaMath.calculateDistanceToKaabaKm(latitude, longitude);
-    final declination = QiblaMath.estimateMagneticDeclination(latitude, longitude);
-    final solar = QiblaMath.calculateSolarPosition(
-      latitude,
-      longitude,
-      DateTime.now().toUtc(),
-    );
-    final newDelta = QiblaMath.shortestAngleDelta(state.headingDeg, bearing);
-
-    state = state.copyWith(
+    state = QiblaLocationHelper.buildFallbackCityState(
+      current: state,
       cityName: cityName,
       latitude: latitude,
       longitude: longitude,
-      qiblaBearingDeg: bearing,
-      distanceKm: distanceKm,
-      declinationDeg: declination,
-      sunAzimuthDeg: solar.azimuthDeg,
-      sunElevationDeg: solar.elevationDeg,
-      angleDeltaDeg: newDelta,
     );
-
-    _evaluateAlignment(
-      newHeadingDeg: state.headingDeg,
-      tiltDeg: state.tiltDeg,
-      pitchDeg: state.pitchDeg,
-      rollDeg: state.rollDeg,
-      magneticFieldUt: state.magneticFieldUt,
-      sensorStatus: state.sensorStatus,
-      isInteractive: state.isInteractivePreview,
-    );
+    _reevaluateCurrentAlignment();
   }
 
-  /// Etkileşimli önizleme modunda cihazı parmakla döndürür.
   void rotateManualBy(double deltaDeg) {
-    if (_disposed) return;
-    setManualHeading(state.headingDeg + deltaDeg);
+    if (!_disposed) setManualHeading(state.headingDeg + deltaDeg);
   }
 
-  /// Etkileşimli önizleme modunda yönü doğrudan ayarlar.
   void setManualHeading(double deg) {
     if (_disposed) return;
-    final normalized = QiblaMath.normalizeAngleDeg(deg);
     _evaluateAlignment(
-      newHeadingDeg: normalized,
+      newHeadingDeg: QiblaMath.normalizeAngleDeg(deg),
       tiltDeg: 0.0,
       pitchDeg: 0.0,
       rollDeg: 0.0,
@@ -495,6 +265,21 @@ class QiblaController extends StateNotifier<QiblaState> {
           ? QiblaSensorStatus.unavailable
           : QiblaSensorStatus.interactivePreview,
       isInteractive: true,
+    );
+  }
+
+  void _reevaluateCurrentAlignment({
+    QiblaSensorStatus? sensorStatus,
+    bool? isInteractive,
+  }) {
+    _evaluateAlignment(
+      newHeadingDeg: state.headingDeg,
+      tiltDeg: state.tiltDeg,
+      pitchDeg: state.pitchDeg,
+      rollDeg: state.rollDeg,
+      magneticFieldUt: state.magneticFieldUt,
+      sensorStatus: sensorStatus ?? state.sensorStatus,
+      isInteractive: isInteractive ?? state.isInteractivePreview,
     );
   }
 
@@ -509,48 +294,20 @@ class QiblaController extends StateNotifier<QiblaState> {
     bool? isUsingTrueNorth,
   }) {
     final prevAbsDelta = state.angleDeltaDeg.abs();
-    final newDelta = QiblaMath.shortestAngleDelta(
-      newHeadingDeg,
-      state.qiblaBearingDeg,
+    final newDelta =
+        QiblaMath.shortestAngleDelta(newHeadingDeg, state.qiblaBearingDeg);
+    final decision = QiblaAlignmentHelper.evaluatePhase(
+      currentPhase: state.phase,
+      prevAbsDelta: prevAbsDelta,
+      newAbsDelta: newDelta.abs(),
+      tiltDeg: tiltDeg,
+      isInteractive: isInteractive,
+      lastDetentHapticAt: _lastDetentHapticAt,
+      onDetentHaptic: (ts) => _lastDetentHapticAt = ts,
     );
-    final absDelta = newDelta.abs();
 
-    final canAlign = isInteractive || tiltDeg <= QiblaMath.maxFlatTiltDeg;
-    final canKeepAligned =
-        isInteractive || tiltDeg <= QiblaMath.maxLockedTiltDeg;
-
-    var nextPhase = state.phase;
-
-    if (state.phase == QiblaAlignmentPhase.takbir ||
-        state.phase == QiblaAlignmentPhase.qiyam) {
-      if (!canKeepAligned || absDelta > QiblaMath.alignmentExitDeg) {
-        _cancelAlignmentTimers();
-        nextPhase = absDelta <= QiblaMath.approachingThresholdDeg
-            ? QiblaAlignmentPhase.approaching
-            : QiblaAlignmentPhase.searching;
-      }
-    } else if (state.phase == QiblaAlignmentPhase.locked) {
-      if (!canAlign || absDelta > QiblaMath.alignmentEnterDeg) {
-        _cancelAlignmentTimers();
-        nextPhase = absDelta <= QiblaMath.approachingThresholdDeg
-            ? QiblaAlignmentPhase.approaching
-            : QiblaAlignmentPhase.searching;
-      }
-    } else {
-      if (canAlign && absDelta <= QiblaMath.alignmentEnterDeg) {
-        nextPhase = QiblaAlignmentPhase.locked;
-        _startLockDwellTimer();
-      } else {
-        nextPhase = absDelta <= QiblaMath.approachingThresholdDeg
-            ? QiblaAlignmentPhase.approaching
-            : QiblaAlignmentPhase.searching;
-        _maybeTriggerApproachingDetent(
-          canAlign: canAlign,
-          prevAbsDelta: prevAbsDelta,
-          newAbsDelta: absDelta,
-        );
-      }
-    }
+    if (decision.cancelTimers) _cancelAlignmentTimers();
+    if (decision.startLockDwell) _startLockDwellTimer();
 
     state = state.copyWith(
       headingDeg: newHeadingDeg,
@@ -560,39 +317,21 @@ class QiblaController extends StateNotifier<QiblaState> {
       rollDeg: rollDeg,
       magneticFieldUt: magneticFieldUt,
       sensorStatus: sensorStatus,
-      phase: nextPhase,
+      phase: decision.nextPhase,
       isInteractivePreview: isInteractive,
       isUsingTrueNorth: isUsingTrueNorth,
     );
   }
 
-  void _maybeTriggerApproachingDetent({
-    required bool canAlign,
-    required double prevAbsDelta,
-    required double newAbsDelta,
-  }) {
-    if (!canAlign || newAbsDelta >= prevAbsDelta) return;
-    final now = DateTime.now();
-    if (now.difference(_lastDetentHapticAt).inMilliseconds < 180) return;
-
-    for (final threshold in _approachingDetents) {
-      if (prevAbsDelta > threshold && newAbsDelta <= threshold) {
-        _lastDetentHapticAt = now;
-        HapticService.selectionClick();
-        break;
-      }
-    }
-  }
-
   void _startLockDwellTimer() {
     _lockDwellTimer?.cancel();
     _lockDwellTimer = Timer(const Duration(milliseconds: 350), () {
-      if (_disposed || state.phase != QiblaAlignmentPhase.locked) return;
-      _beginTakbirSequence();
+      if (!_disposed && state.phase == QiblaAlignmentPhase.locked) {
+        _beginTakbirSequence();
+      }
     });
   }
 
-  /// Kıyam aşamasındayken İftitah Tekbiri koreografisini yeniden oynatır.
   void replayTakbir() {
     if (_disposed || state.phase != QiblaAlignmentPhase.qiyam) return;
     _beginTakbirSequence(incrementReplayTick: true);
@@ -606,14 +345,13 @@ class QiblaController extends StateNotifier<QiblaState> {
           : state.takbirReplayTick,
     );
     HapticService.targetReached();
-    if (state.isSoundEnabled) {
-      unawaited(_playAlignmentAudio());
-    }
+    if (state.isSoundEnabled) unawaited(_playAlignmentAudio());
 
     _takbirCompleteTimer?.cancel();
     _takbirCompleteTimer = Timer(const Duration(milliseconds: 1350), () {
-      if (_disposed || state.phase != QiblaAlignmentPhase.takbir) return;
-      state = state.copyWith(phase: QiblaAlignmentPhase.qiyam);
+      if (!_disposed && state.phase == QiblaAlignmentPhase.takbir) {
+        state = state.copyWith(phase: QiblaAlignmentPhase.qiyam);
+      }
     });
   }
 
@@ -632,11 +370,9 @@ class QiblaController extends StateNotifier<QiblaState> {
     _takbirCompleteTimer = null;
   }
 
-  /// Figür modunu Erkek -> Kadın -> Sadece Seccade sırasıyla değiştirir.
   void cycleFigureMode() {
     const order = QiblaFigureMode.values;
-    final nextIndex = (order.indexOf(state.figureMode) + 1) % order.length;
-    setFigureMode(order[nextIndex]);
+    setFigureMode(order[(order.indexOf(state.figureMode) + 1) % order.length]);
   }
 
   void setFigureMode(QiblaFigureMode mode) {
@@ -644,67 +380,51 @@ class QiblaController extends StateNotifier<QiblaState> {
     _figureModeOverridden = true;
     HapticService.selectionClick();
     state = state.copyWith(figureMode: mode);
-    unawaited(_savePreference(_prefFigureModeKey, mode.name));
+    unawaited(
+      QiblaAlignmentHelper.saveString(
+        QiblaAlignmentHelper.prefFigureModeKey,
+        mode.name,
+      ),
+    );
   }
 
-  /// İftitah tekbiri ses geri bildirimini açar veya kapatır (varsayılan kapalı).
   void toggleSound() {
     if (_disposed) return;
     _soundOverridden = true;
     final nextValue = !state.isSoundEnabled;
     HapticService.selectionClick();
     state = state.copyWith(isSoundEnabled: nextValue);
-    unawaited(_saveBoolPreference(_prefSoundEnabledKey, nextValue));
+    unawaited(
+      QiblaAlignmentHelper.saveBool(
+        QiblaAlignmentHelper.prefSoundEnabledKey,
+        nextValue,
+      ),
+    );
   }
 
-  /// Etkileşimli önizleme ile canlı pusula arasında geçiş yapar.
   void toggleInteractivePreview() {
     if (_disposed) return;
     HapticService.selectionClick();
-
-    if (state.isInteractivePreview) {
-      _userForcedPreview = false;
-      if (_hasSensorSample) {
-        state = state.copyWith(
-          isInteractivePreview: false,
-          sensorStatus: QiblaSensorStatus.active,
-        );
-      } else {
-        state = state.copyWith(
-          isInteractivePreview: false,
-          sensorStatus: QiblaSensorStatus.active,
-        );
-        _sensorTimeoutTimer?.cancel();
-        _sensorTimeoutTimer = Timer(const Duration(milliseconds: 1200), () {
-          if (!_disposed && !_hasSensorSample) {
-            _activateInteractivePreview(
-              status: QiblaSensorStatus.interactivePreview,
-            );
-          }
-        });
-      }
+    if (!state.isInteractivePreview) {
+      _userForcedPreview = true;
+      _activateInteractivePreview(status: QiblaSensorStatus.interactivePreview);
       return;
     }
 
-    _userForcedPreview = true;
-    _activateInteractivePreview(status: QiblaSensorStatus.interactivePreview);
-  }
-
-  Future<void> _savePreference(String key, String value) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(key, value);
-    } catch (e) {
-      debugPrint('[QiblaController] Save pref warning ($key): $e');
-    }
-  }
-
-  Future<void> _saveBoolPreference(String key, bool value) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(key, value);
-    } catch (e) {
-      debugPrint('[QiblaController] Save bool pref warning ($key): $e');
+    _userForcedPreview = false;
+    state = state.copyWith(
+      isInteractivePreview: false,
+      sensorStatus: QiblaSensorStatus.active,
+    );
+    if (!_hasSensorSample) {
+      _sensorTimeoutTimer?.cancel();
+      _sensorTimeoutTimer = Timer(const Duration(milliseconds: 1200), () {
+        if (!_disposed && !_hasSensorSample) {
+          _activateInteractivePreview(
+            status: QiblaSensorStatus.interactivePreview,
+          );
+        }
+      });
     }
   }
 
@@ -732,13 +452,7 @@ final qiblaControllerProvider = StateNotifierProvider.autoDispose
   final coords = PrayerTimesService.cityCoordinates[selectedCity] ??
       PrayerTimesService.cityCoordinates['İstanbul'] ??
       (41.0082, 28.9784);
-
   final hasExplicitCoords = params.userLat != null && params.userLng != null;
-  final lat = params.userLat ?? coords.$1;
-  final lng = params.userLng ?? coords.$2;
-  final initialMode = avatar.toLowerCase().contains('female')
-      ? QiblaFigureMode.female
-      : QiblaFigureMode.male;
 
   final controller = QiblaController(
     sensorSource: sensorSource,
@@ -746,9 +460,11 @@ final qiblaControllerProvider = StateNotifierProvider.autoDispose
     hasExplicitCoordinates: hasExplicitCoords,
     prayerCityName: selectedCity,
     cityName: selectedCity,
-    latitude: lat,
-    longitude: lng,
-    initialFigureMode: initialMode,
+    latitude: params.userLat ?? coords.$1,
+    longitude: params.userLng ?? coords.$2,
+    initialFigureMode: avatar.toLowerCase().contains('female')
+        ? QiblaFigureMode.female
+        : QiblaFigureMode.male,
   );
 
   ref.listen<String>(selectedCityProvider, (_, nextCity) {

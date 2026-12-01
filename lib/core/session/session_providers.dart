@@ -7,8 +7,8 @@ import '../../features/settings/providers/settings_provider.dart';
 import '../../features/namaz_vakitleri/providers/prayer_providers.dart';
 import '../database/app_database.dart';
 import '../database/zikir_seed_data.dart';
+import '../services/core_sync_hooks.dart';
 import '../services/google_drive_backup_service.dart';
-import '../theme/theme_provider.dart';
 import '../utils/pref_utils.dart';
 import 'session_manager_service.dart';
 import 'user_session.dart';
@@ -70,7 +70,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
       unawaited(syncCloudProfiles());
     } catch (e) {
       if (kDebugMode) {
-        print('[SessionNotifier] Init error: $e');
+        debugPrint('[SessionNotifier] Init error: $e');
       }
       if (mounted) {
         state = state.copyWith(isLoading: false);
@@ -107,17 +107,25 @@ class SessionNotifier extends StateNotifier<SessionState> {
 
     // 4. Temayı, ayarları ve namaz şehrini yeni oturum için senkronize et
     try {
-      await ref.read(themeNotifierProvider.notifier).reloadForSession(targetSessionId);
-    } catch (_) {}
+      await CoreSyncHooks.reloadThemeForSession(targetSessionId);
+    } catch (e) {
+      debugPrint('[session_providers.dart] suppressed error: $e');
+    }
     try {
       await ref.read(userSettingsProvider.notifier).reloadForSession(targetSessionId);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[session_providers.dart] suppressed error: $e');
+ }
     try {
       await ref.read(selectedCityProvider.notifier).reloadForSession(targetSessionId);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[session_providers.dart] suppressed error: $e');
+ }
     try {
       ref.invalidate(userProfileStreamProvider);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[session_providers.dart] suppressed error: $e');
+ }
 
     return true;
   }
@@ -159,7 +167,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
       await newSessionDb.close();
     } catch (e) {
       if (kDebugMode) {
-        print('[SessionNotifier] createLocalSession seed error: $e');
+        debugPrint('[SessionNotifier] createLocalSession seed error: $e');
       }
     }
 
@@ -213,7 +221,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
       await newSessionDb.close();
     } catch (e) {
       if (kDebugMode) {
-        print('[SessionNotifier] createCloudSession auto-restore error: $e');
+        debugPrint('[SessionNotifier] createCloudSession auto-restore error: $e');
       }
     }
 
@@ -264,12 +272,12 @@ class SessionNotifier extends StateNotifier<SessionState> {
         await db.close();
       } catch (e) {
         if (kDebugMode) {
-          print('[SessionNotifier] SQLite user profile sync warning: $e');
+          debugPrint('[SessionNotifier] SQLite user profile sync warning: $e');
         }
       }
     } catch (e) {
       if (kDebugMode) {
-        print('[SessionNotifier] updateSession pref sync error: $e');
+        debugPrint('[SessionNotifier] updateSession pref sync error: $e');
       }
     }
   }
@@ -360,7 +368,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
           }
         } catch (e) {
           if (kDebugMode) {
-            print('[SessionNotifier] syncCloudProfiles network error for ${current.id}: $e');
+            debugPrint('[SessionNotifier] syncCloudProfiles network error for ${current.id}: $e');
           }
         }
       }
@@ -397,7 +405,7 @@ class SessionNotifier extends StateNotifier<SessionState> {
       }
     } catch (e) {
       if (kDebugMode) {
-        print('[SessionNotifier] syncCloudProfileForSession error: $e');
+        debugPrint('[SessionNotifier] syncCloudProfileForSession error: $e');
       }
     }
   }

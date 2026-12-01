@@ -71,7 +71,7 @@ class KazaTrackerScreen extends ConsumerWidget {
               ),
               const SizedBox(height: 20),
               // List of 7 Kaza Prayers
-              ...list.map((kaza) => _buildKazaCard(context, kaza, kazaNotifier)),
+              ...list.map((kaza) => _KazaTrackerCard(kaza: kaza, notifier: kazaNotifier)),
             ],
           );
         },
@@ -80,8 +80,16 @@ class KazaTrackerScreen extends ConsumerWidget {
       ),
     );
   }
+}
 
-  Widget _buildKazaCard(BuildContext context, KazaPrayer kaza, KazaNotifier notifier) {
+class _KazaTrackerCard extends StatelessWidget {
+  final KazaPrayer kaza;
+  final KazaNotifier notifier;
+
+  const _KazaTrackerCard({required this.kaza, required this.notifier});
+
+  @override
+  Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),

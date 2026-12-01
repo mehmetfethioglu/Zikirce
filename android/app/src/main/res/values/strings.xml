@@ -29,4 +29,8 @@
     <string name="widget_prayer_mini_description">Vakit adı, ezan saati ve kalan süreyi alt alta gösteren ultra kompakt dikey widget.</string>
     <string name="widget_kulliyat_name">Külliyat &amp; Okuma Rafı</string>
     <string name="widget_kulliyat_description">Külliyat rafınızdaki eserleri, son okuduğunuz kitabı ve sayfa ilerlemenizi ana ekrandan takip edin.</string>
+    <string name="widget_religious_days_name">Dini Günler &amp; Üç Aylar</string>
+    <string name="widget_religious_days_description">Hicri tarihi, Recep-Şaban-Ramazan ilerlemesini, yaklaşan 3 dini günü ve hızlı erişim butonlarını gösterir.</string>
+    <string name="widget_ramadan_countdown_name">Modern Tam Ekran İmsakiye</string>
+    <string name="widget_ramadan_countdown_description">Çerçevesiz, modern ve tam ekran (4x7 / 4x8) 30 günlük Ramazan ve Hicri aylık imsakiye, canlı sayaç ve hızlı erişim.</string>
 </resources>

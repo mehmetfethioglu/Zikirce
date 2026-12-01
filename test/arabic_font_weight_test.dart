@@ -12,7 +12,6 @@ import 'package:zikirce/core/localization/app_localizations.dart';
 import 'package:zikirce/core/theme/app_theme_colors.dart';
 import 'package:zikirce/features/settings/providers/settings_provider.dart';
 import 'package:zikirce/features/zikir/presentation/screens/zikir_counter_screen.dart';
-import 'package:zikirce/features/zikir/providers/zikir_providers.dart';
 
 class MockJustAudioPlatform extends JustAudioPlatform {
   @override
@@ -90,13 +89,12 @@ void main() {
 
   group('Arabic Font Weight Setting & Zikir Counter Tests', () {
     late AppDatabase db;
-    late Zikir sampleZikir;
 
     setUp(() async {
       JustAudioPlatform.instance = MockJustAudioPlatform();
       SharedPreferences.setMockInitialValues({'IsBoldArabic': false});
       db = AppDatabase(NativeDatabase.memory());
-      sampleZikir = await db.into(db.zikirs).insertReturning(
+      await db.into(db.zikirs).insertReturning(
         ZikirsCompanion.insert(
           name: 'Sübhanallah',
           arabic: const Value('سُبْحَانَ اللَّهِ'),

@@ -58,7 +58,9 @@ class SecureStorageHelper {
           e.message?.contains('Cipher') == true) {
         try {
           await _storage.delete(key: key);
-        } catch (_) {}
+        } catch (e) {
+   debugPrint('[secure_storage_helper.dart] suppressed error: $e');
+ }
       }
     } catch (e) {
       debugPrint('[SecureStorageHelper] Unexpected error on read ($key): $e');
@@ -71,7 +73,9 @@ class SecureStorageHelper {
         debugPrint('[SecureStorageHelper] 🛡️ Veri ($key) ikincil kalıcı depodan başarıyla kurtarıldı.');
         try {
           await _storage.write(key: key, value: fallbackValue);
-        } catch (_) {}
+        } catch (e) {
+   debugPrint('[secure_storage_helper.dart] suppressed error: $e');
+ }
         return fallbackValue;
       }
     } catch (e) {
@@ -131,7 +135,9 @@ class SecureStorageHelper {
       final prefs = await SharedPreferences.getInstance();
       final obfuscated = _obfuscate(key, value);
       await prefs.setString('_sec_fb_$key', obfuscated);
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[secure_storage_helper.dart] suppressed error: $e');
+ }
   }
 
   static Future<String?> _readFallback(String key) async {
@@ -149,7 +155,9 @@ class SecureStorageHelper {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove('_sec_fb_$key');
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[secure_storage_helper.dart] suppressed error: $e');
+ }
   }
 
   static Future<void> _deleteAllFallback() async {
@@ -159,6 +167,8 @@ class SecureStorageHelper {
       for (final k in keys) {
         await prefs.remove(k);
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[secure_storage_helper.dart] suppressed error: $e');
+ }
   }
 }

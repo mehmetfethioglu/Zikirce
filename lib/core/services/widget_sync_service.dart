@@ -3,12 +3,14 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:home_widget/home_widget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../../features/kuran/data/islamic_bookshelf_models.dart';
+import '../../features/kuran/data/islamic_bookshelf_catalog.dart';
+import '../../features/kuran/data/islamic_bookshelf_entities.dart';
 import '../database/app_database.dart';
 import '../utils/pref_utils.dart';
 import '../utils/hijri_calendar.dart';
-import 'backup_service.dart';
+import 'core_sync_hooks.dart';
 import 'prayer_times_service.dart';
+import 'widget_seasonal_sync_helper.dart';
 
 class WidgetSyncService {
   static const String appGroupId = 'group.com.akarworks.zikirce';
@@ -21,7 +23,7 @@ class WidgetSyncService {
         _isAppGroupInitialized = true;
       } catch (e) {
         if (kDebugMode) {
-          print('[WidgetSyncService] setAppGroupId error: $e');
+          debugPrint('[WidgetSyncService] setAppGroupId error: $e');
         }
       }
     }
@@ -42,6 +44,8 @@ class WidgetSyncService {
     'KazaQuickWidgetProvider',
     'PrayerMiniWidgetProvider',
     'KulliyatWidgetProvider',
+    'ReligiousDaysWidgetProvider',
+    'RamadanCountdownWidgetProvider',
   ];
 
   static const List<String> iosWidgetKinds = [
@@ -59,6 +63,8 @@ class WidgetSyncService {
     'ZikirCounterWidget',
     'StreakWidget',
     'KulliyatWidget',
+    'ReligiousDaysWidget',
+    'RamadanCountdownWidget',
   ];
 
   /// Synchronize prayer times for a city and push to all widgets
@@ -70,8 +76,10 @@ class WidgetSyncService {
   }) async {
     try {
       await _ensureInitialized();
+      final prefs = await SharedPreferences.getInstance();
+      final hijriOffset = (prefs.getInt('HijriDateOffsetDays') ?? 0).clamp(-1, 1);
       final now = DateTime.now();
-      final hijri = HijriDate.fromGregorian(now);
+      final hijri = HijriDate.fromGregorian(now, offsetDays: hijriOffset);
 
       final hDay = (timings.hijriDay != null && timings.hijriDay!.isNotEmpty)
           ? timings.hijriDay!
@@ -121,7 +129,6 @@ class WidgetSyncService {
       final jsonStr = jsonEncode(jsonMap);
 
       // Persist to standard SharedPreferences
-      final prefs = await SharedPreferences.getInstance();
       final isDefault = sessionId == null || sessionId == 'default_user';
       final sfx = isDefault ? '' : '_$sessionId';
 
@@ -130,6 +137,11 @@ class WidgetSyncService {
         await prefs.setString('SelectedCity', city);
       }
       await prefs.setString('CachedPrayerTimes_$city', jsonStr);
+      await WidgetSeasonalSyncHelper.syncSeasonalData(
+        city: city,
+        timings: timings,
+        isTurkish: (language ?? 'tr').toLowerCase() != 'en',
+      );
 
       if (Platform.isAndroid || Platform.isIOS) {
         try {
@@ -142,13 +154,13 @@ class WidgetSyncService {
           await triggerWidgetUpdate();
         } catch (e) {
           if (kDebugMode) {
-            print('[WidgetSyncService] HomeWidget channel error: $e');
+            debugPrint('[WidgetSyncService] HomeWidget channel error: $e');
           }
         }
       }
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] syncPrayerTimes error: $e');
+        debugPrint('[WidgetSyncService] syncPrayerTimes error: $e');
       }
     }
   }
@@ -190,7 +202,7 @@ class WidgetSyncService {
       await triggerWidgetUpdate();
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] syncDhikrAndStreak error: $e');
+        debugPrint('[WidgetSyncService] syncDhikrAndStreak error: $e');
       }
     }
   }
@@ -216,7 +228,7 @@ class WidgetSyncService {
       await triggerWidgetUpdate();
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] syncKazaCounts error: $e');
+        debugPrint('[WidgetSyncService] syncKazaCounts error: $e');
       }
     }
   }
@@ -239,7 +251,7 @@ class WidgetSyncService {
       await triggerWidgetUpdate();
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] syncFardTicks error: $e');
+        debugPrint('[WidgetSyncService] syncFardTicks error: $e');
       }
     }
   }
@@ -331,7 +343,9 @@ class WidgetSyncService {
         if (rawH != null && rawH.isNotEmpty) {
           highlightsCount = (jsonDecode(rawH) as List<dynamic>).length;
         }
-      } catch (_) {}
+      } catch (e) {
+   debugPrint('[widget_sync_service.dart] suppressed error: $e');
+ }
 
       final unitLabel = activeBook.category == IslamicBookCategory.tafseer ? 'Âyet' : 'Sayfa';
       final referenceStr = '$unitLabel ${activeBook.currentPage} / ${activeBook.totalPages}';
@@ -387,7 +401,7 @@ class WidgetSyncService {
       }
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] syncKulliyatFromPrefs error: $e');
+        debugPrint('[WidgetSyncService] syncKulliyatFromPrefs error: $e');
       }
     }
   }
@@ -464,10 +478,10 @@ class WidgetSyncService {
       await syncKulliyatFromPrefs();
 
       // 5. Background auto backup (debounced)
-      BackupService.triggerAutoBackupBackground(db, sessionId: sessionId);
+      CoreSyncHooks.triggerAutoBackup(db, sessionId: sessionId);
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] syncAll error: $e');
+        debugPrint('[WidgetSyncService] syncAll error: $e');
       }
     }
   }
@@ -494,7 +508,7 @@ class WidgetSyncService {
       }
     } catch (e) {
       if (kDebugMode) {
-        print('[WidgetSyncService] triggerWidgetUpdate error: $e');
+        debugPrint('[WidgetSyncService] triggerWidgetUpdate error: $e');
       }
     }
   }

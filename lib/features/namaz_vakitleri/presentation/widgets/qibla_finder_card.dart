@@ -7,6 +7,7 @@ import '../../../../core/services/prayer_times_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../domain/qibla_math.dart';
 import '../../providers/prayer_providers.dart';
+import '../../utils/qibla_formatters.dart';
 import '../screens/qibla_compass_screen.dart';
 
 /// Namaz Vakitleri ekranındaki sıfır sensör maliyetli, şehir tabanlı 3B Kıble Bulucu kartı.
@@ -15,20 +16,8 @@ class QiblaFinderCard extends ConsumerWidget {
 
   const QiblaFinderCard({super.key, this.onTap});
 
-  static String formatKm(double km, {required bool isTurkish}) {
-    final rounded = km.round();
-    final str = rounded.toString();
-    final sep = isTurkish ? '.' : ',';
-    final buf = StringBuffer();
-    for (var i = 0; i < str.length; i++) {
-      final revIdx = str.length - i;
-      if (i > 0 && revIdx % 3 == 0) {
-        buf.write(sep);
-      }
-      buf.write(str[i]);
-    }
-    return '${buf.toString()} km';
-  }
+  static String formatKm(double km, {required bool isTurkish}) =>
+      formatQiblaKm(km, isTurkish: isTurkish);
 
   void _openQibla(BuildContext context) {
     if (onTap != null) {

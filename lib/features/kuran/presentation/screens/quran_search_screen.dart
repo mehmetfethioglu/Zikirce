@@ -108,7 +108,9 @@ class _QuranSearchScreenState extends ConsumerState<QuranSearchScreen> {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+   debugPrint('[quran_search_screen.dart] suppressed error: $e');
+ }
 
       if (found.length >= 50) break;
     }

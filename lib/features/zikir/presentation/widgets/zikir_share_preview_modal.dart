@@ -1,19 +1,21 @@
-import 'dart:io';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/services/islamic_special_days_service.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/utils/share_utils.dart';
+import '../../../kuran/providers/kuran_typography_providers.dart';
 import '../../../settings/providers/settings_provider.dart';
+import '../../data/zikir_share_image_exporter.dart';
 import '../../domain/share_card_data_helper.dart';
 import 'zikir_share_card_widget.dart';
+import 'zikir_share_preview_chrome.dart';
+import 'zikir_share_studio_chips.dart';
+import 'zikir_share_studio_controls.dart';
 
 class ZikirSharePreviewModal extends ConsumerStatefulWidget {
   final String zikirName;
@@ -25,7 +27,7 @@ class ZikirSharePreviewModal extends ConsumerStatefulWidget {
   final int currentCount;
   final int targetCount;
   final int totalCount;
-  final String arabicFontFamily;
+  final String? arabicFontFamily;
   final ZikirShareCardTheme? initialTheme;
   final bool initialShowCounterStats;
 
@@ -40,7 +42,7 @@ class ZikirSharePreviewModal extends ConsumerStatefulWidget {
     required this.currentCount,
     required this.targetCount,
     required this.totalCount,
-    this.arabicFontFamily = 'AmasyaAbay',
+    this.arabicFontFamily,
     this.initialTheme,
     this.initialShowCounterStats = true,
   });
@@ -56,7 +58,7 @@ class ZikirSharePreviewModal extends ConsumerStatefulWidget {
     int currentCount = 0,
     int targetCount = 33,
     int totalCount = 0,
-    String arabicFontFamily = 'AmasyaAbay',
+    String? arabicFontFamily,
     ZikirShareCardTheme? initialTheme,
     bool initialShowCounterStats = true,
   }) {
@@ -91,7 +93,6 @@ class ZikirSharePreviewModal extends ConsumerStatefulWidget {
 class _ZikirSharePreviewModalState
     extends ConsumerState<ZikirSharePreviewModal> {
   final GlobalKey _cardRepaintKey = GlobalKey();
-
   ZikirShareCardFormat _selectedFormat = ZikirShareCardFormat.story9x16;
   late ZikirShareCardTheme _selectedTheme;
   ZikirShareTypographyStyle _selectedTypography =
@@ -142,9 +143,7 @@ class _ZikirSharePreviewModalState
         listLength: topicQuotes.length,
       );
     }
-
-    final autoDay = IslamicSpecialDaysService.detectSpecialDay();
-    _selectedGreeting = autoDay?.greetingTr;
+    _selectedGreeting = IslamicSpecialDaysService.detectSpecialDay()?.greetingTr;
   }
 
   SpiritualQuote _resolveActiveQuote() {
@@ -200,8 +199,7 @@ class _ZikirSharePreviewModalState
         listLength: topicQuotes.length,
         avoidIndex: _quoteIndex,
       );
-      final candidate = _resolveActiveQuote();
-      if (candidate == current && topicQuotes.length > 1) {
+      if (_resolveActiveQuote() == current && topicQuotes.length > 1) {
         _quoteIndex = (_quoteIndex + 1) % topicQuotes.length;
       }
     });
@@ -227,57 +225,38 @@ class _ZikirSharePreviewModalState
       extraQuotes: extraQuotes,
     );
     if (picked != null && mounted) {
-      setState(() {
-        _explicitQuote = picked;
-      });
+      setState(() => _explicitQuote = picked);
     }
   }
 
   Future<void> _shareAsImage() async {
     if (_isGeneratingImage) return;
-
-    final l10n = context.l10n;
+    final isTr = context.l10n.isTurkish;
     setState(() => _isGeneratingImage = true);
     HapticFeedback.mediumImpact();
-
     try {
       await Future.delayed(const Duration(milliseconds: 60));
-
       final boundary = _cardRepaintKey.currentContext?.findRenderObject()
           as RenderRepaintBoundary?;
-      if (boundary == null) {
-        throw Exception('RenderRepaintBoundary bulunamadı.');
-      }
+      if (boundary == null) throw Exception('RenderRepaintBoundary bulunamadı.');
+      final image = await boundary.toImage(pixelRatio: 4.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) throw Exception('Görsel baytları oluşturulamadı.');
 
-      final ui.Image image = await boundary.toImage(pixelRatio: 4.0);
-      final ByteData? byteData =
-          await image.toByteData(format: ui.ImageByteFormat.png);
-
-      if (byteData == null) {
-        throw Exception('Görsel baytları oluşturulamadı.');
-      }
-
-      final pngBytes = byteData.buffer.asUint8List();
-      final tempDir = await getTemporaryDirectory();
-      final fileName =
-          'zikirce_kart_${DateTime.now().millisecondsSinceEpoch}.png';
-      final file = File('${tempDir.path}/$fileName');
-      await file.writeAsBytes(pngBytes);
-
+      final filePath = await ZikirShareImageExporter.writeTempPng(
+        byteData.buffer.asUint8List(),
+      );
       final resolvedQuote = _resolveActiveQuote();
-
       final greetingPart =
           (_selectedGreeting != null && _selectedGreeting!.isNotEmpty)
               ? '✨ ${_selectedGreeting!}\n'
               : '';
-
-      final caption = l10n.isTurkish
+      final caption = isTr
           ? '$greetingPart“${resolvedQuote.text}” (${resolvedQuote.source})\n— Zikirce İslâmî Yaşam ve Zikir Asistanı'
           : '$greetingPart“${resolvedQuote.text}” (${resolvedQuote.source})\n— Zikirce Islamic Life & Dhikr Assistant';
-
       if (mounted) {
         await ShareUtils.shareXFiles(
-          [XFile(file.path)],
+          [XFile(filePath)],
           text: caption,
           subject: '$_activeZikirName - Zikirce',
           context: context,
@@ -294,17 +273,14 @@ class _ZikirSharePreviewModalState
         );
       }
     } finally {
-      if (mounted) {
-        setState(() => _isGeneratingImage = false);
-      }
+      if (mounted) setState(() => _isGeneratingImage = false);
     }
   }
 
   Future<void> _shareAsText() async {
     HapticFeedback.lightImpact();
-    final l10n = context.l10n;
+    final isTr = context.l10n.isTurkish;
     final resolvedQuote = _resolveActiveQuote();
-
     final greetingPart =
         (_selectedGreeting != null && _selectedGreeting!.isNotEmpty)
             ? '✨ ${_selectedGreeting!}\n\n'
@@ -313,11 +289,9 @@ class _ZikirSharePreviewModalState
         (resolvedQuote.arabic != null && resolvedQuote.arabic!.isNotEmpty)
             ? '${resolvedQuote.arabic!}\n\n'
             : '';
-
-    final shareText = l10n.isTurkish
+    final shareText = isTr
         ? '$greetingPart$arabicPart“${resolvedQuote.text}”\n📖 (${resolvedQuote.source})\n\n— Zikirce İslâmî Yaşam ve Zikir Asistanı'
         : '$greetingPart$arabicPart“${resolvedQuote.text}”\n📖 (${resolvedQuote.source})\n\n— Zikirce Islamic Life & Dhikr Assistant';
-
     try {
       await ShareUtils.shareText(
         shareText,
@@ -341,8 +315,8 @@ class _ZikirSharePreviewModalState
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isTurkish = context.l10n.isTurkish;
-    final maxPreviewHeight = MediaQuery.of(context).size.height * 0.39;
-
+    final watchedArabicFont = ref.watch(arabicFontFamilyProvider);
+    final resolvedArabicFont = widget.arabicFontFamily ?? watchedArabicFont;
     final activePreset = ShareCardDataHelper.resolvePreset(
       zikirName: _activeZikirName,
       category: _activeCategory,
@@ -380,252 +354,29 @@ class _ZikirSharePreviewModalState
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Top Pull Handle
-              Container(
-                width: 44,
-                height: 4.5,
-                decoration: BoxDecoration(
-                  color: isDark ? Colors.white24 : Colors.black12,
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-              const SizedBox(height: 10),
-
-              // Title Row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.share_rounded,
-                          color: AppColors.gold500, size: 22),
-                      const SizedBox(width: 8),
-                      Text(
-                        'Manevi Paylaşım Kartı',
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w700,
-                          color: isDark ? Colors.white : Colors.black87,
-                        ),
-                      ),
-                    ],
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded),
-                    color: isDark ? Colors.white54 : Colors.black54,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-
-              // 1. GOAL / TOPIC PRESET BAR (Her Hedef İçin Özel Konsept Seçici)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: visibleGoalPresets.map((preset) {
-                    final isSelected = activePreset.id == preset.id;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: GestureDetector(
-                        onTap: () => _selectGoalPreset(preset, isTurkish),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 11, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? AppColors.gold500.withValues(alpha: 0.22)
-                                : (isDark
-                                    ? const Color(0xFF1A232E)
-                                    : const Color(0xFFF2F4F7)),
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: isSelected
-                                  ? AppColors.gold500
-                                  : (isDark ? Colors.white12 : Colors.black12),
-                              width: isSelected ? 1.4 : 1.0,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(preset.emoji,
-                                  style: const TextStyle(fontSize: 12)),
-                              const SizedBox(width: 5),
-                              Text(
-                                isTurkish ? preset.labelTr : preset.labelEn,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  fontWeight: isSelected
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  color: isSelected
-                                      ? (isDark
-                                          ? AppColors.gold400
-                                          : const Color(0xFF92400E))
-                                      : (isDark
-                                          ? Colors.white70
-                                          : Colors.black87),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-              ),
-              const SizedBox(height: 8),
-
-              // 1b. AYET / HADİS RASTGELE & SEÇ KONTROL ÇUBUĞU
-              ShareQuoteControlBar(
+              SharePreviewControlsGroup(
+                isDark: isDark,
+                isTurkish: isTurkish,
+                presets: visibleGoalPresets,
+                activePresetId: activePreset.id,
                 activeQuote: activeQuote,
+                selectedFormat: _selectedFormat,
+                showArabicText: _showArabicText,
+                showCounterStats: _showCounterStats,
+                onClose: () => Navigator.of(context).pop(),
+                onSelectPreset: (p) => _selectGoalPreset(p, isTurkish),
                 onRandomize: _randomizeQuote,
                 onOpenPicker: _openQuotePicker,
-                isDark: isDark,
-                compact: true,
+                onSelectFormat: (f) => setState(() => _selectedFormat = f),
+                onToggleArabic: () =>
+                    setState(() => _showArabicText = !_showArabicText),
+                onToggleCounter: () =>
+                    setState(() => _showCounterStats = !_showCounterStats),
               ),
-              const SizedBox(height: 8),
-
-              // 2. Controls Bar: Format Selector, Arabic Toggle & Stats Switch
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF1A232E)
-                      : const Color(0xFFF2F4F7),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Format Segmented Buttons
-                    Row(
-                      children: [
-                        _buildFormatChip(
-                          title: 'Hikâye (9:16)',
-                          icon: Icons.stay_current_portrait_rounded,
-                          isSelected:
-                              _selectedFormat == ZikirShareCardFormat.story9x16,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedFormat =
-                                ZikirShareCardFormat.story9x16);
-                          },
-                          isDark: isDark,
-                        ),
-                        const SizedBox(width: 4),
-                        _buildFormatChip(
-                          title: 'Kare (1:1)',
-                          icon: Icons.crop_square_rounded,
-                          isSelected:
-                              _selectedFormat == ZikirShareCardFormat.square1x1,
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedFormat =
-                                ZikirShareCardFormat.square1x1);
-                          },
-                          isDark: isDark,
-                        ),
-                      ],
-                    ),
-
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Arabic Toggle
-                        InkWell(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _showArabicText = !_showArabicText);
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 4),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _showArabicText
-                                      ? Icons.check_box_rounded
-                                      : Icons.check_box_outline_blank_rounded,
-                                  color: _showArabicText
-                                      ? AppColors.gold500
-                                      : (isDark
-                                          ? Colors.white38
-                                          : Colors.black38),
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  'Arapça',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color:
-                                        isDark ? Colors.white70 : Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        // Stats Toggle
-                        InkWell(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(
-                                () => _showCounterStats = !_showCounterStats);
-                          },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 4, vertical: 4),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  _showCounterStats
-                                      ? Icons.check_box_rounded
-                                      : Icons.check_box_outline_blank_rounded,
-                                  color: _showCounterStats
-                                      ? AppColors.gold500
-                                      : (isDark
-                                          ? Colors.white38
-                                          : Colors.black38),
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 3),
-                                Text(
-                                  'Sayaç',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color:
-                                        isDark ? Colors.white70 : Colors.black87,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-
               const SizedBox(height: 10),
-
-              // 3. Interactive Live Card Preview (Framed inside RepaintBoundary)
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxHeight: maxPreviewHeight,
+                  maxHeight: MediaQuery.of(context).size.height * 0.39,
                 ),
                 child: RepaintBoundary(
                   key: _cardRepaintKey,
@@ -648,418 +399,46 @@ class _ZikirSharePreviewModalState
                     patternStyle: _selectedPattern,
                     showCounterStats: _showCounterStats,
                     showArabicText: _showArabicText,
-                    arabicFontFamily: widget.arabicFontFamily,
+                    arabicFontFamily: resolvedArabicFont,
                   ),
                 ),
               ),
-
               const SizedBox(height: 12),
-
-              // 4. Typography & Artistic Pattern Studio Row
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [
-                    _buildSmallStudioChip(
-                      label: 'Modern Yazı',
-                      icon: Icons.text_format_rounded,
-                      isSelected: _selectedTypography ==
-                          ZikirShareTypographyStyle.modernOutfit,
-                      onTap: () => setState(() => _selectedTypography =
-                          ZikirShareTypographyStyle.modernOutfit),
-                      isDark: isDark,
-                    ),
-                    _buildSmallStudioChip(
-                      label: 'Klasik Kitap',
-                      icon: Icons.menu_book_rounded,
-                      isSelected: _selectedTypography ==
-                          ZikirShareTypographyStyle.classicAmiri,
-                      onTap: () => setState(() => _selectedTypography =
-                          ZikirShareTypographyStyle.classicAmiri),
-                      isDark: isDark,
-                    ),
-                    _buildSmallStudioChip(
-                      label: 'Kitabe',
-                      icon: Icons.account_balance_rounded,
-                      isSelected: _selectedTypography ==
-                          ZikirShareTypographyStyle.royalCinzel,
-                      onTap: () => setState(() => _selectedTypography =
-                          ZikirShareTypographyStyle.royalCinzel),
-                      isDark: isDark,
-                    ),
-                    Container(
-                      width: 1,
-                      height: 18,
-                      margin: const EdgeInsets.symmetric(horizontal: 6),
-                      color: isDark ? Colors.white24 : Colors.black12,
-                    ),
-                    _buildSmallStudioChip(
-                      label: 'Mihrap & Sufi',
-                      icon: Icons.mosque_rounded,
-                      isSelected: _selectedPattern ==
-                          ZikirSharePatternStyle.mihrapSufi,
-                      onTap: () => setState(() =>
-                          _selectedPattern = ZikirSharePatternStyle.mihrapSufi),
-                      isDark: isDark,
-                    ),
-                    _buildSmallStudioChip(
-                      label: 'Selçuklu',
-                      icon: Icons.star_border_purple500_rounded,
-                      isSelected: _selectedPattern ==
-                          ZikirSharePatternStyle.seljukStar,
-                      onTap: () => setState(() =>
-                          _selectedPattern = ZikirSharePatternStyle.seljukStar),
-                      isDark: isDark,
-                    ),
-                    _buildSmallStudioChip(
-                      label: 'Yalın Nur',
-                      icon: Icons.blur_on_rounded,
-                      isSelected: _selectedPattern ==
-                          ZikirSharePatternStyle.minimalGlow,
-                      onTap: () => setState(() => _selectedPattern =
-                          ZikirSharePatternStyle.minimalGlow),
-                      isDark: isDark,
-                    ),
-                  ],
-                ),
+              ShareTypographyAndPatternStrip(
+                selectedTypography: _selectedTypography,
+                selectedPattern: _selectedPattern,
+                isDark: isDark,
+                onSelectTypography: (t) =>
+                    setState(() => _selectedTypography = t),
+                onSelectPattern: (p) => setState(() => _selectedPattern = p),
               ),
-
               const SizedBox(height: 8),
-
-              // 5. Special Day Greeting & Dua Note Chips
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                physics: const BouncingScrollPhysics(),
-                child: Row(
-                  children: [
-                    ...IslamicSpecialDaysService.presetGreetings(
-                            isTurkish: isTurkish)
-                        .map((preset) {
-                      final isSelected = _selectedGreeting == preset.greeting;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(
-                            preset.label,
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: isSelected
-                                  ? FontWeight.bold
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                          selected: isSelected,
-                          selectedColor:
-                              AppColors.gold500.withValues(alpha: 0.25),
-                          onSelected: (_) {
-                            HapticFeedback.selectionClick();
-                            setState(
-                                () => _selectedGreeting = preset.greeting);
-                          },
-                          visualDensity: VisualDensity.compact,
-                        ),
-                      );
-                    }),
-                    // Spiritual Dua Footer Toggle Chip
-                    ChoiceChip(
-                      label: Text(
-                        _selectedNoteIndex == 0
-                            ? '🤲 Dua Notu Ekle'
-                            : '🤲 Dua Notu ($_selectedNoteIndex/${activeNoteList.length - 1})',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: _selectedNoteIndex > 0
-                              ? FontWeight.bold
-                              : FontWeight.w500,
-                        ),
-                      ),
-                      selected: _selectedNoteIndex > 0,
-                      selectedColor: AppColors.gold500.withValues(alpha: 0.25),
-                      onSelected: (_) {
-                        HapticFeedback.selectionClick();
-                        setState(() {
-                          _selectedNoteIndex =
-                              (_selectedNoteIndex + 1) % activeNoteList.length;
-                        });
-                      },
-                      visualDensity: VisualDensity.compact,
-                    ),
-                  ],
+              ShareGreetingAndNoteStrip(
+                isTurkish: isTurkish,
+                selectedGreeting: _selectedGreeting,
+                selectedNoteIndex: _selectedNoteIndex,
+                totalNotesCount: activeNoteList.length,
+                onSelectGreeting: (g) => setState(() => _selectedGreeting = g),
+                onCycleNote: () => setState(
+                  () => _selectedNoteIndex =
+                      (_selectedNoteIndex + 1) % activeNoteList.length,
                 ),
               ),
-
               const SizedBox(height: 10),
-
-              // 6. Theme Palette Row
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(left: 4, bottom: 6),
-                    child: Text(
-                      'TEMA SEÇİMİ',
-                      style: GoogleFonts.outfit(
-                        fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
-                        color: isDark ? Colors.white54 : Colors.black54,
-                        letterSpacing: 1.0,
-                      ),
-                    ),
-                  ),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    physics: const BouncingScrollPhysics(),
-                    child: Row(
-                      children: ZikirShareCardTheme.values.map((themeOption) {
-                        final themeData =
-                            ZikirShareThemeData.fromEnum(themeOption);
-                        final isSelected = _selectedTheme == themeOption;
-
-                        return GestureDetector(
-                          onTap: () {
-                            HapticFeedback.selectionClick();
-                            setState(() => _selectedTheme = themeOption);
-                          },
-                          child: AnimatedContainer(
-                            duration: const Duration(milliseconds: 200),
-                            margin: const EdgeInsets.only(right: 8),
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 7),
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  themeData.gradientColors.first,
-                                  themeData.gradientColors.last,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                              ),
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: isSelected
-                                    ? themeData.accentColor
-                                    : Colors.white12,
-                                width: isSelected ? 2.5 : 1,
-                              ),
-                              boxShadow: isSelected
-                                  ? [
-                                      BoxShadow(
-                                        color: themeData.accentColor
-                                            .withValues(alpha: 0.35),
-                                        blurRadius: 10,
-                                        spreadRadius: 1,
-                                      ),
-                                    ]
-                                  : null,
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (isSelected) ...[
-                                  Icon(Icons.check_circle_rounded,
-                                      size: 14, color: themeData.accentColor),
-                                  const SizedBox(width: 5),
-                                ],
-                                Text(
-                                  themeData.nameTr,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: isSelected
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-                  ),
-                ],
+              ShareThemeSwatchesStrip(
+                selectedTheme: _selectedTheme,
+                isDark: isDark,
+                onSelectTheme: (t) => setState(() => _selectedTheme = t),
               ),
-
               const SizedBox(height: 16),
-
-              // Action Buttons
-              SizedBox(
-                width: double.infinity,
-                height: 50,
-                child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.gold500,
-                    foregroundColor: Colors.black,
-                    elevation: 4,
-                    shadowColor: AppColors.gold500.withValues(alpha: 0.4),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  onPressed: _isGeneratingImage ? null : _shareAsImage,
-                  child: _isGeneratingImage
-                      ? const SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.black,
-                          ),
-                        )
-                      : Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.photo_library_rounded, size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Görsel Olarak Paylaş',
-                              style: GoogleFonts.outfit(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0.3,
-                              ),
-                            ),
-                          ],
-                        ),
-                ),
-              ),
-
-              const SizedBox(height: 4),
-
-              // Text Share Fallback Button
-              TextButton.icon(
-                onPressed: _shareAsText,
-                icon: Icon(
-                  Icons.text_fields_rounded,
-                  size: 16,
-                  color: isDark ? Colors.white60 : Colors.black54,
-                ),
-                label: Text(
-                  'Düz Metin Olarak Paylaş',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white60 : Colors.black54,
-                  ),
-                ),
+              SharePreviewBottomActions(
+                isDark: isDark,
+                isGeneratingImage: _isGeneratingImage,
+                onShareImage: _shareAsImage,
+                onShareText: _shareAsText,
               ),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSmallStudioChip({
-    required String label,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-    required bool isDark,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-          decoration: BoxDecoration(
-            color: isSelected
-                ? AppColors.gold500.withValues(alpha: 0.2)
-                : (isDark
-                    ? const Color(0xFF1A232E)
-                    : const Color(0xFFF2F4F7)),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-              color: isSelected ? AppColors.gold500 : Colors.transparent,
-            ),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                icon,
-                size: 13,
-                color: isSelected
-                    ? AppColors.gold500
-                    : (isDark ? Colors.white54 : Colors.black54),
-              ),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: isSelected
-                      ? (isDark ? Colors.white : Colors.black87)
-                      : (isDark ? Colors.white60 : Colors.black54),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFormatChip({
-    required String title,
-    required IconData icon,
-    required bool isSelected,
-    required VoidCallback onTap,
-    required bool isDark,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? (isDark ? const Color(0xFF2B3848) : Colors.white)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected
-                ? AppColors.gold500.withValues(alpha: 0.6)
-                : Colors.transparent,
-            width: 1,
-          ),
-          boxShadow: isSelected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.1),
-                    blurRadius: 4,
-                  ),
-                ]
-              : null,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: isSelected
-                  ? AppColors.gold500
-                  : (isDark ? Colors.white54 : Colors.black54),
-            ),
-            const SizedBox(width: 4),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected
-                    ? (isDark ? Colors.white : Colors.black)
-                    : (isDark ? Colors.white60 : Colors.black54),
-              ),
-            ),
-          ],
         ),
       ),
     );

@@ -50,14 +50,10 @@ void main() {
       ),
     );
 
-    expect(find.text('ALTIN GÜN • 12 GÜNLÜK SERİ'), findsOneWidget);
-    expect(find.text('Makam: Âbid'), findsOneWidget);
-    expect(find.text('AKTİF SERİ'), findsOneWidget);
-    expect(find.text('12 Gün'), findsOneWidget);
-    expect(find.text('EN İYİ SERİ'), findsOneWidget);
-    expect(find.text('25 Gün'), findsOneWidget);
-    expect(find.text('TOPLAM GÜN'), findsOneWidget);
-    expect(find.text('48 Gün'), findsOneWidget);
+    expect(find.text('12 GÜN'), findsOneWidget);
+    expect(find.text('Aralıksız İbadet & Zikir İstikrarı'), findsOneWidget);
+    expect(find.text('En İyi Seri: 25 Gün  •  Toplam: 48 Gün'), findsOneWidget);
+    expect(find.text('Zikirce'), findsOneWidget);
   });
 
   testWidgets('QuickStatsShareCardWidget renders today, week, avg, and quran pages', (WidgetTester tester) async {
@@ -79,17 +75,14 @@ void main() {
       ),
     );
 
-    expect(find.text('İBADET VE ZİKİR ÖZETİ'), findsOneWidget);
-    expect(find.text('BUGÜN ZİKİR'), findsOneWidget);
+    expect(find.text('Bugün'), findsOneWidget);
     expect(find.text('350'), findsOneWidget);
-    expect(find.text('BU HAFTA'), findsOneWidget);
+    expect(find.text('Bu Hafta'), findsOneWidget);
     expect(find.text('2.450'), findsOneWidget);
-    expect(find.text('GÜNLÜK ORTALAMA'), findsOneWidget);
-    expect(find.text('320'), findsOneWidget);
-    expect(find.text('TOPLAM ZİKİR'), findsOneWidget);
+    expect(find.text('Toplam'), findsOneWidget);
     expect(find.text('15.800'), findsOneWidget);
-    expect(find.text('KUR\'AN OKUMA'), findsOneWidget);
-    expect(find.text('10 Sayfa'), findsOneWidget);
+    expect(find.text('10 Sayfa Kur’ân-ı Kerîm Tilaveti'), findsOneWidget);
+    expect(find.text('Zikirce'), findsOneWidget);
   });
 
   testWidgets('StreakSharePreviewModal opens and allows format and theme selection', (WidgetTester tester) async {
@@ -127,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap theme
-    await tester.tap(find.text('Gece'));
+    await tester.tap(find.text('Zümrüt'));
     await tester.pumpAndSettle();
   });
 
@@ -167,7 +160,7 @@ void main() {
     await tester.pumpAndSettle();
 
     // Tap theme
-    await tester.tap(find.text('Turkuaz'));
+    await tester.tap(find.text('Fildişi'));
     await tester.pumpAndSettle();
   });
 }

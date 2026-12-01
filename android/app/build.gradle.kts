@@ -27,8 +27,8 @@ android {
         applicationId = "com.akarworks.zikirce"
         minSdk = flutter.minSdkVersion
         targetSdk = 36
-        versionCode = flutter.versionCode ?: 60
-        versionName = flutter.versionName ?: "2.1.5"
+        versionCode = flutter.versionCode ?: 71
+        versionName = flutter.versionName ?: "2.4.1"
         multiDexEnabled = true
     }
 

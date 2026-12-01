@@ -67,9 +67,11 @@ class HijriDate {
     return raw;
   }
 
-  /// Convert Gregorian DateTime to Hijri Date using astronomical Umm al-Qura approximation
-  static HijriDate fromGregorian(DateTime date) {
-    double jd = _gregorianToJulian(date.year, date.month, date.day);
+  /// Convert Gregorian DateTime to Hijri Date using astronomical Umm al-Qura approximation.
+  /// Optional [offsetDays] (-1..1) adjusts sighting differences.
+  static HijriDate fromGregorian(DateTime date, {int offsetDays = 0}) {
+    final shifted = offsetDays == 0 ? date : date.add(Duration(days: offsetDays));
+    final jd = _gregorianToJulian(shifted.year, shifted.month, shifted.day);
     return _julianToHijri(jd);
   }
 
@@ -78,8 +80,8 @@ class HijriDate {
       year -= 1;
       month += 12;
     }
-    double a = (year / 100).floorToDouble();
-    double b = 2 - a + (a / 4).floorToDouble();
+    final a = (year / 100).floorToDouble();
+    final b = 2 - a + (a / 4).floorToDouble();
     return (365.25 * (year + 4716)).floorToDouble() +
         (30.6001 * (month + 1)).floorToDouble() +
         day +
@@ -90,20 +92,19 @@ class HijriDate {
   static HijriDate _julianToHijri(double jd) {
     jd = jd.floorToDouble() + 0.5;
     double l = jd - 1948440 + 10632;
-    double n = ((l - 1) / 10631).floorToDouble();
+    final n = ((l - 1) / 10631).floorToDouble();
     l = l - 10631 * n + 354;
-    double j = ((10985 - l) / 5316).floorToDouble() * ((50 * l) / 17719).floorToDouble() +
+    final j = ((10985 - l) / 5316).floorToDouble() * ((50 * l) / 17719).floorToDouble() +
         (l / 5670).floorToDouble() * ((43 * l) / 15238).floorToDouble();
     l = l - ((30 - j) / 15).floorToDouble() * ((17719 * j) / 50).floorToDouble() -
         (j / 16).floorToDouble() * ((15238 * j) / 43).floorToDouble() +
         29;
-    int m = ((24 * l) / 709).floor();
-    int d = (l - ((709 * m) / 24).floor()).floor();
-    int y = (30 * n + j - 30).floor();
+    final m = ((24 * l) / 709).floor();
+    final d = (l - ((709 * m) / 24).floor()).floor();
+    final y = (30 * n + j - 30).floor();
 
-    // Bound check
-    int safeMonth = m.clamp(1, 12);
-    String mName = monthNamesTr[safeMonth - 1];
+    final safeMonth = m.clamp(1, 12);
+    final mName = monthNamesTr[safeMonth - 1];
 
     return HijriDate(
       year: y,
@@ -113,10 +114,14 @@ class HijriDate {
     );
   }
 
-  String format({bool includeYear = true}) {
-    if (includeYear) {
-      return '$day $monthName $year';
-    }
-    return '$day $monthName';
+  String localizedMonthName({bool isTurkish = true}) {
+    if (isTurkish) return monthName;
+    final safeIdx = (month - 1).clamp(0, 11);
+    return monthNamesEn[safeIdx];
+  }
+
+  String format({bool includeYear = true, bool isTurkish = true}) {
+    final mName = localizedMonthName(isTurkish: isTurkish);
+    return includeYear ? '$day $mName $year' : '$day $mName';
   }
 }

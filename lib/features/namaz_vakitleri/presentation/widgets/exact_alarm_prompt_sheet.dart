@@ -97,21 +97,21 @@ class ExactAlarmPromptSheet extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  _buildBenefitRow(
+                  _ExactAlarmBenefitRow(
                     icon: '⏱️',
                     title: 'Tam Zamanında Ezan Bildirimi',
                     desc: 'Ezan girdiğinde gecikme olmaksızın anında çalar.',
                     colors: colors,
                   ),
                   const Divider(height: 16, thickness: 0.5),
-                  _buildBenefitRow(
+                  _ExactAlarmBenefitRow(
                     icon: '📱',
                     title: 'Canlı Widget Geri Sayımı',
                     desc: 'Ana ekran widget\'ı donmadan canlı geri sayar.',
                     colors: colors,
                   ),
                   const Divider(height: 16, thickness: 0.5),
-                  _buildBenefitRow(
+                  _ExactAlarmBenefitRow(
                     icon: '🔔',
                     title: '45 Dk Kala Akıllı Hatırlatıcı',
                     desc: 'Vaktin çıkmasına 45 dk kala stabil bildirim gönderir.',
@@ -165,13 +165,23 @@ class ExactAlarmPromptSheet extends StatelessWidget {
       ),
     );
   }
+}
 
-  Widget _buildBenefitRow({
-    required String icon,
-    required String title,
-    required String desc,
-    required AppThemeColors colors,
-  }) {
+class _ExactAlarmBenefitRow extends StatelessWidget {
+  final String icon;
+  final String title;
+  final String desc;
+  final AppThemeColors colors;
+
+  const _ExactAlarmBenefitRow({
+    required this.icon,
+    required this.title,
+    required this.desc,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

@@ -5,7 +5,6 @@ import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
 import 'package:zikirce/core/database/app_database.dart';
 import 'package:zikirce/core/providers/database_provider.dart';
-import 'package:zikirce/core/session/session_manager_service.dart';
 import 'package:zikirce/core/session/session_providers.dart';
 import 'package:zikirce/core/session/user_session.dart';
 import 'package:zikirce/features/zikir/providers/zikir_providers.dart';

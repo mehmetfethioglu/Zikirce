@@ -70,7 +70,7 @@ class _TalimPageSelectionBottomSheetState extends State<TalimPageSelectionBottom
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 20,
             offset: const Offset(0, -4),
           ),
@@ -104,7 +104,7 @@ class _TalimPageSelectionBottomSheetState extends State<TalimPageSelectionBottom
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: widget.modeColor.withOpacity(0.15),
+                  color: widget.modeColor.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 alignment: Alignment.center,
@@ -141,7 +141,7 @@ class _TalimPageSelectionBottomSheetState extends State<TalimPageSelectionBottom
                   width: 36,
                   height: 36,
                   decoration: BoxDecoration(
-                    color: borderStroke.withOpacity(0.5),
+                    color: borderStroke.withValues(alpha: 0.5),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Center(
@@ -158,129 +158,56 @@ class _TalimPageSelectionBottomSheetState extends State<TalimPageSelectionBottom
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _buildQuickChip('📌', 'Son Okunan', 1, cardBg, borderStroke, primaryTextColor),
+                _TalimQuickChip(
+                  emoji: '📌',
+                  label: 'Son Okunan',
+                  bg: cardBg,
+                  stroke: borderStroke,
+                  textColor: primaryTextColor,
+                  onTap: () => _setPage(1),
+                ),
                 const SizedBox(width: 8),
-                _buildQuickChip('🎯', 'Ezber Hedefim', 582, cardBg, borderStroke, primaryTextColor),
+                _TalimQuickChip(
+                  emoji: '🎯',
+                  label: 'Ezber Hedefim',
+                  bg: cardBg,
+                  stroke: borderStroke,
+                  textColor: primaryTextColor,
+                  onTap: () => _setPage(582),
+                ),
                 const SizedBox(width: 8),
-                _buildQuickChip('📖', '1. Cüz', 1, cardBg, borderStroke, primaryTextColor),
+                _TalimQuickChip(
+                  emoji: '📖',
+                  label: '1. Cüz',
+                  bg: cardBg,
+                  stroke: borderStroke,
+                  textColor: primaryTextColor,
+                  onTap: () => _setPage(1),
+                ),
                 const SizedBox(width: 8),
-                _buildQuickChip('✨', '30. Cüz', 582, cardBg, borderStroke, primaryTextColor),
+                _TalimQuickChip(
+                  emoji: '✨',
+                  label: '30. Cüz',
+                  bg: cardBg,
+                  stroke: borderStroke,
+                  textColor: primaryTextColor,
+                  onTap: () => _setPage(582),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 16),
 
           // Page Selector Card
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-            decoration: BoxDecoration(
-              color: cardBg,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: borderStroke),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Decrement Button
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => _setPage(_currentPage - 1),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: borderStroke.withOpacity(0.6),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(Icons.remove_rounded, color: primaryTextColor, size: 20),
-                        ),
-                      ),
-                    ),
-
-                    // Number & Info
-                    Column(
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              'Sayfa ',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: secondaryTextColor,
-                              ),
-                            ),
-                            Text(
-                              '$_currentPage',
-                              style: TextStyle(
-                                fontSize: 32,
-                                fontWeight: FontWeight.bold,
-                                color: widget.modeColor,
-                              ),
-                            ),
-                          ],
-                        ),
-                        Text(
-                          infoText,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: secondaryTextColor,
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    // Increment Button
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () => _setPage(_currentPage + 1),
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            color: borderStroke.withOpacity(0.6),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(Icons.add_rounded, color: primaryTextColor, size: 20),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 12),
-
-                // Slider
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: widget.modeColor,
-                    inactiveTrackColor: widget.modeColor.withOpacity(0.2),
-                    thumbColor: widget.modeColor,
-                    overlayColor: widget.modeColor.withOpacity(0.15),
-                    trackHeight: 4,
-                    thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
-                  ),
-                  child: Slider(
-                    value: _currentPage.toDouble(),
-                    min: 1,
-                    max: 605,
-                    onChanged: (val) {
-                      _setPage(val.round());
-                    },
-                  ),
-                ),
-              ],
-            ),
+          _TalimPageSelectorCard(
+            currentPage: _currentPage,
+            infoText: infoText,
+            modeColor: widget.modeColor,
+            cardBg: cardBg,
+            borderStroke: borderStroke,
+            primaryTextColor: primaryTextColor,
+            secondaryTextColor: secondaryTextColor,
+            onPageChanged: _setPage,
           ),
           const SizedBox(height: 20),
 
@@ -292,7 +219,7 @@ class _TalimPageSelectionBottomSheetState extends State<TalimPageSelectionBottom
               padding: const EdgeInsets.symmetric(vertical: 14),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
               elevation: 4,
-              shadowColor: widget.modeColor.withOpacity(0.4),
+              shadowColor: widget.modeColor.withValues(alpha: 0.4),
             ),
             onPressed: () {
               Navigator.of(context).pop(_currentPage);
@@ -314,19 +241,159 @@ class _TalimPageSelectionBottomSheetState extends State<TalimPageSelectionBottom
     ),
   );
 }
+}
 
-  Widget _buildQuickChip(
-    String emoji,
-    String label,
-    int page,
-    Color bg,
-    Color stroke,
-    Color textColor,
-  ) {
+class _TalimPageSelectorCard extends StatelessWidget {
+  final int currentPage;
+  final String infoText;
+  final Color modeColor;
+  final Color cardBg;
+  final Color borderStroke;
+  final Color primaryTextColor;
+  final Color secondaryTextColor;
+  final ValueChanged<int> onPageChanged;
+
+  const _TalimPageSelectorCard({
+    required this.currentPage,
+    required this.infoText,
+    required this.modeColor,
+    required this.cardBg,
+    required this.borderStroke,
+    required this.primaryTextColor,
+    required this.secondaryTextColor,
+    required this.onPageChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      decoration: BoxDecoration(
+        color: cardBg,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: borderStroke),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => onPageChanged(currentPage - 1),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: borderStroke.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(Icons.remove_rounded, color: primaryTextColor, size: 20),
+                  ),
+                ),
+              ),
+              Column(
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        'Sayfa ',
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: secondaryTextColor,
+                        ),
+                      ),
+                      Text(
+                        '$currentPage',
+                        style: TextStyle(
+                          fontSize: 32,
+                          fontWeight: FontWeight.bold,
+                          color: modeColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Text(
+                    infoText,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: secondaryTextColor,
+                    ),
+                  ),
+                ],
+              ),
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => onPageChanged(currentPage + 1),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: borderStroke.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(Icons.add_rounded, color: primaryTextColor, size: 20),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          SliderTheme(
+            data: SliderTheme.of(context).copyWith(
+              activeTrackColor: modeColor,
+              inactiveTrackColor: modeColor.withValues(alpha: 0.2),
+              thumbColor: modeColor,
+              overlayColor: modeColor.withValues(alpha: 0.15),
+              trackHeight: 4,
+              thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 8),
+            ),
+            child: Slider(
+              value: currentPage.toDouble(),
+              min: 1,
+              max: 605,
+              onChanged: (val) => onPageChanged(val.round()),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TalimQuickChip extends StatelessWidget {
+  final String emoji;
+  final String label;
+  final Color bg;
+  final Color stroke;
+  final Color textColor;
+  final VoidCallback onTap;
+
+  const _TalimQuickChip({
+    required this.emoji,
+    required this.label,
+    required this.bg,
+    required this.stroke,
+    required this.textColor,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _setPage(page),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(16),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),

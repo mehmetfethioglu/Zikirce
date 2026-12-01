@@ -58,7 +58,9 @@ class ShareUtils {
             }
           }
         }
-      } catch (_) {}
+      } catch (e) {
+   debugPrint('[share_utils.dart] suppressed error: $e');
+ }
     }
 
     final double anchorX =

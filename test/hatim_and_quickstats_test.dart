@@ -1,12 +1,10 @@
 import 'package:drift/native.dart';
-import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zikirce/core/database/app_database.dart';
 import 'package:zikirce/core/providers/database_provider.dart';
 import 'package:zikirce/features/dashboard/providers/dashboard_providers.dart';
-import 'package:zikirce/features/gamification/providers/gamification_providers.dart';
 import 'package:zikirce/features/gamification/services/golden_day_service.dart';
 import 'package:zikirce/features/hatim/providers/hatim_providers.dart';
 

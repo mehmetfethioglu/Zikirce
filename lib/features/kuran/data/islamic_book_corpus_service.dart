@@ -249,7 +249,9 @@ class IslamicBookCorpusService {
         await outFile.writeAsBytes(decompressedBytes, flush: true);
         try {
           await gzFile.delete();
-        } catch (_) {}
+        } catch (e) {
+   debugPrint('[islamic_book_corpus_service.dart] suppressed error: $e');
+ }
 
         onProgress?.call(1.0);
         return true;
@@ -282,7 +284,9 @@ class IslamicBookCorpusService {
         db.dispose();
         try {
           await file.delete();
-        } catch (_) {}
+        } catch (e) {
+   debugPrint('[islamic_book_corpus_service.dart] suppressed error: $e');
+ }
         return null;
       }
       _openDbs[sourceKey] = db;
@@ -301,7 +305,9 @@ class IslamicBookCorpusService {
       if (res.isNotEmpty) {
         return (res.first['cnt'] as num?)?.toInt();
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[islamic_book_corpus_service.dart] suppressed error: $e');
+ }
     return null;
   }
 

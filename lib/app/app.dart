@@ -21,6 +21,7 @@ import '../features/namaz_vakitleri/providers/prayer_providers.dart';
 import '../features/gamification/providers/gamification_providers.dart';
 import '../core/widgets/celebration/spiritual_celebration_overlay.dart';
 import '../core/widgets/splash/zikirce_splash_overlay.dart';
+import '../features/dashboard/presentation/widgets/friday_greeting_dialog.dart';
 import 'router/app_deep_link_router.dart';
 import 'router/app_router.dart';
 
@@ -227,6 +228,23 @@ class _ZikirceAppState extends ConsumerState<ZikirceApp> with WidgetsBindingObse
     );
   }
 
+  Future<void> _checkFridayGreetingOnResume() async {
+    if (!mounted || TvModeService.isHardwareTv || ref.read(isTvModeProvider)) {
+      return;
+    }
+    if (_isNotificationSheetOpen) return;
+    final currentPath =
+        appRouter.routerDelegate.currentConfiguration.uri.path;
+    if (currentPath == '/onboarding') return;
+    final rootCtx = appRootNavigatorKey.currentContext;
+    if (rootCtx == null || !rootCtx.mounted) return;
+    try {
+      await FridayGreetingDialog.showIfNeeded(rootCtx);
+    } catch (e) {
+      debugPrint('[ZikirceApp] Friday greeting resume check error: $e');
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
@@ -252,6 +270,9 @@ class _ZikirceAppState extends ConsumerState<ZikirceApp> with WidgetsBindingObse
         ref.invalidate(kazaSummaryProvider);
         ref.invalidate(todayPrayersProvider);
         ref.invalidate(dailyGoalsStatusProvider);
+        if (!TvModeService.isHardwareTv) {
+          unawaited(_checkFridayGreetingOnResume());
+        }
       }
       if (!TvModeService.isHardwareTv && ref.read(tvCastProvider).isSupported) {
         unawaited(ref.read(tvCastProvider.notifier).refreshStatus());

@@ -1,7 +1,8 @@
-import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import '../../features/kuran/presentation/widgets/zikirce_ayah_stop_marker.dart';
+
+export 'quran_word_tracking_pointer.dart';
 
 /// Utility class to identify and style Divine Names (Lafzatullah & Rab) and Waqf Stops in Quranic Arabic text.
 class QuranWordHighlighter {
@@ -319,249 +320,112 @@ class QuranWordHighlighter {
     for (int i = 0; i < words.length; i++) {
       final word = words[i];
       if (word.isEmpty) continue;
-
-      final cleanWordBuf = StringBuffer();
-      final stops = <String>[];
-
-      for (int cIdx = 0; cIdx < word.length; cIdx++) {
-        final char = word[cIdx];
-        if (stopSigns.contains(char)) {
-          stops.add(char);
-        } else {
-          cleanWordBuf.write(char);
-        }
-      }
-
-      final pureWord = cleanWordBuf.toString();
-      final bool isDivine = enabled && pureWord.isNotEmpty && isDivineWord(pureWord);
-      final wordStyle = isDivine ? effectiveStyle.copyWith(color: divineColor) : effectiveStyle;
-
-      if (pureWord.isNotEmpty) {
-        spans.add(TextSpan(
-          text: pureWord,
-          style: wordStyle,
-          recognizer: recognizer,
-        ));
-      }
-
-      for (int sIdx = 0; sIdx < stops.length; sIdx++) {
-        final stop = stops[sIdx];
-        final mappedStop = mapStopCharacter(stop, effectiveFontFamily);
-        final prefix = sIdx == 0 ? '\u2060' : '\u2060\u202F';
-        spans.add(TextSpan(
-          text: '$prefix$mappedStop',
-          style: effectiveStyle.copyWith(
-            color: effectiveWaqfColor,
-            fontWeight: FontWeight.normal,
-          ),
-          recognizer: recognizer,
-        ));
-      }
-
-      if (i < words.length - 1) {
-        spans.add(TextSpan(text: ' ', style: effectiveStyle));
-      }
+      _appendWordSpans(
+        spans: spans,
+        word: word,
+        effectiveStyle: effectiveStyle,
+        divineColor: divineColor,
+        effectiveWaqfColor: effectiveWaqfColor,
+        effectiveFontFamily: effectiveFontFamily,
+        enabled: enabled,
+        recognizer: recognizer,
+        appendTrailingSpace: i < words.length - 1,
+      );
     }
 
     if (showAyahStopMarker && ayahNumber != null && ayahNumber.isNotEmpty) {
-      final formattedNumber = toArabicDigits(ayahNumber);
-      spans.add(const TextSpan(text: '\u2060\u00A0\u2060'));
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: GestureDetector(
-            onTap: onAyahTap,
-            child: ZikirceAyahStopMarker(
-              number: formattedNumber,
-              isDark: isDark,
-              isHighlight: false,
-              fontFamily: effectiveFontFamily,
-              size: ((effectiveStyle.fontSize ?? 24.0) * 1.15).clamp(22.0, 42.0),
-            ),
-          ),
-        ),
+      _appendAyahStopMarker(
+        spans: spans,
+        ayahNumber: ayahNumber,
+        isDark: isDark,
+        effectiveFontFamily: effectiveFontFamily,
+        effectiveStyle: effectiveStyle,
+        onAyahTap: onAyahTap,
       );
-      spans.add(const TextSpan(text: '\u2060\u200F '));
     }
 
     return spans;
   }
-}
 
-/// Diyanet Kur'an Platformu style upward red tracking arrow pointer for "Ok ile Takip" mode.
-/// Slides smoothly from right to left (`0% { right: 0 }` -> `100% { right: 100% }`) linearly
-/// across the width of the active word over [durationMs] / [playbackSpeed].
-class QuranWordTrackingPointer extends StatefulWidget {
-  final bool isDark;
-  final double height;
-  final int durationMs;
-  final double playbackSpeed;
-  final bool isPlaying;
-  final bool animate;
-  final Object? wordIdentity;
+  static void _appendWordSpans({
+    required List<InlineSpan> spans,
+    required String word,
+    required TextStyle effectiveStyle,
+    required Color divineColor,
+    required Color effectiveWaqfColor,
+    required String effectiveFontFamily,
+    required bool enabled,
+    required GestureRecognizer? recognizer,
+    required bool appendTrailingSpace,
+  }) {
+    final cleanWordBuf = StringBuffer();
+    final stops = <String>[];
 
-  const QuranWordTrackingPointer({
-    super.key,
-    required this.isDark,
-    this.height = 7.5,
-    this.durationMs = 500,
-    this.playbackSpeed = 1.0,
-    this.isPlaying = true,
-    this.animate = true,
-    this.wordIdentity,
-  });
-
-  @override
-  State<QuranWordTrackingPointer> createState() =>
-      _QuranWordTrackingPointerState();
-}
-
-class _QuranWordTrackingPointerState extends State<QuranWordTrackingPointer>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  Duration _computeEffectiveDuration() {
-    final speed = widget.playbackSpeed <= 0.1 ? 1.0 : widget.playbackSpeed;
-    final scaledMs = (widget.durationMs / speed).round().clamp(120, 8000);
-    return Duration(milliseconds: scaledMs);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: _computeEffectiveDuration(),
-      value: widget.animate ? 0.0 : 0.5,
-    );
-    if (widget.animate && widget.isPlaying) {
-      _controller.forward();
-    }
-  }
-
-  @override
-  void didUpdateWidget(covariant QuranWordTrackingPointer oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!widget.animate) {
-      _controller.stop();
-      _controller.value = 0.5;
-      return;
-    }
-
-    final identityChanged = widget.wordIdentity != oldWidget.wordIdentity;
-    final timingChanged = widget.durationMs != oldWidget.durationMs ||
-        (widget.playbackSpeed - oldWidget.playbackSpeed).abs() > 0.01;
-
-    if (identityChanged) {
-      _controller.duration = _computeEffectiveDuration();
-      _controller.reset();
-      if (widget.isPlaying) {
-        _controller.forward();
-      }
-      return;
-    }
-
-    if (timingChanged) {
-      final currentVal = _controller.value;
-      _controller.duration = _computeEffectiveDuration();
-      if (widget.isPlaying && currentVal < 1.0) {
-        _controller.forward(from: currentVal);
-      }
-    }
-
-    if (widget.isPlaying != oldWidget.isPlaying) {
-      if (widget.isPlaying) {
-        if (_controller.value < 1.0) {
-          _controller.forward();
-        }
+    for (int cIdx = 0; cIdx < word.length; cIdx++) {
+      final char = word[cIdx];
+      if (stopSigns.contains(char)) {
+        stops.add(char);
       } else {
-        _controller.stop();
+        cleanWordBuf.write(char);
       }
+    }
+
+    final pureWord = cleanWordBuf.toString();
+    final bool isDivine = enabled && pureWord.isNotEmpty && isDivineWord(pureWord);
+    final wordStyle = isDivine ? effectiveStyle.copyWith(color: divineColor) : effectiveStyle;
+
+    if (pureWord.isNotEmpty) {
+      spans.add(TextSpan(
+        text: pureWord,
+        style: wordStyle,
+        recognizer: recognizer,
+      ));
+    }
+
+    for (int sIdx = 0; sIdx < stops.length; sIdx++) {
+      final mappedStop = mapStopCharacter(stops[sIdx], effectiveFontFamily);
+      final prefix = sIdx == 0 ? '\u2060' : '\u2060\u202F';
+      spans.add(TextSpan(
+        text: '$prefix$mappedStop',
+        style: effectiveStyle.copyWith(
+          color: effectiveWaqfColor,
+          fontWeight: FontWeight.normal,
+        ),
+        recognizer: recognizer,
+      ));
+    }
+
+    if (appendTrailingSpace) {
+      spans.add(TextSpan(text: ' ', style: effectiveStyle));
     }
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RepaintBoundary(
-      child: SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: AnimatedBuilder(
-          animation: _controller,
-          builder: (context, _) {
-            return CustomPaint(
-              painter: QuranTrackingArrowPainter(
-                isDark: widget.isDark,
-                progress: _controller.value,
-              ),
-            );
-          },
+  static void _appendAyahStopMarker({
+    required List<InlineSpan> spans,
+    required String ayahNumber,
+    required bool isDark,
+    required String effectiveFontFamily,
+    required TextStyle effectiveStyle,
+    required VoidCallback? onAyahTap,
+  }) {
+    final formattedNumber = toArabicDigits(ayahNumber);
+    spans.add(const TextSpan(text: '\u2060\u00A0\u2060'));
+    spans.add(
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: GestureDetector(
+          onTap: onAyahTap,
+          child: ZikirceAyahStopMarker(
+            number: formattedNumber,
+            isDark: isDark,
+            isHighlight: false,
+            fontFamily: effectiveFontFamily,
+            size: ((effectiveStyle.fontSize ?? 24.0) * 1.15).clamp(22.0, 42.0),
+          ),
         ),
       ),
     );
-  }
-}
-
-class QuranTrackingArrowPainter extends CustomPainter {
-  final bool isDark;
-  final double progress;
-
-  const QuranTrackingArrowPainter({
-    required this.isDark,
-    this.progress = 0.0,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Diyanet CSS:
-    // border-left: 5px solid transparent;
-    // border-right: 5px solid transparent;
-    // border-bottom: 7px solid rgba(255, 0, 0, .9);
-    // @keyframes _slideWord { 0% { right: 0; } to { right: 100%; } }
-    final arrowColor =
-        isDark ? const Color(0xEBFF3B30) : const Color(0xEBE60000);
-    final arrowHeight = size.height.clamp(6.0, 18.0);
-    final halfBase = (arrowHeight * 0.78).clamp(5.0, 14.0);
-
-    // At progress = 0.0, right edge of arrow is at right edge of word (right: 0).
-    // At progress = 1.0, right edge of arrow reaches left edge of word (right: 100%).
-    final t = progress.clamp(0.0, 1.0);
-    final startCenterX =
-        size.width > halfBase ? (size.width - halfBase) : (size.width / 2.0);
-    final endCenterX = math.min(
-      startCenterX,
-      math.min(halfBase * 0.55, size.width * 0.3),
-    );
-    final centerX = startCenterX - ((startCenterX - endCenterX) * t);
-
-    final arrowPath = Path()
-      ..moveTo(centerX, 0.0) // Sharp upward tip pointing at the word
-      ..lineTo(centerX - halfBase, arrowHeight)
-      ..lineTo(centerX + halfBase, arrowHeight)
-      ..close();
-
-    final glowPaint = Paint()
-      ..color = arrowColor.withValues(alpha: 0.28)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 1.5);
-    canvas.drawPath(arrowPath, glowPaint);
-
-    final arrowPaint = Paint()
-      ..color = arrowColor
-      ..style = PaintingStyle.fill
-      ..isAntiAlias = true;
-    canvas.drawPath(arrowPath, arrowPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant QuranTrackingArrowPainter oldDelegate) {
-    return oldDelegate.isDark != isDark ||
-        (oldDelegate.progress - progress).abs() > 0.002;
+    spans.add(const TextSpan(text: '\u2060\u200F '));
   }
 }
 

@@ -316,6 +316,36 @@
                 android:resource="@xml/widget_kulliyat_info" />
         </receiver>
 
+        <!-- 15. Dini Günler & Üç Aylar Widget -->
+        <receiver
+            android:name=".widgets.ReligiousDaysWidgetProvider"
+            android:label="@string/widget_religious_days_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_religious_days_info" />
+        </receiver>
+
+        <!-- 16. Ramazan İftar & Sahur Widget -->
+        <receiver
+            android:name=".widgets.RamadanCountdownWidgetProvider"
+            android:label="@string/widget_ramadan_countdown_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_ramadan_countdown_info" />
+        </receiver>
+
         <!-- Alarm & Time Tick Receivers -->
         <receiver
             android:name=".widgets.WidgetPrayerAlarmReceiver"

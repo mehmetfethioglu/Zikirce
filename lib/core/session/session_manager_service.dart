@@ -38,7 +38,7 @@ class SessionManagerService {
         }
       } catch (e) {
         if (kDebugMode) {
-          print('[SessionManagerService] JSON parse error: $e');
+          debugPrint('[SessionManagerService] JSON parse error: $e');
         }
       }
     }
@@ -193,7 +193,7 @@ class SessionManagerService {
         }
       } catch (e) {
         if (kDebugMode) {
-          print('[SessionManagerService] DB file deletion error: $e');
+          debugPrint('[SessionManagerService] DB file deletion error: $e');
         }
       }
     }
@@ -213,7 +213,9 @@ class SessionManagerService {
           await prefs.remove(key);
         }
       }
-    } catch (_) {}
+    } catch (e) {
+   debugPrint('[session_manager_service.dart] suppressed error: $e');
+ }
 
     return true;
   }

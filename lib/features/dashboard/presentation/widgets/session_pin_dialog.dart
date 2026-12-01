@@ -276,29 +276,11 @@ class _SessionPinDialogState extends State<SessionPinDialog> with SingleTickerPr
                 const SizedBox(height: 20),
 
               // Numpad Keypad (1-9, cancel, 0, backspace)
-              GridView.count(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                crossAxisCount: 3,
-                childAspectRatio: 1.4,
-                mainAxisSpacing: 10,
-                crossAxisSpacing: 10,
-                children: [
-                  for (int i = 1; i <= 9; i++) _buildKeyButton('$i', colors),
-                  _buildActionButton(
-                    icon: Icons.close_rounded,
-                    label: 'İptal',
-                    onTap: () => Navigator.of(context).pop(null),
-                    colors: colors,
-                  ),
-                  _buildKeyButton('0', colors),
-                  _buildActionButton(
-                    icon: Icons.backspace_outlined,
-                    label: '',
-                    onTap: _onBackspace,
-                    colors: colors,
-                  ),
-                ],
+              _PinDialogNumpad(
+                colors: colors,
+                onKeyPress: _onKeyPress,
+                onCancel: () => Navigator.of(context).pop(null),
+                onBackspace: _onBackspace,
               ),
             ],
           ),
@@ -306,12 +288,76 @@ class _SessionPinDialogState extends State<SessionPinDialog> with SingleTickerPr
       ),
     );
   }
+}
 
-  Widget _buildKeyButton(String text, AppThemeColors colors) {
+class _PinDialogNumpad extends StatelessWidget {
+  final AppThemeColors colors;
+  final ValueChanged<String> onKeyPress;
+  final VoidCallback onCancel;
+  final VoidCallback onBackspace;
+
+  const _PinDialogNumpad({
+    required this.colors,
+    required this.onKeyPress,
+    required this.onCancel,
+    required this.onBackspace,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 3,
+      childAspectRatio: 1.4,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      children: [
+        for (int i = 1; i <= 9; i++)
+          _PinKeyButton(
+            text: '$i',
+            colors: colors,
+            onTap: () => onKeyPress('$i'),
+          ),
+        _PinActionButton(
+          icon: Icons.close_rounded,
+          label: 'İptal',
+          onTap: onCancel,
+          colors: colors,
+        ),
+        _PinKeyButton(
+          text: '0',
+          colors: colors,
+          onTap: () => onKeyPress('0'),
+        ),
+        _PinActionButton(
+          icon: Icons.backspace_outlined,
+          label: '',
+          onTap: onBackspace,
+          colors: colors,
+        ),
+      ],
+    );
+  }
+}
+
+class _PinKeyButton extends StatelessWidget {
+  final String text;
+  final AppThemeColors colors;
+  final VoidCallback onTap;
+
+  const _PinKeyButton({
+    required this.text,
+    required this.colors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        onTap: () => _onKeyPress(text),
+        onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         splashColor: colors.accent.withValues(alpha: 0.2),
         highlightColor: colors.accent.withValues(alpha: 0.1),
@@ -334,13 +380,23 @@ class _SessionPinDialogState extends State<SessionPinDialog> with SingleTickerPr
       ),
     );
   }
+}
 
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    required AppThemeColors colors,
-  }) {
+class _PinActionButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final AppThemeColors colors;
+
+  const _PinActionButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.colors,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     return Material(
       color: Colors.transparent,
       child: InkWell(

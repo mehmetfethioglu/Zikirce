@@ -29,7 +29,7 @@ class StreakDetailsScreen extends ConsumerWidget {
           final hasRepairable = hasRepairableAsync.valueOrNull ?? false;
 
           return ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 110),
             children: [
               // Fire Hero Center Card
               Center(
