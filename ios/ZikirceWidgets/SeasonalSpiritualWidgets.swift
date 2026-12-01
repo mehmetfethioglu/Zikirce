@@ -134,7 +134,7 @@ enum SeasonalWidgetLoader {
         }
     }
 
-    private static func parseRows(json: String, prayer: PrayerData) -> [SeasonalRowItem] {
+    private static func parseRows(json: String, prayer: PrayerTimesEntry) -> [SeasonalRowItem] {
         if let data = json.data(using: .utf8),
            let arr = try? JSONSerialization.jsonObject(with: data) as? [[String: Any]], !arr.isEmpty {
             return arr.prefix(3).enumerated().map { idx, o in
@@ -153,7 +153,7 @@ enum SeasonalWidgetLoader {
         return [SeasonalRowItem(dayTag: "Bugün", shortDate: "", label: "1. Gün", imsak: prayer.fajr, mid: prayer.dhuhr, aksam: prayer.maghrib, isToday: true, isKadir: false)]
     }
 
-    private static func parseFullMonth(json: String, prayer: PrayerData, ramActive: Bool) -> (String, Int, String, String, [FullMonthDayItem]) {
+    private static func parseFullMonth(json: String, prayer: PrayerTimesEntry, ramActive: Bool) -> (String, Int, String, String, [FullMonthDayItem]) {
         if let data = json.data(using: .utf8),
            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
            let arr = root["days"] as? [[String: Any]], !arr.isEmpty {
@@ -261,7 +261,7 @@ struct ReligiousDaysWidgetView: View {
                 Link(destination: URL(string: "zikirce://namaz?tab=2")!) { Text("İmsakiye").font(.caption2.weight(.bold)).foregroundColor(emerald).frame(maxWidth: .infinity).padding(.vertical, 5).background(emerald.opacity(0.14)).cornerRadius(8) }
             }.foregroundColor(primary)
         }
-        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).containerBackground(for: .widget) { bg }
+        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).widgetBackground(bg)
     }
 }
 
@@ -322,7 +322,7 @@ struct RamadanCountdownWidgetView: View {
                 Link(destination: URL(string: "zikirce://namaz?tab=2")!) { Text("Tam Takvim").font(.system(size: 10, weight: .bold)).foregroundColor(emerald).frame(maxWidth: .infinity).padding(.vertical, 4).background(emerald.opacity(0.14)).cornerRadius(8) }
             }.foregroundColor(primary)
         }
-        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).containerBackground(for: .widget) { bg }
+        .padding(12).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading).widgetBackground(bg)
     }
 }
 

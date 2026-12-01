@@ -32,6 +32,38 @@ MAX_PLAY_TITLE_CHARS = 30
 MAX_PLAY_SHORT_DESC_CHARS = 80
 MAX_PLAY_FULL_DESC_CHARS = 4000
 STORE_LOCALES = ("tr-TR", "en-US")
+RETRYABLE_STATUS_CODES = {429, 500, 502, 503, 504}
+
+
+def request_with_retry(
+    method: str,
+    url: str,
+    *,
+    max_attempts: int = 4,
+    base_delay: float = 2.0,
+    **kwargs,
+) -> requests.Response:
+    """Geçici 429/5xx Google Play API hatalarında üstel geri çekilme ile tekrar dener."""
+    last_exc: Exception | None = None
+    last_resp: requests.Response | None = None
+    for attempt in range(1, max_attempts + 1):
+        try:
+            resp = requests.request(method, url, **kwargs)
+            last_resp = resp
+            if resp.status_code not in RETRYABLE_STATUS_CODES:
+                return resp
+            reason = f"yanıtı ({resp.status_code})"
+        except requests.RequestException as exc:
+            last_exc = exc
+            reason = f"ağ hatası ({exc})"
+        if attempt < max_attempts:
+            delay = base_delay * (2 ** (attempt - 1))
+            print(f"⚠️ Geçici Play API {reason}, {delay:.0f}s sonra tekrar ({attempt}/{max_attempts})...")
+            time.sleep(delay)
+    if last_resp is not None:
+        return last_resp
+    assert last_exc is not None
+    raise last_exc
 
 
 def parse_pubspec_version(repo_root: Path) -> tuple[str, int]:
@@ -127,7 +159,8 @@ def sync_store_listings(
     """Açık Play Console Edit oturumu içinde TR/EN mağaza vitrin metinlerini günceller."""
     for lang, fields in listings.items():
         payload = {"language": lang, **fields}
-        res = requests.put(
+        res = request_with_retry(
+            "PUT",
             f"{BASE_URL}/edits/{edit_id}/listings/{lang}",
             headers=headers,
             json=payload,
@@ -196,6 +229,79 @@ def get_access_token(sa_info: dict) -> str:
     return resp.json()["access_token"]
 
 
+def _upload_bundle_and_update_track(
+    edit_id: str,
+    token: str,
+    headers: dict[str, str],
+    aab_path: Path,
+    version_name: str,
+    version_code: int,
+    track: str,
+    status: str,
+    tr_notes: str,
+    en_notes: str,
+    skip_listings: bool,
+    listings: dict[str, dict[str, str]],
+) -> tuple[bool, bool, int]:
+    """AAB dosyasını yükleyip ilgili kanalı sürüm notlarıyla günceller.
+
+    Returns:
+        (ok, already_committed, uploaded_version_code)
+    """
+    print("⬆️ app-release.aab Google Play sunucularına yükleniyor...")
+    upload_headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/octet-stream"}
+    with aab_path.open("rb") as f:
+        bundle_res = requests.post(
+            f"{UPLOAD_URL}/edits/{edit_id}/bundles?uploadType=media",
+            headers=upload_headers,
+            data=f,
+            timeout=600,
+        )
+    if bundle_res.status_code not in (200, 201):
+        err_lower = bundle_res.text.lower()
+        if "already been used" in err_lower or ("version code" in err_lower and "already" in err_lower):
+            print(f"ℹ️ Build {version_code} zaten Google Play Console'a yüklenmiş; yalnızca ASO vitrini varsa güncelleniyor.")
+            if not skip_listings and listings:
+                sync_store_listings(edit_id, headers, listings)
+                commit_only = request_with_retry("POST", f"{BASE_URL}/edits/{edit_id}:commit", headers=headers, timeout=60)
+                if commit_only.status_code not in (200, 201):
+                    print(f"❌ ASO Edit commit hatası ({commit_only.status_code}): {commit_only.text}")
+                    return False, True, version_code
+            return True, True, version_code
+        print(f"❌ AAB yükleme hatası ({bundle_res.status_code}): {bundle_res.text}")
+        return False, False, version_code
+
+    uploaded_version_code = bundle_res.json().get("versionCode", version_code)
+    print(f"✅ AAB yüklendi! versionCode: {uploaded_version_code}")
+    notes = [
+        {"language": lang, "text": txt}
+        for lang, txt in (("tr-TR", tr_notes), ("en-US", en_notes))
+        if txt
+    ]
+
+    def update_track(release_status: str) -> requests.Response:
+        body = {
+            "track": track,
+            "releases": [{
+                "name": f"{version_name} ({uploaded_version_code})",
+                "versionCodes": [str(uploaded_version_code)],
+                "status": release_status,
+                "releaseNotes": notes,
+            }],
+        }
+        return request_with_retry("PUT", f"{BASE_URL}/edits/{edit_id}/tracks/{track}", headers=headers, json=body, timeout=30)
+
+    track_res = update_track(status)
+    if track_res.status_code not in (200, 201) and status == "completed":
+        print(f"⚠️ 'completed' statüsü kabul edilmedi ({track_res.status_code}), 'draft' olarak deneniyor...")
+        track_res = update_track("draft")
+    if track_res.status_code not in (200, 201):
+        print(f"❌ Track güncelleme hatası ({track_res.status_code}): {track_res.text}")
+        return False, False, uploaded_version_code
+    print(f"✅ '{track}' kanalı sürüm notlarıyla güncellendi.")
+    return True, False, uploaded_version_code
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Publish Zikirce AAB & ASO Listings to Google Play Console")
     parser.add_argument("--track", default=os.environ.get("PLAY_TRACK", "production"), choices=["internal", "alpha", "beta", "production"])
@@ -219,135 +325,47 @@ def main() -> int:
             print("❌ android/fastlane/metadata/android/{tr-TR,en-US} altında ASO dosyası bulunamadı!")
             return 1
         for lang, fields in listings.items():
-            print(
-                f"   ✅ {lang}: title='{fields['title']}' ({len(fields['title'])}/{MAX_PLAY_TITLE_CHARS}), "
-                f"short={len(fields['shortDescription'])}/{MAX_PLAY_SHORT_DESC_CHARS}, "
-                f"full={len(fields['fullDescription'])}/{MAX_PLAY_FULL_DESC_CHARS}"
-            )
+            print(f"   ✅ {lang}: title='{fields['title']}' ({len(fields['title'])}/{MAX_PLAY_TITLE_CHARS}), short={len(fields['shortDescription'])}/{MAX_PLAY_SHORT_DESC_CHARS}, full={len(fields['fullDescription'])}/{MAX_PLAY_FULL_DESC_CHARS}")
         return 0
 
     aab_path = Path(args.aab) if args.aab else (repo_root / "build" / "app" / "outputs" / "bundle" / "release" / "app-release.aab")
-
     if not args.listings_only and not aab_path.exists():
         print(f"❌ AAB dosyası bulunamadı: {aab_path}")
         return 1
 
-    if args.listings_only:
-        print(f"📝 Zikirce v{version_name} (Build {version_code}) -> Yalnızca Play Store ASO vitrin metinleri güncelleniyor...")
-    else:
-        print(f"📦 Zikirce v{version_name} (Build {version_code}) -> Google Play '{args.track}' kanalına hazırlanıyor...")
-        print(f"   AAB Boyutu: {aab_path.stat().st_size / (1024 * 1024):.2f} MB")
-        print(f"   TR Sürüm Notu ({len(tr_notes)} krk) / EN Sürüm Notu ({len(en_notes)} krk)")
-
     sa_info = load_service_account_info(args.key_file)
-    client_email = sa_info.get("client_email", "bilinmiyor")
-    project_id = sa_info.get("project_id", "bilinmiyor")
-    print(f"🔑 Kullanılan Servis Hesabı: {client_email} (Google Cloud Proje: {project_id})")
-
+    print(f"🔑 Kullanılan Servis Hesabı: {sa_info.get('client_email', 'bilinmiyor')} (Proje: {sa_info.get('project_id', 'bilinmiyor')})")
     token = get_access_token(sa_info)
-    headers = {
-        "Authorization": f"Bearer {token}",
-        "Content-Type": "application/json",
-    }
+    headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
-    # 1. Yeni bir Edit oturumu aç
-    edit_res = requests.post(f"{BASE_URL}/edits", headers=headers, json={}, timeout=30)
+    edit_res = request_with_retry("POST", f"{BASE_URL}/edits", headers=headers, json={}, timeout=30)
     if edit_res.status_code not in (200, 201):
         print(f"❌ Edit oluşturulamadı ({edit_res.status_code}): {edit_res.text}")
-        if edit_res.status_code == 403:
-            print(
-                "\n💡 ÇÖZÜM (Google Play Console 403 PERMISSION_DENIED):\n"
-                f"   1. https://play.google.com/console/users-and-permissions adresine gidin.\n"
-                f"   2. '{client_email}' kullanıcısına tıklayın (yoksa 'Yeni kullanıcıları davet et' ile ekleyin).\n"
-                f"   3. 'Hesap izinleri (Account permissions)' sekmesinde 'Yönetici (tüm izinler) / Admin (all permissions)' kutusunu işaretleyin.\n"
-                f"   4. 'Uygulama izinleri (App permissions)' sekmesinde 'Uygulama ekle' -> 'Zikirce (com.akarworks.zikirce)' seçip 'Uygula' ve 'Değişiklikleri kaydet' butonuna basın."
-            )
         return 1
     edit_id = edit_res.json()["id"]
     print(f"✅ Play Console Edit oturumu açıldı: {edit_id}")
 
-    # 2. AAB dosyasını yükle ve Track'e bağla (--listings-only değilse)
     uploaded_version_code = version_code
     if not args.listings_only:
-        print("⬆️ app-release.aab Google Play sunucularına yükleniyor...")
-        upload_headers = {
-            "Authorization": f"Bearer {token}",
-            "Content-Type": "application/octet-stream",
-        }
-        with aab_path.open("rb") as f:
-            bundle_res = requests.post(
-                f"{UPLOAD_URL}/edits/{edit_id}/bundles?uploadType=media",
-                headers=upload_headers,
-                data=f,
-                timeout=600,
-            )
-        if bundle_res.status_code not in (200, 201):
-            err_lower = bundle_res.text.lower()
-            if "already been used" in err_lower or ("version code" in err_lower and "already" in err_lower):
-                print(f"ℹ️ Build {version_code} zaten Google Play Console'a yüklenmiş ve yayınlanmış; yalnızca ASO vitrini varsa güncelleniyor.")
-                if not args.skip_listings and listings:
-                    sync_store_listings(edit_id, headers, listings)
-                    commit_only = requests.post(f"{BASE_URL}/edits/{edit_id}:commit", headers=headers, timeout=60)
-                    if commit_only.status_code not in (200, 201):
-                        print(f"❌ ASO Edit commit hatası ({commit_only.status_code}): {commit_only.text}")
-                        return 1
-                return 0
-            print(f"❌ AAB yükleme hatası ({bundle_res.status_code}): {bundle_res.text}")
+        ok, already_committed, uploaded_version_code = _upload_bundle_and_update_track(
+            edit_id, token, headers, aab_path, version_name, version_code,
+            args.track, args.status, tr_notes, en_notes, args.skip_listings, listings,
+        )
+        if not ok:
             return 1
+        if already_committed:
+            return 0
 
-        uploaded_version_code = bundle_res.json().get("versionCode", version_code)
-        print(f"✅ AAB yüklendi! versionCode: {uploaded_version_code}")
-
-        # 3. İlgili Track'e (production/beta/internal) sürüm notlarıyla bağla
-        release_notes_payload = []
-        if tr_notes:
-            release_notes_payload.append({"language": "tr-TR", "text": tr_notes})
-        if en_notes:
-            release_notes_payload.append({"language": "en-US", "text": en_notes})
-
-        def update_track(release_status: str) -> requests.Response:
-            track_body = {
-                "track": args.track,
-                "releases": [
-                    {
-                        "name": f"{version_name} ({uploaded_version_code})",
-                        "versionCodes": [str(uploaded_version_code)],
-                        "status": release_status,
-                        "releaseNotes": release_notes_payload,
-                    }
-                ],
-            }
-            return requests.put(
-                f"{BASE_URL}/edits/{edit_id}/tracks/{args.track}",
-                headers=headers,
-                json=track_body,
-                timeout=30,
-            )
-
-        track_res = update_track(args.status)
-        if track_res.status_code not in (200, 201) and args.status == "completed":
-            print(f"⚠️ 'completed' statüsü kabul edilmedi ({track_res.status_code}), 'draft' olarak deneniyor...")
-            track_res = update_track("draft")
-
-        if track_res.status_code not in (200, 201):
-            print(f"❌ Track güncelleme hatası ({track_res.status_code}): {track_res.text}")
-            return 1
-        print(f"✅ '{args.track}' kanalı sürüm notlarıyla güncellendi.")
-
-    # 3B. Mağaza vitrini (Title, Short, Full Description) senkronizasyonu
     if not args.skip_listings and listings:
         sync_store_listings(edit_id, headers, listings)
 
-    # 4. Edit oturumunu onayla ve yayına (incelemeye) gönder
-    commit_res = requests.post(f"{BASE_URL}/edits/{edit_id}:commit", headers=headers, timeout=60)
+    commit_res = request_with_retry("POST", f"{BASE_URL}/edits/{edit_id}:commit", headers=headers, timeout=60)
     if commit_res.status_code not in (200, 201):
         print(f"❌ Edit commit hatası ({commit_res.status_code}): {commit_res.text}")
         return 1
 
-    if args.listings_only:
-        print(f"🚀 Zikirce TR/EN Google Play vitrin metinleri başarıyla güncellendi!")
-    else:
-        print(f"🚀 Zikirce v{version_name} (Build {uploaded_version_code}) Google Play Console '{args.track}' kanalına başarıyla gönderildi!")
+    msg = "TR/EN Google Play vitrin metinleri başarıyla güncellendi!" if args.listings_only else f"v{version_name} (Build {uploaded_version_code}) '{args.track}' kanalına gönderildi!"
+    print(f"🚀 Zikirce {msg}")
     return 0
 
 

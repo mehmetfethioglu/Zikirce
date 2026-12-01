@@ -2,6 +2,7 @@ import Flutter
 import Foundation
 
 #if canImport(AlarmKit)
+import ActivityKit
 import AlarmKit
 import AppIntents
 import SwiftUI
@@ -215,20 +216,30 @@ final class ZikirceAlarmKitBridge: NSObject {
       }
 
       let alarmID = UUID()
-      let alert = AlarmPresentation.Alert(
-        title: LocalizedStringResource(stringLiteral: title),
-        stopButton: AlarmButton(
-          text: LocalizedStringResource(stringLiteral: stopLabel),
-          textColor: .white,
-          systemImageName: "stop.circle.fill"
-        ),
-        secondaryButton: AlarmButton(
-          text: LocalizedStringResource(stringLiteral: openLabel),
-          textColor: .white,
-          systemImageName: "play.circle.fill"
-        ),
-        secondaryButtonBehavior: .custom
+      let secondaryBtn = AlarmButton(
+        text: LocalizedStringResource(stringLiteral: openLabel),
+        textColor: .white,
+        systemImageName: "play.circle.fill"
       )
+      let alert: AlarmPresentation.Alert
+      if #available(iOS 26.1, *) {
+        alert = AlarmPresentation.Alert(
+          title: LocalizedStringResource(stringLiteral: title),
+          secondaryButton: secondaryBtn,
+          secondaryButtonBehavior: .custom
+        )
+      } else {
+        alert = AlarmPresentation.Alert(
+          title: LocalizedStringResource(stringLiteral: title),
+          stopButton: AlarmButton(
+            text: LocalizedStringResource(stringLiteral: stopLabel),
+            textColor: .white,
+            systemImageName: "stop.circle.fill"
+          ),
+          secondaryButton: secondaryBtn,
+          secondaryButtonBehavior: .custom
+        )
+      }
       let attributes = AlarmAttributes<ZikirceAlarmMetadata>(
         presentation: AlarmPresentation(alert: alert),
         metadata: ZikirceAlarmMetadata(),
@@ -240,7 +251,7 @@ final class ZikirceAlarmKitBridge: NSObject {
       )
       let sound: AlertConfiguration.AlertSound =
         soundName.isEmpty ? .default : .named(soundName)
-      let config = AlarmManager.AlarmConfiguration.alarm(
+      let config = AlarmManager.AlarmConfiguration<ZikirceAlarmMetadata>.alarm(
         schedule: schedule,
         attributes: attributes,
         secondaryIntent: openIntent,

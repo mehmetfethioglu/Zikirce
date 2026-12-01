@@ -54,7 +54,7 @@ class IslamicBookPageLoader {
 
       if (book.category == IslamicBookCategory.tafseer) {
         final tafseerService = ref.read(tafseerServiceProvider);
-        return _ensureDownloadableSource(
+        return await _ensureDownloadableSource(
           isDownloaded: () => tafseerService.isDownloaded(book.sourceKey),
           download: (onProgress) => tafseerService.downloadSource(
             book.sourceKey,
@@ -69,7 +69,7 @@ class IslamicBookPageLoader {
       if (book.category == IslamicBookCategory.hadith ||
           book.category == IslamicBookCategory.risale) {
         final corpusService = ref.read(islamicBookCorpusServiceProvider);
-        return _ensureDownloadableSource(
+        return await _ensureDownloadableSource(
           isDownloaded: () => corpusService.isBookDownloaded(book.sourceKey),
           download: (onProgress) => corpusService.downloadBook(
             book.sourceKey,

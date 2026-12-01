@@ -12,6 +12,7 @@
 		A7B100262E00000100000001 /* PrayerTimesWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B1002B2E00000100000001 /* PrayerTimesWidget.swift */; };
 		A7B100272E00000100000001 /* StreakWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B1002C2E00000100000001 /* StreakWidget.swift */; };
 		A7B100282E00000100000001 /* WidgetDataModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B1002D2E00000100000001 /* WidgetDataModel.swift */; };
+		A7B100352E00000100000001 /* SeasonalSpiritualWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100352E00000100000001 /* SeasonalSpiritualWidgets.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
@@ -81,6 +82,7 @@
 		A7B1002B2E00000100000001 /* PrayerTimesWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerTimesWidget.swift; sourceTree = "<group>"; };
 		A7B1002C2E00000100000001 /* StreakWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakWidget.swift; sourceTree = "<group>"; };
 		A7B1002D2E00000100000001 /* WidgetDataModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDataModel.swift; sourceTree = "<group>"; };
+		A7F100352E00000100000001 /* SeasonalSpiritualWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalSpiritualWidgets.swift; sourceTree = "<group>"; };
 		A7B1002E2E00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A7B1002F2E00000100000001 /* ZikirceWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ZikirceWidgets.entitlements; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
@@ -138,6 +140,7 @@
 				A7B1002B2E00000100000001 /* PrayerTimesWidget.swift */,
 				A7B1002C2E00000100000001 /* StreakWidget.swift */,
 				A7B1002D2E00000100000001 /* WidgetDataModel.swift */,
+				A7F100352E00000100000001 /* SeasonalSpiritualWidgets.swift */,
 				A7B1002E2E00000100000001 /* Info.plist */,
 				A7B1002F2E00000100000001 /* ZikirceWidgets.entitlements */,
 			);
@@ -397,6 +400,7 @@
 				A7B100262E00000100000001 /* PrayerTimesWidget.swift in Sources */,
 				A7B100272E00000100000001 /* StreakWidget.swift in Sources */,
 				A7B100282E00000100000001 /* WidgetDataModel.swift in Sources */,
+				A7B100352E00000100000001 /* SeasonalSpiritualWidgets.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
