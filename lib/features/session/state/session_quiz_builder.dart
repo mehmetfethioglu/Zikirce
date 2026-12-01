@@ -4,6 +4,7 @@ import '../../../data/models/multi_quote_session.dart';
 import '../../../data/models/player_progress.dart';
 import '../../../data/models/puzzle_level.dart';
 import '../../../data/repositories/dictionary_repository.dart';
+import '../../progress/state/retention_engine.dart';
 import 'session_state.dart';
 
 /// Builds Phase-2 quote-guessing questions and calculates session rewards.
@@ -147,6 +148,7 @@ abstract final class SessionQuizBuilder {
     required int stars,
     required int earnedCoins,
     required int bestCombo,
+    String? sessionKey,
   }) {
     final unlockedWords = <String>{
       ...foundWords,
@@ -158,8 +160,13 @@ abstract final class SessionQuizBuilder {
       final boost = foundWords.contains(key) ? 2 : 1;
       nextMastery[key] = min(3, max(prev, boost));
     }
+    final nextSessionStars = Map<String, int>.from(progress.sessionStars);
+    if (sessionKey != null && sessionKey.isNotEmpty) {
+      final prevStars = nextSessionStars[sessionKey] ?? 0;
+      nextSessionStars[sessionKey] = max(prevStars, stars.clamp(0, 3));
+    }
 
-    return progress.copyWith(
+    final baseUpdated = progress.copyWith(
       coins: progress.coins + earnedCoins,
       completedLevelIds: {
         ...progress.completedLevelIds,
@@ -167,6 +174,7 @@ abstract final class SessionQuizBuilder {
       },
       discoveredWords: {...progress.discoveredWords, ...unlockedWords},
       wordMastery: Map<String, int>.unmodifiable(nextMastery),
+      sessionStars: Map<String, int>.unmodifiable(nextSessionStars),
       totalBonusWords: progress.totalBonusWords + bonusWordsCount,
       totalStarsEarned: progress.totalStarsEarned + stars,
       sessionsCompleted: progress.sessionsCompleted + 1,
@@ -174,5 +182,8 @@ abstract final class SessionQuizBuilder {
       dailyQuotesCompleted:
           progress.dailyQuotesCompleted + session.quotes.length,
     );
+    final (withJar, _) =
+        RetentionEngine.addBonusWordsToJar(baseUpdated, bonusWordsCount);
+    return withJar;
   }
 }

@@ -10,7 +10,23 @@ import 'package:lugat/data/models/cloud_models.dart';
 import 'package:lugat/data/models/player_progress.dart';
 import 'package:lugat/data/services/cloud_sync_service.dart';
 import 'package:lugat/data/services/content_sync_service.dart';
+import 'package:lugat/data/services/http_cloud_account_service.dart';
+import 'package:lugat/data/services/oauth_token_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+class _FakeOAuthTokenProvider implements OAuthTokenProvider {
+  _FakeOAuthTokenProvider(this.result);
+
+  OAuthTokenFetchResult result;
+
+  @override
+  bool supportsProvider(AuthProviderType provider) =>
+      provider == AuthProviderType.google;
+
+  @override
+  Future<OAuthTokenFetchResult> fetchIdToken(AuthProviderType provider) async =>
+      result;
+}
 
 void main() {
   const testConfig = CloudConfig(apiBaseUrl: 'https://cuhela-test.example.com');
@@ -240,6 +256,187 @@ void main() {
         elapsedMs: 110000,
       );
       expect(fallback, isNull);
+    });
+  });
+
+  group('HttpCloudAccountService (Recovery Code & OAuth)', () {
+    test('generateRecoveryCode and restoreWithRecoveryCode swap device identity',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/v1/auth/recovery-code') {
+          expect(req.headers['X-Cuhela-Player-Id'], startsWith('ch_'));
+          expect(req.headers['X-Cuhela-Token'], isNotEmpty);
+          return http.Response(
+            jsonEncode({
+              'recoveryCode': 'CH-ABCD-EFGH-2345',
+              'createdAt': 1700000000000,
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/v1/auth/restore-code') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          expect(body['recoveryCode'], 'CH-ABCD-EFGH-2345');
+          return http.Response(
+            jsonEncode({
+              'status': 'restored',
+              'playerId': 'ch_old_player_1234',
+              'secretToken': 'new_session_secret_0123456789abcdef',
+              'nickname': 'MehmetFethioglu',
+              'updatedAt': 1700000005000,
+              'progress': PlayerProgress.initial().copyWith(coins: 950).toJson(),
+              'linkedProviders': [
+                {
+                  'provider': 'google',
+                  'emailHint': 'm***@gmail.com',
+                  'linkedAt': 1700000001000,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+      addTearDown(mockClient.close);
+
+      final cloudSync = HttpCloudSyncService(
+        sharedPreferences: prefs,
+        httpClient: mockClient,
+        cloudConfig: testConfig,
+      );
+      final accountSvc = HttpCloudAccountService(
+        sharedPreferences: prefs,
+        httpClient: mockClient,
+        cloudSyncService: cloudSync,
+        oauthTokenProvider: const NoopOAuthTokenProvider(),
+        cloudConfig: testConfig,
+      );
+
+      final gen = await accountSvc.generateRecoveryCode(PlayerProgress.initial());
+      expect(gen.isSuccess, isTrue);
+      expect(gen.recoveryCode, 'CH-ABCD-EFGH-2345');
+      expect(accountSvc.cachedStatus.hasRecoveryCode, isTrue);
+
+      final restore =
+          await accountSvc.restoreWithRecoveryCode('CH-ABCD-EFGH-2345');
+      expect(restore.status, CloudAuthActionStatus.restored);
+      expect(restore.restoredNickname, 'MehmetFethioglu');
+      expect(restore.restoredProgressJson?['coins'], 950);
+      expect(cloudSync.identity.playerId, 'ch_old_player_1234');
+      expect(cloudSync.identity.secretToken, 'new_session_secret_0123456789abcdef');
+      expect(cloudSync.identity.nickname, 'MehmetFethioglu');
+      expect(accountSvc.cachedStatus.isLinked(AuthProviderType.google), isTrue);
+    });
+
+    test('linkOrRestoreWithOAuth handles cancelled, linked, restored and unlink',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      var mode = 'linked';
+      final mockClient = MockClient((req) async {
+        if (req.url.path == '/v1/auth/oauth') {
+          if (mode == 'linked') {
+            return http.Response(
+              jsonEncode({
+                'status': 'linked',
+                'playerId': req.headers['X-Cuhela-Player-Id'],
+                'provider': 'google',
+                'emailHint': 'm***@gmail.com',
+                'linkedProviders': [
+                  {'provider': 'google', 'emailHint': 'm***@gmail.com'},
+                ],
+              }),
+              200,
+            );
+          }
+          return http.Response(
+            jsonEncode({
+              'status': 'restored',
+              'playerId': 'ch_google_owner_99',
+              'secretToken': 'google_session_secret_0123456789ab',
+              'nickname': 'Kâtip',
+              'updatedAt': 1700000010000,
+              'progress': PlayerProgress.initial().copyWith(coins: 420).toJson(),
+              'provider': 'google',
+              'emailHint': 'm***@gmail.com',
+              'linkedProviders': [
+                {'provider': 'google', 'emailHint': 'm***@gmail.com'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/v1/auth/status') {
+          return http.Response(
+            jsonEncode({
+              'hasRecoveryCode': false,
+              'linkedProviders': [
+                {'provider': 'google', 'emailHint': 'm***@gmail.com'},
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.path == '/v1/auth/unlink') {
+          return http.Response(
+            jsonEncode({'status': 'unlinked', 'linkedProviders': []}),
+            200,
+          );
+        }
+        return http.Response('Not Found', 404);
+      });
+      addTearDown(mockClient.close);
+
+      final fakeOAuth = _FakeOAuthTokenProvider(
+        const OAuthTokenFetchResult(cancelled: true),
+      );
+      final cloudSync = HttpCloudSyncService(
+        sharedPreferences: prefs,
+        httpClient: mockClient,
+        cloudConfig: testConfig,
+      );
+      final accountSvc = HttpCloudAccountService(
+        sharedPreferences: prefs,
+        httpClient: mockClient,
+        cloudSyncService: cloudSync,
+        oauthTokenProvider: fakeOAuth,
+        cloudConfig: testConfig,
+      );
+
+      final cancelledRes = await accountSvc.linkOrRestoreWithOAuth(
+        AuthProviderType.google,
+        PlayerProgress.initial(),
+      );
+      expect(cancelledRes.status, CloudAuthActionStatus.cancelled);
+
+      fakeOAuth.result = const OAuthTokenFetchResult(idToken: 'fake.jwt.token_value');
+      final linkedRes = await accountSvc.linkOrRestoreWithOAuth(
+        AuthProviderType.google,
+        PlayerProgress.initial(),
+      );
+      expect(linkedRes.status, CloudAuthActionStatus.linked);
+      expect(linkedRes.emailHint, 'm***@gmail.com');
+
+      final fetched = await accountSvc.fetchAccountStatus();
+      expect(fetched.isLinked(AuthProviderType.google), isTrue);
+
+      mode = 'restored';
+      final restoredRes = await accountSvc.linkOrRestoreWithOAuth(
+        AuthProviderType.google,
+        PlayerProgress.initial(),
+      );
+      expect(restoredRes.status, CloudAuthActionStatus.restored);
+      expect(cloudSync.identity.playerId, 'ch_google_owner_99');
+      expect(restoredRes.restoredProgressJson?['coins'], 420);
+
+      final unlinked = await accountSvc.unlinkProvider(AuthProviderType.google);
+      expect(unlinked, isTrue);
+      expect(accountSvc.cachedStatus.isLinked(AuthProviderType.google), isFalse);
     });
   });
 }

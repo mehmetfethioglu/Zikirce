@@ -1,6 +1,32 @@
 import 'package:flutter/material.dart';
 
-enum ShopCategory { shareTheme, boardTheme, sealBadge, quotePack, streakFreeze }
+enum ShopCategory {
+  shareTheme,
+  boardTheme,
+  sealBadge,
+  quotePack,
+  streakFreeze,
+  companionAccessory,
+}
+
+@immutable
+class CompanionAccessorySpec {
+  const CompanionAccessorySpec({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.price,
+    required this.icon,
+    required this.color,
+  });
+
+  final String id;
+  final String title;
+  final String subtitle;
+  final int price;
+  final IconData icon;
+  final Color color;
+}
 
 @immutable
 class ShareCardThemeSpec {
@@ -81,6 +107,7 @@ abstract final class ShopCatalog {
   static const String defaultBoardThemeId = 'classic_paper';
   static const String defaultSealId = 'seal_mubtedi';
   static const String defaultPackId = 'rn_sozler';
+  static const String defaultCompanionAccessoryId = 'acc_none';
   static const int streakFreezePrice = 100;
 
   static const Set<String> defaultUnlockedPackIds = {
@@ -94,6 +121,7 @@ abstract final class ShopCatalog {
     'editorial_paper',
     defaultBoardThemeId,
     defaultSealId,
+    defaultCompanionAccessoryId,
   };
 
   static const List<ShareCardThemeSpec> shareThemes = [
@@ -271,6 +299,49 @@ abstract final class ShopCatalog {
     ),
   ];
 
+  static const List<CompanionAccessorySpec> companionAccessories = [
+    CompanionAccessorySpec(
+      id: 'acc_none',
+      title: 'Sade Kâtip',
+      subtitle: 'Klasik yalın medrese görünümü',
+      price: 0,
+      icon: Icons.person_outline_rounded,
+      color: Color(0xFF53968C),
+    ),
+    CompanionAccessorySpec(
+      id: 'acc_golden_quill',
+      title: 'Altın Divit',
+      subtitle: 'Yoldaşın elinde parlayan altın kalem',
+      price: 120,
+      icon: Icons.edit_rounded,
+      color: Color(0xFFE59A1A),
+    ),
+    CompanionAccessorySpec(
+      id: 'acc_emerald_cloak',
+      title: 'Zümrüt Cübbe',
+      subtitle: 'İşlemeli zümrüt hikmet cübbesi',
+      price: 180,
+      icon: Icons.checkroom_rounded,
+      color: Color(0xFF16B886),
+    ),
+    CompanionAccessorySpec(
+      id: 'acc_hudhud',
+      title: 'Hüdhüd Yoldaşı',
+      subtitle: 'Omzunda uçan bilge Hüdhüd kuşu',
+      price: 260,
+      icon: Icons.flutter_dash_rounded,
+      color: Color(0xFF38BDF8),
+    ),
+    CompanionAccessorySpec(
+      id: 'acc_dome_halo',
+      title: 'Hikmet Halesi',
+      subtitle: 'Yoldaşın ardında parlayan yıldız halesi',
+      price: 340,
+      icon: Icons.auto_awesome_rounded,
+      color: Color(0xFFE7A84E),
+    ),
+  ];
+
   static ShareCardThemeSpec shareThemeById(String id) {
     for (final t in shareThemes) {
       if (t.id == id) return t;
@@ -292,6 +363,13 @@ abstract final class ShopCatalog {
     return sealBadges.first;
   }
 
+  static CompanionAccessorySpec companionAccessoryById(String id) {
+    for (final c in companionAccessories) {
+      if (c.id == id) return c;
+    }
+    return companionAccessories.first;
+  }
+
   static (ShopCategory, int)? metaForItem(String id) {
     for (final t in shareThemes) {
       if (t.id == id) return (ShopCategory.shareTheme, t.price);
@@ -301,6 +379,9 @@ abstract final class ShopCatalog {
     }
     for (final s in sealBadges) {
       if (s.id == id) return (ShopCategory.sealBadge, s.price);
+    }
+    for (final c in companionAccessories) {
+      if (c.id == id) return (ShopCategory.companionAccessory, c.price);
     }
     return null;
   }

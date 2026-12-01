@@ -10,8 +10,11 @@ import '../models/cloud_models.dart';
 import '../models/player_progress.dart';
 
 abstract interface class CloudSyncService {
+  bool get isEnabled;
   CloudIdentity get identity;
   DateTime? get lastSyncedAt;
+  Map<String, String> buildAuthHeaders();
+  Future<void> replaceIdentity(CloudIdentity next, {int? syncedUpdatedAtMs});
   Future<CloudIdentity> updateNickname(String nickname);
   Future<CloudSyncResult> syncProgress(PlayerProgress localProgress);
   Future<DailyLeaderboardSummary?> submitAndFetchDailyLeaderboard({
@@ -34,10 +37,22 @@ class NoopCloudSyncService implements CloudSyncService {
   );
 
   @override
+  bool get isEnabled => false;
+
+  @override
   CloudIdentity get identity => _stubIdentity;
 
   @override
   DateTime? get lastSyncedAt => null;
+
+  @override
+  Map<String, String> buildAuthHeaders() => const {};
+
+  @override
+  Future<void> replaceIdentity(
+    CloudIdentity next, {
+    int? syncedUpdatedAtMs,
+  }) async {}
 
   @override
   Future<CloudIdentity> updateNickname(String nickname) async => CloudIdentity(
@@ -119,10 +134,38 @@ class HttpCloudSyncService implements CloudSyncService {
   }
 
   @override
+  bool get isEnabled => _config.isEnabled;
+
+  @override
   DateTime? get lastSyncedAt {
     final ms = _prefs.getInt(_lastSyncedKey);
     if (ms == null || ms <= 0) return null;
     return DateTime.fromMillisecondsSinceEpoch(ms);
+  }
+
+  @override
+  Future<void> replaceIdentity(
+    CloudIdentity next, {
+    int? syncedUpdatedAtMs,
+  }) async {
+    final safeNickname = next.nickname.trim().isEmpty
+        ? 'Okur'
+        : (next.nickname.trim().length > 24
+            ? next.nickname.trim().substring(0, 24)
+            : next.nickname.trim());
+    final clean = CloudIdentity(
+      playerId: next.playerId,
+      secretToken: next.secretToken,
+      nickname: safeNickname,
+    );
+    await _prefs.setString(_playerIdKey, clean.playerId);
+    await _prefs.setString(_secretKey, clean.secretToken);
+    await _prefs.setString(_nicknameKey, clean.nickname);
+    await _prefs.setInt(_lastSyncedKey, DateTime.now().millisecondsSinceEpoch);
+    if (syncedUpdatedAtMs != null && syncedUpdatedAtMs >= 0) {
+      await _prefs.setInt(localUpdatedAtPrefKey, syncedUpdatedAtMs);
+    }
+    _cachedIdentity = clean;
   }
 
   @override
@@ -141,7 +184,8 @@ class HttpCloudSyncService implements CloudSyncService {
     return _cachedIdentity!;
   }
 
-  Map<String, String> _authHeaders() {
+  @override
+  Map<String, String> buildAuthHeaders() {
     final id = identity;
     return {
       'Content-Type': 'application/json; charset=utf-8',
@@ -171,7 +215,7 @@ class HttpCloudSyncService implements CloudSyncService {
 
       final uri = Uri.parse('${_config.apiBaseUrl}/v1/sync');
       final resp = await _client
-          .put(uri, headers: _authHeaders(), body: payload)
+          .put(uri, headers: buildAuthHeaders(), body: payload)
           .timeout(_config.requestTimeout);
 
       if (resp.statusCode != 200) {
@@ -229,7 +273,7 @@ class HttpCloudSyncService implements CloudSyncService {
         'nickname': id.nickname,
       });
       final resp = await _client
-          .post(uri, headers: _authHeaders(), body: body)
+          .post(uri, headers: buildAuthHeaders(), body: body)
           .timeout(_config.requestTimeout);
       if (resp.statusCode != 200) return null;
       final decoded = jsonDecode(resp.body) as Map<String, dynamic>;

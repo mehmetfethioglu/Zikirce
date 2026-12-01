@@ -8,8 +8,10 @@ import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/shop_item.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
 import '../../../progress/state/progress_controller.dart';
+import 'cloud_sync_section.dart';
 import 'player_avatar_widget.dart';
 import 'settings_extra_sections.dart';
+import 'settings_reminder_card.dart';
 
 class StatsSettingsSection extends ConsumerWidget {
   const StatsSettingsSection({
@@ -42,6 +44,8 @@ class StatsSettingsSection extends ConsumerWidget {
           onNicknameTap: () => _editNickname(context, ref, nickname),
         ),
         const SizedBox(height: 18),
+        const CloudSyncSection(),
+        const SizedBox(height: 18),
         Text('Üyelik & Mağaza', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         const SettingsMembershipCard(),
@@ -49,6 +53,8 @@ class StatsSettingsSection extends ConsumerWidget {
         Text('Oynanış Tercihleri', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         SettingsGameplayCard(progress: progress, controller: controller),
+        const SizedBox(height: 12),
+        SettingsReminderCard(progress: progress, controller: controller),
         const SizedBox(height: 18),
         Text('Ses & Dokunsal Deneyim', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),

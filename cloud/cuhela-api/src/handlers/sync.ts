@@ -1,3 +1,4 @@
+import { verifyPlayerSession } from '../auth/session';
 import {
   errorResponse,
   extractAuthHeaders,
@@ -5,7 +6,6 @@ import {
   logInfo,
   sanitizeNickname,
   sha256Hex,
-  timingSafeEqualHex,
 } from '../utils';
 
 interface SyncRow {
@@ -66,7 +66,10 @@ export async function handlePutSync(
     .bind(auth.playerId)
     .first<SyncRow>();
 
-  if (existing && !timingSafeEqualHex(existing.token_hash, tokenHash)) {
+  if (
+    existing &&
+    !(await verifyPlayerSession(env.DB, auth.playerId, tokenHash, existing.token_hash))
+  ) {
     return errorResponse('FORBIDDEN', 'Invalid player token', 403);
   }
 
@@ -118,7 +121,7 @@ export async function handleGetSync(
   if (!existing) {
     return jsonResponse({ status: 'empty' });
   }
-  if (!timingSafeEqualHex(existing.token_hash, tokenHash)) {
+  if (!(await verifyPlayerSession(env.DB, auth.playerId, tokenHash, existing.token_hash))) {
     return errorResponse('FORBIDDEN', 'Invalid player token', 403);
   }
 

@@ -56,11 +56,12 @@ class SharedPreferencesProgressRepository implements ProgressRepository {
       return switch (value) {
         'light' => ThemeMode.light,
         'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
+        'system' => ThemeMode.system,
+        _ => ThemeMode.light,
       };
     } on Exception catch (error) {
       debugPrint('Failed to read theme mode: $error');
-      return ThemeMode.system;
+      return ThemeMode.light;
     }
   }
 

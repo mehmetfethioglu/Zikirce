@@ -226,18 +226,36 @@ class _LeaderboardRowTile extends StatelessWidget {
       child: Row(
         children: [
           SizedBox(
-            width: 28,
-            child: Text(
-              entry.rank <= 3 ? '${entry.rank}.' : '#${entry.rank}',
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w900,
-                color: entry.rank == 1
-                    ? palette.coral
-                    : (entry.isCurrentPlayer ? palette.accent : palette.inkMuted),
-              ),
-            ),
+            width: 34,
+            child: entry.rank <= 3
+                ? Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: entry.rank == 1
+                          ? palette.warm
+                          : (entry.rank == 2 ? palette.inkMuted : palette.coral),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '#${entry.rank}',
+                      style: const TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
+                    ),
+                  )
+                : Text(
+                    '#${entry.rank}',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w900,
+                      color: entry.isCurrentPlayer ? palette.accent : palette.inkMuted,
+                    ),
+                  ),
           ),
+          const SizedBox(width: 6),
           Expanded(
             child: Text(
               entry.nickname,

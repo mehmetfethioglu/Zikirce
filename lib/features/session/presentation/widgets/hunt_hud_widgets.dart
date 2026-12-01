@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
+import 'session_power_orb.dart';
 
+/// Top arena HUD bar with frosted 3D orbs, centered book title & glowing timer pill.
 class HuntHudBar extends StatelessWidget {
   const HuntHudBar({
     super.key,
@@ -12,6 +12,8 @@ class HuntHudBar extends StatelessWidget {
     required this.comboSecondsLeft,
     required this.foundCount,
     required this.totalCount,
+    required this.remainingSeconds,
+    required this.isUrgent,
     required this.isPaused,
     required this.onTogglePause,
     required this.onExit,
@@ -22,77 +24,155 @@ class HuntHudBar extends StatelessWidget {
   final int comboSecondsLeft;
   final int foundCount;
   final int totalCount;
+  final int remainingSeconds;
+  final bool isUrgent;
   final bool isPaused;
   final VoidCallback onTogglePause;
   final VoidCallback onExit;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final mins = (remainingSeconds ~/ 60).toString().padLeft(2, '0');
+    final secs = (remainingSeconds % 60).toString().padLeft(2, '0');
+    final hasCombo = comboCount >= 2 && comboSecondsLeft > 0;
 
     return Row(
       children: [
-        GameKeycapButton(
+        SessionHeaderOrb(
           onPressed: onExit,
           icon: Icons.arrow_back_rounded,
           tooltip: 'Oturumdan çık',
-          size: 40,
         ),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         Expanded(
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
               Text(
                 packTitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 13.5,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16.5,
                   fontWeight: FontWeight.w900,
-                  color: palette.inkOutline,
+                  color: Color(0xFFFFFDF8),
+                  shadows: [
+                    Shadow(
+                      color: Color(0x660E1F24),
+                      offset: Offset(0, 2),
+                      blurRadius: 4,
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                '$foundCount / $totalCount kelime açıldı',
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: palette.inkOutline.withValues(alpha: 0.78),
-                  fontWeight: FontWeight.w700,
-                ),
+              const SizedBox(height: 1),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '$foundCount / $totalCount kelime',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFF6E2B3),
+                    ),
+                  ),
+                  if (hasCombo) ...[
+                    const SizedBox(width: 6),
+                    _ComboFlameBadge(comboCount: comboCount),
+                  ],
+                ],
               ),
             ],
           ),
         ),
-        if (comboCount >= 2 && comboSecondsLeft > 0)
-          Container(
-            margin: const EdgeInsets.only(right: 6),
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-            decoration: BoxDecoration(
-              color: palette.coral,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: palette.inkOutline, width: 1.3),
-            ),
-            child: Text(
-              'x$comboCount',
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        GameKeycapButton(
+        const SizedBox(width: 6),
+        _TimerGlassPill(label: '$mins:$secs', isUrgent: isUrgent),
+        const SizedBox(width: 6),
+        SessionHeaderOrb(
           onPressed: onTogglePause,
           icon: isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
           tooltip: isPaused ? 'Devam et' : 'Duraklat',
-          size: 40,
         ),
       ],
     );
   }
 }
 
+class _ComboFlameBadge extends StatelessWidget {
+  const _ComboFlameBadge({required this.comboCount});
+
+  final int comboCount;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFFE7A84E), Color(0xFFD96C2C)],
+        ),
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: Colors.white, width: 1.1),
+      ),
+      child: Text(
+        'x$comboCount',
+        style: const TextStyle(
+          fontSize: 10.5,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+class _TimerGlassPill extends StatelessWidget {
+  const _TimerGlassPill({required this.label, required this.isUrgent});
+
+  final String label;
+  final bool isUrgent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: isUrgent
+            ? const Color(0xFFD96C2C).withValues(alpha: 0.92)
+            : const Color(0xFF1B363E).withValues(alpha: 0.86),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isUrgent
+              ? const Color(0xFFF6E2B3)
+              : const Color(0xFFF6E2B3).withValues(alpha: 0.36),
+          width: 1.4,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xFF0E1F24),
+            offset: Offset(0, 2.5),
+            blurRadius: 0,
+          ),
+        ],
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w900,
+          color: isUrgent ? const Color(0xFFFFFDF8) : const Color(0xFFF6E2B3),
+          fontFeatures: const [FontFeature.tabularFigures()],
+        ),
+      ),
+    );
+  }
+}
+
+/// Floating bottom dock with glossy 3D power orbs and vibrant primary action.
 class HuntActionDock extends StatelessWidget {
   const HuntActionDock({
     super.key,
@@ -109,42 +189,38 @@ class HuntActionDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
-      decoration: BoxDecoration(
-        color: palette.canvas,
-        border: Border(top: BorderSide(color: palette.border, width: 1.2)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          GameKeycapButton(
+          SessionPowerOrb(
             onPressed: onHint,
-            icon: Icons.lightbulb_outline_rounded,
-            label: '15',
+            icon: Icons.lightbulb_rounded,
+            badgeText: '15',
             tooltip: 'İpucu (15 Akçe)',
-            size: 46,
+            gradientColors: const [Color(0xFFF6E2B3), Color(0xFFE7A84E)],
+            bevelColor: const Color(0xFF9A5804),
           ),
           const SizedBox(width: 10),
           Expanded(
             child: TactileGameButton(
               expanded: true,
               compact: true,
-              color: palette.accent,
+              color: const Color(0xFF3E8E7E),
               icon: Icons.auto_awesome_rounded,
               label: '$quoteCount Vecizeyi Aç',
               onPressed: onFinishEarly,
             ),
           ),
           const SizedBox(width: 10),
-          GameKeycapButton(
+          SessionPowerOrb(
             onPressed: onTimeBoost,
             icon: Icons.more_time_rounded,
-            label: '+20s',
+            badgeText: '+20s',
             tooltip: '+20s Süre (25 Akçe)',
-            backgroundColor: palette.surface,
-            foregroundColor: palette.coral,
-            size: 46,
+            gradientColors: const [Color(0xFFE7A84E), Color(0xFFD96C2C)],
+            bevelColor: const Color(0xFF8C3B10),
           ),
         ],
       ),

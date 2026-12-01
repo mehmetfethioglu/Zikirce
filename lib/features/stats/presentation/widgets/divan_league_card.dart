@@ -1,0 +1,214 @@
+import 'package:flutter/material.dart';
+
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../../../data/models/player_progress.dart';
+import '../../../leaderboard/domain/leaderboard_engine.dart';
+import '../../../progress/state/retention_engine.dart';
+
+/// Displays the player's real Divan League tier, 5-tier shield strip,
+/// weekly score, countdown, promotion progress and active Streak Freeze shields.
+class DivanLeagueCard extends StatelessWidget {
+  const DivanLeagueCard({super.key, required this.progress});
+
+  final PlayerProgress progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final league = RetentionEngine.leagueFor(progress);
+    final remaining = LeaderboardEngine.formatRemaining(
+      LeaderboardEngine.timeUntilWeekEnd(DateTime.now()),
+    );
+    const tierColors = [
+      Color(0xFF3E8E7E),
+      Color(0xFF274C56),
+      Color(0xFFE7A84E),
+      Color(0xFFD96C2C),
+      Color(0xFFB57B1C),
+    ];
+    final badgeColor =
+        tierColors[league.tierIndex.clamp(0, tierColors.length - 1)];
+
+    return GameTactileCard(
+      padding: const EdgeInsets.all(16),
+      borderColor: palette.inkOutline,
+      borderRadius: 22,
+      elevationDepth: 3.0,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _LeagueHeaderRow(
+            league: league,
+            badgeColor: badgeColor,
+            freezeCount: progress.streakFreezeCount,
+            remainingLabel: remaining,
+          ),
+          const SizedBox(height: 12),
+          _RealTierShieldStrip(activeTier: league.tierIndex, palette: palette),
+          const SizedBox(height: 12),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(999),
+            child: LinearProgressIndicator(
+              value: league.progressRatio,
+              minHeight: 7,
+              backgroundColor: palette.surfaceMuted,
+              valueColor: AlwaysStoppedAnimation<Color>(badgeColor),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            league.nextLeagueName == null
+                ? 'Zirvedesin! Allâme Divanı\'nın önde gelenlerindensin.'
+                : '${league.nextLeagueName} için ${league.pointsToPromote} puan kaldı'
+                    '${league.inPromotionZone ? " • Yükselme Hattı!" : ""}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: league.inPromotionZone ? badgeColor : palette.inkMuted,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _RealTierShieldStrip extends StatelessWidget {
+  const _RealTierShieldStrip({
+    required this.activeTier,
+    required this.palette,
+  });
+
+  final int activeTier;
+  final AppPalette palette;
+
+  static const _labels = ['Çırak', 'Kâtip', 'Müderris', 'Divan', 'Allâme'];
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        for (var i = 0; i < _labels.length; i++) ...[
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 5, horizontal: 3),
+              decoration: BoxDecoration(
+                color: i == activeTier
+                    ? palette.accent
+                    : (i < activeTier ? palette.accentSoft : palette.surfaceMuted),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: i == activeTier ? palette.warm : palette.border,
+                  width: i == activeTier ? 1.5 : 1.0,
+                ),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    i > activeTier
+                        ? Icons.lock_outline_rounded
+                        : Icons.shield_rounded,
+                    size: 13,
+                    color: i == activeTier
+                        ? Colors.white
+                        : (i < activeTier ? palette.accent : palette.inkMuted),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    _labels[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      color: i == activeTier
+                          ? Colors.white
+                          : (i < activeTier ? palette.accent : palette.inkMuted),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (i < _labels.length - 1) const SizedBox(width: 4),
+        ],
+      ],
+    );
+  }
+}
+
+class _LeagueHeaderRow extends StatelessWidget {
+  const _LeagueHeaderRow({
+    required this.league,
+    required this.badgeColor,
+    required this.freezeCount,
+    required this.remainingLabel,
+  });
+
+  final DivanLeagueSummary league;
+  final Color badgeColor;
+  final int freezeCount;
+  final String remainingLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Row(
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: badgeColor.withValues(alpha: 0.16),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: badgeColor, width: 1.5),
+          ),
+          child: Icon(Icons.shield_moon_rounded, color: badgeColor, size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                league.leagueName,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                  color: palette.ink,
+                ),
+              ),
+              Text(
+                'Divan Puanı: ${league.weeklyScore} • $remainingLabel',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: palette.inkMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+          decoration: BoxDecoration(
+            color: palette.accentSoft,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '🛡️ $freezeCount Mühür',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: palette.accent,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}

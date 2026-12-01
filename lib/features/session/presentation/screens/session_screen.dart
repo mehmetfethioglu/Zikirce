@@ -14,11 +14,13 @@ class SessionScreen extends ConsumerWidget {
     required this.packId,
     this.quoteCount = 4,
     this.anchorQuoteId,
+    this.sessionKey,
   });
 
   final String packId;
   final int quoteCount;
   final int? anchorQuoteId;
+  final String? sessionKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -26,6 +28,7 @@ class SessionScreen extends ConsumerWidget {
       packId: packId,
       quoteCount: quoteCount,
       anchorQuoteId: anchorQuoteId,
+      sessionKey: sessionKey,
     );
     final state = ref.watch(sessionControllerProvider(args));
     final controller = ref.read(sessionControllerProvider(args).notifier);
@@ -40,9 +43,8 @@ class SessionScreen extends ConsumerWidget {
         }
       },
       child: Scaffold(
-        body: SafeArea(
-          top: false,
-          child: AnimatedSwitcher(
+        backgroundColor: const Color(0xFF162E35),
+        body: AnimatedSwitcher(
             duration: const Duration(milliseconds: 320),
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
@@ -91,7 +93,6 @@ class SessionScreen extends ConsumerWidget {
                 ),
             },
           ),
-        ),
       ),
     );
   }

@@ -25,8 +25,10 @@ class SessionSummaryView extends StatelessWidget {
     final palette = context.palette;
     final theme = Theme.of(context);
 
-    return SafeArea(
-      child: Stack(
+    return ColoredBox(
+      color: palette.canvas,
+      child: SafeArea(
+        child: Stack(
         children: [
           Column(
             children: [
@@ -80,6 +82,7 @@ class SessionSummaryView extends StatelessWidget {
           ),
         ],
       ),
+    ),
     );
   }
 }

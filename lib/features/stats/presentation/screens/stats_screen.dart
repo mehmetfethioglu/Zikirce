@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
+import '../../../daily_quote/presentation/screens/daily_single_quote_screen.dart';
 import '../../../dictionary/presentation/screens/dictionary_screen.dart';
 import '../../../monetization/presentation/widgets/cuhela_plus_sheet.dart';
 import '../../../monetization/state/monetization_controller.dart';
@@ -11,6 +12,8 @@ import '../../../progress/state/progress_controller.dart';
 import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 import '../../state/profile_achievements.dart';
 import '../widgets/circular_badges_carousel.dart';
+import '../widgets/divan_league_card.dart';
+import '../widgets/evolving_companion_card.dart';
 import '../widgets/player_avatar_widget.dart';
 import '../widgets/profile_leaderboard_card.dart';
 import '../widgets/profile_showcase_widgets.dart';
@@ -57,7 +60,23 @@ class StatsScreen extends ConsumerWidget {
             children: [
               CircularBadgesCarousel(badges: badges),
               const SizedBox(height: 18),
+              EvolvingCompanionCard(
+                progress: progress,
+                onLightLantern: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const DailySingleQuoteScreen(),
+                  ),
+                ),
+                onOpenAccessories: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const AtelierScreen(),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
               const ProfileLeaderboardCard(),
+              const SizedBox(height: 14),
+              DivanLeagueCard(progress: progress),
               const SizedBox(height: 18),
               ProfileCollectionRow(
                 solvedCount: solvedLevels.length,

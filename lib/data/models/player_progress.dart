@@ -47,6 +47,16 @@ class PlayerProgress {
     this.avatarPresetId,
     this.largeTextEnabled = false,
     this.autoMeaningEcho = true,
+    this.completedDailyQuoteDates = const <String>{},
+    this.dailyChestStreak = 0,
+    this.lastChestClaimDate,
+    this.bonusJarCount = 0,
+    this.selectedCompanionAccessoryId =
+        ShopCatalog.defaultCompanionAccessoryId,
+    this.dailyReminderEnabled = true,
+    this.dailyReminderHour = 20,
+    this.sessionStars = const <String, int>{},
+    this.lastClaimedLeagueWeekKey,
   });
 
   factory PlayerProgress.initial() {
@@ -92,6 +102,15 @@ class PlayerProgress {
       avatarPresetId: null,
       largeTextEnabled: false,
       autoMeaningEcho: true,
+      completedDailyQuoteDates: <String>{},
+      dailyChestStreak: 0,
+      lastChestClaimDate: null,
+      bonusJarCount: 0,
+      selectedCompanionAccessoryId: ShopCatalog.defaultCompanionAccessoryId,
+      dailyReminderEnabled: true,
+      dailyReminderHour: 20,
+      sessionStars: <String, int>{},
+      lastClaimedLeagueWeekKey: null,
     );
   }
 
@@ -125,6 +144,12 @@ class PlayerProgress {
     final parsedScores = <String, int>{
       for (final entry in rawScores.entries)
         entry.key: (entry.value as int? ?? 0).clamp(0, 27),
+    };
+    final rawSessionStars =
+        (json['sessionStars'] as Map<String, dynamic>?) ?? const {};
+    final parsedSessionStars = <String, int>{
+      for (final entry in rawSessionStars.entries)
+        entry.key: (entry.value as int? ?? 0).clamp(0, 3),
     };
 
     return PlayerProgress(
@@ -196,6 +221,20 @@ class PlayerProgress {
       avatarPresetId: json['avatarPresetId'] as String?,
       largeTextEnabled: (json['largeTextEnabled'] as bool?) ?? false,
       autoMeaningEcho: (json['autoMeaningEcho'] as bool?) ?? true,
+      completedDailyQuoteDates:
+          ((json['completedDailyQuoteDates'] as List<dynamic>?) ?? const [])
+              .map((e) => e as String)
+              .toSet(),
+      dailyChestStreak: ((json['dailyChestStreak'] as int?) ?? 0).clamp(0, 7),
+      lastChestClaimDate: json['lastChestClaimDate'] as String?,
+      bonusJarCount: ((json['bonusJarCount'] as int?) ?? 0).clamp(0, 4),
+      selectedCompanionAccessoryId:
+          (json['selectedCompanionAccessoryId'] as String?) ??
+              ShopCatalog.defaultCompanionAccessoryId,
+      dailyReminderEnabled: (json['dailyReminderEnabled'] as bool?) ?? true,
+      dailyReminderHour: ((json['dailyReminderHour'] as int?) ?? 20).clamp(0, 23),
+      sessionStars: Map<String, int>.unmodifiable(parsedSessionStars),
+      lastClaimedLeagueWeekKey: json['lastClaimedLeagueWeekKey'] as String?,
     );
   }
 
@@ -240,6 +279,17 @@ class PlayerProgress {
   final String? avatarPresetId;
   final bool largeTextEnabled;
   final bool autoMeaningEcho;
+  final Set<String> completedDailyQuoteDates;
+  final int dailyChestStreak;
+  final String? lastChestClaimDate;
+  final int bonusJarCount;
+  final String selectedCompanionAccessoryId;
+  final bool dailyReminderEnabled;
+  final int dailyReminderHour;
+  final Map<String, int> sessionStars;
+  final String? lastClaimedLeagueWeekKey;
+
+  int starsForSession(String sessionKey) => sessionStars[sessionKey] ?? 0;
 
   int get masteredWordCount => wordMastery.values.where((v) => v >= 3).length;
 
@@ -297,6 +347,15 @@ class PlayerProgress {
     bool clearAvatarPreset = false,
     bool? largeTextEnabled,
     bool? autoMeaningEcho,
+    Set<String>? completedDailyQuoteDates,
+    int? dailyChestStreak,
+    String? lastChestClaimDate,
+    int? bonusJarCount,
+    String? selectedCompanionAccessoryId,
+    bool? dailyReminderEnabled,
+    int? dailyReminderHour,
+    Map<String, int>? sessionStars,
+    String? lastClaimedLeagueWeekKey,
   }) {
     return PlayerProgress(
       currentLevelId: currentLevelId ?? this.currentLevelId,
@@ -347,6 +406,18 @@ class PlayerProgress {
           clearAvatarPreset ? null : (avatarPresetId ?? this.avatarPresetId),
       largeTextEnabled: largeTextEnabled ?? this.largeTextEnabled,
       autoMeaningEcho: autoMeaningEcho ?? this.autoMeaningEcho,
+      completedDailyQuoteDates:
+          completedDailyQuoteDates ?? this.completedDailyQuoteDates,
+      dailyChestStreak: dailyChestStreak ?? this.dailyChestStreak,
+      lastChestClaimDate: lastChestClaimDate ?? this.lastChestClaimDate,
+      bonusJarCount: bonusJarCount ?? this.bonusJarCount,
+      selectedCompanionAccessoryId:
+          selectedCompanionAccessoryId ?? this.selectedCompanionAccessoryId,
+      dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
+      dailyReminderHour: dailyReminderHour ?? this.dailyReminderHour,
+      sessionStars: sessionStars ?? this.sessionStars,
+      lastClaimedLeagueWeekKey:
+          lastClaimedLeagueWeekKey ?? this.lastClaimedLeagueWeekKey,
     );
   }
 
@@ -393,6 +464,15 @@ class PlayerProgress {
       'avatarPresetId': avatarPresetId,
       'largeTextEnabled': largeTextEnabled,
       'autoMeaningEcho': autoMeaningEcho,
+      'completedDailyQuoteDates': completedDailyQuoteDates.toList()..sort(),
+      'dailyChestStreak': dailyChestStreak,
+      'lastChestClaimDate': lastChestClaimDate,
+      'bonusJarCount': bonusJarCount,
+      'selectedCompanionAccessoryId': selectedCompanionAccessoryId,
+      'dailyReminderEnabled': dailyReminderEnabled,
+      'dailyReminderHour': dailyReminderHour,
+      'sessionStars': sessionStars,
+      'lastClaimedLeagueWeekKey': lastClaimedLeagueWeekKey,
     };
   }
 }

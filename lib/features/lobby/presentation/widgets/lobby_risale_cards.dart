@@ -83,32 +83,38 @@ class _HeroHeaderRow extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          decoration: BoxDecoration(
-            color: palette.accentSoft,
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: palette.accent.withValues(alpha: 0.45)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.donut_large_rounded, size: 13, color: palette.accent),
-              const SizedBox(width: 5),
-              Text(
-                'GÜNÜN MEYDAN OKUMASI • 27 SORU',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 0.7,
-                  color: palette.accent,
+        Flexible(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: palette.accentSoft,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: palette.accent.withValues(alpha: 0.45)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.donut_large_rounded, size: 13, color: palette.accent),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    'GÜNÜN MEYDAN OKUMASI • 27 SORU',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                      color: palette.accent,
+                    ),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-        const Spacer(),
-        if (streakDays > 0)
+        if (streakDays > 0) ...[
+          const SizedBox(width: 8),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
@@ -134,6 +140,7 @@ class _HeroHeaderRow extends StatelessWidget {
               ],
             ),
           ),
+        ],
       ],
     );
   }
@@ -172,23 +179,28 @@ class ActiveBookSessionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(
-                  color: palette.warmSoft,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'AKTİF RİSALE ESERİ',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.9,
-                    color: palette.warm,
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: palette.warmSoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'AKTİF RİSALE ESERİ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.6,
+                      color: palette.coral,
+                    ),
                   ),
                 ),
               ),
-              const Spacer(),
+              const SizedBox(width: 8),
               Text(
                 '$doneCount / $totalCount vecize',
                 style: TextStyle(
@@ -247,7 +259,10 @@ class _QuoteCountSelectorRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return Row(
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
+      runSpacing: 6,
       children: [
         Text(
           'Oturum:',
@@ -257,18 +272,13 @@ class _QuoteCountSelectorRow extends StatelessWidget {
             color: palette.inkMuted,
           ),
         ),
-        const SizedBox(width: 8),
         for (final count in const [3, 4, 5, 6])
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: _QuoteCountTile(
-              count: count,
-              selected: quoteCount == count,
-              palette: palette,
-              onTap: () => onQuoteCountChanged(count),
-            ),
+          _QuoteCountTile(
+            count: count,
+            selected: quoteCount == count,
+            palette: palette,
+            onTap: () => onQuoteCountChanged(count),
           ),
-        const SizedBox(width: 2),
         Text(
           'vecize',
           style: TextStyle(

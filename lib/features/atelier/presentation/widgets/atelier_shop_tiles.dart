@@ -4,6 +4,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../../data/models/shop_item.dart';
+import '../../../lobby/domain/medrese_catalog.dart';
 
 class StreakFreezeCard extends StatelessWidget {
   const StreakFreezeCard({
@@ -104,6 +105,7 @@ class PackShopTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     final theme = Theme.of(context);
+    final spec = MedreseCatalog.forPack(pack);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
@@ -137,10 +139,10 @@ class PackShopTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(pack.title, style: theme.textTheme.titleMedium),
+                  Text(spec.name, style: theme.textTheme.titleMedium),
                   const SizedBox(height: 2),
                   Text(
-                    '${pack.authorGroup} • $totalQuotes söz',
+                    '${spec.city} • ${spec.yearLabel} • $totalQuotes söz',
                     style: theme.textTheme.bodyMedium?.copyWith(fontSize: 12.5),
                   ),
                 ],

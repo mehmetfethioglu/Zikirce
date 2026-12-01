@@ -1,3 +1,10 @@
+import {
+  handleGenerateRecoveryCode,
+  handleGetAuthStatus,
+  handleOAuthLinkOrRestore,
+  handleRestoreWithRecoveryCode,
+  handleUnlinkProvider,
+} from './handlers/auth';
 import { handleCorpusFile, handleManifest } from './handlers/content';
 import {
   handleGetDailyLeaderboard,
@@ -44,6 +51,26 @@ export default {
 
       if (path === '/v1/sync' && request.method === 'GET') {
         return await handleGetSync(request, env);
+      }
+
+      if (path === '/v1/auth/status' && request.method === 'GET') {
+        return await handleGetAuthStatus(request, env);
+      }
+
+      if (path === '/v1/auth/oauth' && request.method === 'POST') {
+        return await handleOAuthLinkOrRestore(request, env);
+      }
+
+      if (path === '/v1/auth/unlink' && request.method === 'POST') {
+        return await handleUnlinkProvider(request, env);
+      }
+
+      if (path === '/v1/auth/recovery-code' && request.method === 'POST') {
+        return await handleGenerateRecoveryCode(request, env);
+      }
+
+      if (path === '/v1/auth/restore-code' && request.method === 'POST') {
+        return await handleRestoreWithRecoveryCode(request, env);
       }
 
       if (path === '/v1/daily/score' && request.method === 'POST') {

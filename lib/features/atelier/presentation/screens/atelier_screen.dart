@@ -9,6 +9,7 @@ import '../../../../data/models/shop_item.dart';
 import '../../../monetization/presentation/widgets/cuhela_plus_sheet.dart';
 import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../widgets/atelier_companion_section.dart';
 import '../widgets/atelier_list_tile.dart';
 import '../widgets/atelier_shop_tiles.dart';
 
@@ -88,6 +89,17 @@ class AtelierScreen extends ConsumerWidget {
             ),
           ),
           _SealBadgesSection(
+            progress: progress,
+            onAction: (id, title, price, owned) => _handleAction(
+              context: context,
+              controller: controller,
+              itemId: id,
+              title: title,
+              price: price,
+              owned: owned,
+            ),
+          ),
+          AtelierCompanionSection(
             progress: progress,
             onAction: (id, title, price, owned) => _handleAction(
               context: context,

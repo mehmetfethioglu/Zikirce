@@ -4,7 +4,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/puzzle_level.dart';
 import 'letter_matrix_tile.dart';
 
@@ -50,22 +49,21 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
   ];
 
   static const List<Color> _wordPalette = [
-    Color(0xFF53968C), // Adaçayı Turkuaz
-    Color(0xFFD5B184), // Sıcak Kum
-    Color(0xFFEB5E37), // Mercan
-    Color(0xFFE59A1A), // Altın Kehribar
-    Color(0xFF5C7BB5), // Arduvaz Mavi
+    Color(0xFF3E8E7E), // İznik Zümrüt
+    Color(0xFFE7A84E), // Kandil Altını
+    Color(0xFFD96C2C), // Terracotta
+    Color(0xFF52B788), // Canlı Zümrüt
+    Color(0xFFF2C14E), // Parlak Kehribar
   ];
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     final rows = math.max(widget.level.rows, 1);
     final cols = math.max(widget.level.cols, 1);
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 5.0;
+        const gap = 5.5;
         final availW = math.max(160.0, constraints.maxWidth - 8);
         final availH = math.max(160.0, constraints.maxHeight - 8);
         final side = math.min(availW, availH).clamp(180.0, 420.0);
@@ -73,45 +71,21 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
         final boardW = cellSize * cols + gap * (cols - 1);
         final boardH = cellSize * rows + gap * (rows - 1);
 
-        final (cellColorMap, solvedLines) = _computeSolvedColors(palette);
+        final (cellColorMap, solvedLines) = _computeSolvedColors();
         final activeSet = widget.activePath.toSet();
 
         return Center(
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            width: boardW + 12,
-            height: boardH + 12,
-            padding: const EdgeInsets.all(6),
-            decoration: BoxDecoration(
-              color: Colors.transparent,
-              borderRadius: BorderRadius.circular(22),
-              border: widget.isComboHot
-                  ? Border.all(color: palette.coral, width: 2.0)
-                  : null,
-            ),
+          child: _BoardGlassFrame(
+            width: boardW + 16,
+            height: boardH + 16,
+            isComboHot: widget.isComboHot,
             child: GestureDetector(
               behavior: HitTestBehavior.opaque,
-              onTapUp: (details) => _onTapUp(
-                details.localPosition,
-                rows,
-                cols,
-                cellSize,
-                gap,
-              ),
-              onPanStart: (details) => _onPanStart(
-                details.localPosition,
-                rows,
-                cols,
-                cellSize,
-                gap,
-              ),
-              onPanUpdate: (details) => _onPanUpdate(
-                details.localPosition,
-                rows,
-                cols,
-                cellSize,
-                gap,
-              ),
+              onTapUp: (d) => _onTapUp(d.localPosition, rows, cols, cellSize, gap),
+              onPanStart: (d) =>
+                  _onPanStart(d.localPosition, rows, cols, cellSize, gap),
+              onPanUpdate: (d) =>
+                  _onPanUpdate(d.localPosition, rows, cols, cellSize, gap),
               onPanEnd: (_) => _onPanEnd(),
               onPanCancel: _onPanEnd,
               child: Stack(
@@ -123,7 +97,7 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
                         activePath: widget.activePath,
                         cellSize: cellSize,
                         gap: gap,
-                        activeColor: palette.coral.withValues(alpha: 0.28),
+                        activeColor: const Color(0xFFD96C2C),
                       ),
                     ),
                   ),
@@ -150,17 +124,14 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
     );
   }
 
-  (Map<(int, int), Color>, List<(List<(int, int)>, Color)>) _computeSolvedColors(
-    AppPalette palette,
-  ) {
+  (Map<(int, int), Color>, List<(List<(int, int)>, Color)>)
+      _computeSolvedColors() {
     final cellColorMap = <(int, int), Color>{};
     final solvedLines = <(List<(int, int)>, Color)>[];
     var colorIndex = 0;
     for (final w in widget.level.words) {
       if (widget.foundWords.contains(w.word)) {
-        final wordColor = colorIndex == 0
-            ? palette.accent
-            : _wordPalette[colorIndex % _wordPalette.length];
+        final wordColor = _wordPalette[colorIndex % _wordPalette.length];
         colorIndex += 1;
         final cells = w.cells;
         solvedLines.add((cells, wordColor));
@@ -339,25 +310,39 @@ class _MatrixRibbonPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     for (final (line, color) in solvedLines) {
       if (line.length < 2) continue;
-      final solvedPaint = Paint()
-        ..color = color.withValues(alpha: 0.24)
-        ..strokeWidth = cellSize * 0.56
+      final solvedGlow = Paint()
+        ..color = color.withValues(alpha: 0.36)
+        ..strokeWidth = cellSize * 0.72
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5)
+        ..style = PaintingStyle.stroke;
+      final solvedCore = Paint()
+        ..color = color.withValues(alpha: 0.42)
+        ..strokeWidth = cellSize * 0.54
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
-      canvas.drawLine(_center(line.first), _center(line.last), solvedPaint);
+      final p1 = _center(line.first);
+      final p2 = _center(line.last);
+      canvas.drawLine(p1, p2, solvedGlow);
+      canvas.drawLine(p1, p2, solvedCore);
     }
 
     if (activePath.length >= 2) {
-      final activePaint = Paint()
-        ..color = activeColor
-        ..strokeWidth = cellSize * 0.62
+      final activeGlow = Paint()
+        ..color = activeColor.withValues(alpha: 0.55)
+        ..strokeWidth = cellSize * 0.76
+        ..strokeCap = StrokeCap.round
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7)
+        ..style = PaintingStyle.stroke;
+      final activeCore = Paint()
+        ..color = Colors.white.withValues(alpha: 0.48)
+        ..strokeWidth = cellSize * 0.48
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
-      canvas.drawLine(
-        _center(activePath.first),
-        _center(activePath.last),
-        activePaint,
-      );
+      final p1 = _center(activePath.first);
+      final p2 = _center(activePath.last);
+      canvas.drawLine(p1, p2, activeGlow);
+      canvas.drawLine(p1, p2, activeCore);
     }
   }
 
@@ -366,5 +351,49 @@ class _MatrixRibbonPainter extends CustomPainter {
     return !listEquals(oldDelegate.activePath, activePath) ||
         oldDelegate.solvedLines.length != solvedLines.length ||
         oldDelegate.cellSize != cellSize;
+  }
+}
+
+class _BoardGlassFrame extends StatelessWidget {
+  const _BoardGlassFrame({
+    required this.width,
+    required this.height,
+    required this.isComboHot,
+    required this.child,
+  });
+
+  final double width;
+  final double height;
+  final bool isComboHot;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 220),
+      width: width,
+      height: height,
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1B363E).withValues(alpha: 0.56),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: isComboHot
+              ? const Color(0xFFE7A84E)
+              : const Color(0xFFF6E2B3).withValues(alpha: 0.28),
+          width: isComboHot ? 2.2 : 1.4,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: isComboHot
+                ? const Color(0xFFE7A84E).withValues(alpha: 0.35)
+                : const Color(0xFF0E1F24).withValues(alpha: 0.50),
+            blurRadius: isComboHot ? 18 : 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: child,
+    );
   }
 }

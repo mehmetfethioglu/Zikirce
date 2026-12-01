@@ -37,6 +37,7 @@ final sessionControllerProvider = StateNotifierProvider.autoDispose
       dictionary: dictRepo,
       soundService: sound,
       enableTicker: true,
+      sessionKey: args.sessionKey,
     );
   },
 );
@@ -49,6 +50,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     SoundService soundService = const NoopSoundService(),
     this.enableTicker = true,
     int? quizSeed,
+    this.sessionKey,
   })  : _ref = parentRef,
         _dict = dictionary,
         _sound = soundService,
@@ -101,6 +103,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
   final DictionaryRepository _dict;
   final SoundService _sound;
   final Random _rng;
+  final String? sessionKey;
   final bool enableTicker;
 
   Timer? _ticker;
@@ -441,6 +444,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
       stars: stars,
       earnedCoins: earnedCoins,
       bestCombo: state.sessionBestCombo,
+      sessionKey: sessionKey,
     );
     _playSound(GameSound.victory);
     await _ref.read(progressControllerProvider.notifier).applyExternalProgress(updated);

@@ -52,3 +52,7 @@ cloud/cuhela-api/node_modules/
 cloud/cuhela-api/.wrangler/
 cloud/cuhela-api/dist/
 .wrangler/
+
+# TTS audition outputs
+tools/tts_audition_out/
+tools/tts_corpus_out/

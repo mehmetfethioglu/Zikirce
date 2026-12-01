@@ -7,6 +7,7 @@ Reads tools/source/risale_lugat.tsv.gz and tools/quotes_data.py to produce:
 
 from __future__ import annotations
 
+import argparse
 import gzip
 import hashlib
 import json
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
 from extra_o_entries import EXTRA_O_ENTRIES
+from inflection_fixes import apply_inflection_cleanup
 from quotes_data import CURATED_EXTRA_ENTRIES, PACKS, QUOTES
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -166,6 +168,9 @@ def load_dictionary() -> Dict[str, Tuple[str, str, str, int]]:
     for raw_key, (disp, clue, meaning) in merged_curated.items():
         key = tr_upper(raw_key)
         all_entries[key] = (disp, clue, meaning, 1)
+
+    cleanup_stats = apply_inflection_cleanup(all_entries, trim_clean)
+    print(f"Inflection cleanup: {cleanup_stats}")
 
     return all_entries
 
@@ -417,6 +422,14 @@ def verify_quote_levels(
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Build Lugat dictionary and optional quote levels")
+    parser.add_argument(
+        "--dict-only",
+        action="store_true",
+        help="Only regenerate assets/data/dictionary.tsv.gz without writing assets/data/levels.json",
+    )
+    args = parser.parse_args()
+
     all_entries = load_dictionary()
     print(f"Loaded dictionary entries={len(all_entries)}")
 
@@ -428,6 +441,9 @@ def main() -> None:
     if OLD_DICT_TSV.exists():
         OLD_DICT_TSV.unlink()
     print(f"Wrote dictionary.tsv.gz ({OUT_DICT_GZ.stat().st_size / (1024 * 1024):.2f} MB)")
+
+    if args.dict_only:
+        return
 
     levels, errors = generate_quote_levels(all_entries)
     if errors:

@@ -279,15 +279,15 @@ jobs:
           whatsnew_by_loc = {
               "tr": (
                   f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                  "• Yeni altın C amblemli paylaşım kartı stüdyosu ve eser paylaşımı.\n"
-                  "• Profil fotoğrafı seçimi, kaydırılabilir yuvarlak rozetler ve günlük sıralama.\n"
-                  "• Detaylı ayarlar ve Cühela Plus akçe/üyelik desteği."
+                  "• 3D izometrik ana sayfa ve yürüyen Talebe karakteriyle medrese girişi.\n"
+                  "• Kronolojik 23 tarihi medrese, özgün 3D mimariler ve izometrik oturum haritası.\n"
+                  "• Profilde gerçek zamanlı 3'lü podyum sıralaması ve varsayılan açık tema."
               ),
               "en-US": (
                   f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                  "• Redesigned quote share studio with the new golden C emblem.\n"
-                  "• Profile avatar picker, circular swipeable badges, and daily leaderboard.\n"
-                  "• Expanded settings and Cühela Plus support."
+                  "• 3D isometric home journey with animated Talebe explorer doorway entry.\n"
+                  "• 23 chronological historical Medreses with distinct 3D silhouettes & isometric sessions.\n"
+                  "• Real-player profile podium leaderboard and light theme default."
               ),
           }
 

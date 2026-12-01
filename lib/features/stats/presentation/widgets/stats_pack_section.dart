@@ -4,6 +4,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../../data/repositories/level_repository.dart';
+import '../../../lobby/domain/medrese_catalog.dart';
 import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 import '../../../session/presentation/screens/session_screen.dart';
 import 'level_browser_sheet.dart';
@@ -34,14 +35,15 @@ class StatsPackSection extends StatelessWidget {
         const SizedBox(height: 24),
         Text('Eser İlerlemesi', style: theme.textTheme.titleLarge),
         const SizedBox(height: 10),
-        for (final pack in packs) ...[
+        for (var i = 0; i < packs.length; i++) ...[
           _PackProgressTile(
-            pack: pack,
-            packLevels: levelRepo.levelsInPack(pack.id),
+            pack: packs[i],
+            spec: MedreseCatalog.forPack(packs[i], index: i),
+            packLevels: levelRepo.levelsInPack(packs[i].id),
             completedLevelIds: progress.completedLevelIds,
-            unlocked: progress.unlockedPackIds.contains(pack.id),
+            unlocked: progress.unlockedPackIds.contains(packs[i].id),
             palette: palette,
-            onTap: () => _openPackBrowser(context, pack),
+            onTap: () => _openPackBrowser(context, packs[i]),
           ),
           const SizedBox(height: 10),
         ],
@@ -86,6 +88,7 @@ class StatsPackSection extends StatelessWidget {
 class _PackProgressTile extends StatelessWidget {
   const _PackProgressTile({
     required this.pack,
+    required this.spec,
     required this.packLevels,
     required this.completedLevelIds,
     required this.unlocked,
@@ -94,6 +97,7 @@ class _PackProgressTile extends StatelessWidget {
   });
 
   final QuotePack pack;
+  final MedreseSpec spec;
   final List<PuzzleLevel> packLevels;
   final Set<int> completedLevelIds;
   final bool unlocked;
@@ -128,7 +132,7 @@ class _PackProgressTile extends StatelessWidget {
                   const SizedBox(width: 6),
                 ],
                 Expanded(
-                  child: Text(pack.title, style: theme.textTheme.titleMedium),
+                  child: Text(spec.name, style: theme.textTheme.titleMedium),
                 ),
                 Text(
                   unlocked ? '$done / $total' : '${pack.price} puan',

@@ -5,15 +5,17 @@ import 'package:lugat/app.dart';
 import 'package:lugat/core/providers/core_providers.dart';
 import 'package:lugat/core/services/profile_avatar_service.dart';
 import 'package:lugat/core/services/sound_service.dart';
-import 'package:lugat/data/services/cloud_sync_service.dart';
-import 'package:lugat/data/services/content_sync_service.dart';
 import 'package:lugat/core/utils/turkish_text.dart';
 import 'package:lugat/data/models/daily_challenge_models.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
 import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
+import 'package:lugat/data/services/cloud_sync_service.dart';
+import 'package:lugat/data/services/content_sync_service.dart';
 import 'package:lugat/features/daily_challenge/presentation/widgets/alphabet_wheel_widget.dart';
+import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
+import 'package:lugat/features/lobby/presentation/widgets/isometric_journey_world.dart';
 import 'package:lugat/features/monetization/services/cuhela_monetization_service.dart';
 import 'package:lugat/features/puzzle/presentation/widgets/letter_matrix_board.dart';
 import 'package:lugat/features/stats/presentation/screens/stats_screen.dart';
@@ -255,7 +257,7 @@ class _WidgetFakeDictRepo implements DictionaryRepository {
 
 void main() {
   testWidgets(
-      'App shows onboarding username gate, renders 2-tab Game Shell (Oyna & Profil), launches Session & 27-Soru, opens Atölye, Kelime Sandığım & simplified Ayarlar',
+      'App defaults to light theme, renders 2-tab shell (Oyna, Profil), walks into Karaviyyin Medresesi, launches Session & 27-Soru, opens Atölye & upgraded Profil leaderboard',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -283,31 +285,37 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Onboarding username screen appears on first launch
+    // Default theme is light
+    final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+    expect(app.themeMode, ThemeMode.light);
+
+    // Onboarding username gate
     expect(find.text('Oyuncu Adını Belirle'), findsOneWidget);
-    expect(find.text('Oyuna Başla'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Mektepli');
     await tester.tap(find.text('Oyuna Başla'));
     await tester.pumpAndSettle();
 
-    // 2-tab navigation bar: Oyna & Profil only
+    // 2-tab navigation bar only: Oyna & Profil (NO Liderlik tab)
     expect(find.text('Oyna'), findsOneWidget);
     expect(find.text('Profil'), findsOneWidget);
-    expect(find.text('Sözlük'), findsNothing);
-    expect(find.text('Atölye'), findsNothing);
+    expect(find.text('Liderlik'), findsNothing);
 
-    // Lobby Hero + Cühela brand + player greeting + Risale book + quote count chips
-    expect(find.bySemanticsLabel('cühela'), findsOneWidget);
-    expect(find.text('Hoş geldin, Mektepli'), findsOneWidget);
-    expect(find.textContaining('27 SORU'), findsOneWidget);
-    expect(find.text('Sözler').first, findsOneWidget);
-    expect(find.text('Oturumu Başlat (4 Vecize)'), findsOneWidget);
+    // 3D Isometric Home World displays historical Medreses
+    expect(find.byType(IsometricJourneyWorld), findsOneWidget);
+    expect(find.text('Karaviyyin Medresesi'), findsOneWidget);
+    expect(find.text('27 SORU'), findsOneWidget);
+
+    // Enter Karaviyyin Medresesi via character walk & Mario pipe-entry
+    await tester.tap(find.text('Karaviyyin Medresesi'));
+    await tester.pumpAndSettle();
+    expect(find.byType(MedreseSessionsScreen), findsOneWidget);
+
     await tester.tap(find.text('3'));
     await tester.pumpAndSettle();
-    expect(find.text('Oturumu Başlat (3 Vecize)'), findsOneWidget);
+    expect(find.text('Oturum #1 Başlat (3 Vecize)'), findsOneWidget);
 
-    // Launch Session -> Phase 1 board -> Phase 2 guess -> Exit back to Lobby
-    await tester.tap(find.text('Oturumu Başlat (3 Vecize)'));
+    // Launch Session -> Phase 1 -> Phase 2 -> Exit back
+    await tester.tap(find.text('Oturum #1 Başlat (3 Vecize)'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(LetterMatrixBoard), findsOneWidget);
@@ -322,15 +330,18 @@ void main() {
     await tester.tap(find.text('Çık'));
     await tester.pumpAndSettle();
 
-    // Launch 27 Harf, 27 Soru Daily Challenge -> Wheel renders -> Exit
-    await tester.tap(find.text('27 Soruya Başla'));
+    await tester.tap(find.byTooltip('Medreseden çık'));
+    await tester.pumpAndSettle();
+
+    // Launch 27-Soru Daily Challenge via HUD pill -> Exit
+    await tester.tap(find.text('27 SORU'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(AlphabetWheelWidget), findsOneWidget);
     await tester.tap(find.byTooltip('Meydan okumadan çık'));
     await tester.pumpAndSettle();
 
-    // Open Atölye & Mağaza via HUD coin pill, unlock Şuâlar (100 coins), return
+    // Open Atölye & Mağaza via HUD coin pill, unlock Yağıbasan Medresesi (100 coins), return
     await tester.tap(find.text('150'));
     await tester.pumpAndSettle();
     expect(find.text('Atölye & Mağaza'), findsOneWidget);
@@ -340,13 +351,12 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    // Switch to Profil tab: avatar, circular badges carousel, leaderboard, Kelime Sandığım & detailed Ayarlar
+    // Switch to Profil tab
     await tester.tap(find.text('Profil'));
     await tester.pumpAndSettle();
     expect(find.text('Mektepli'), findsOneWidget);
     expect(find.bySemanticsLabel('Profil fotoğrafını değiştir'), findsOneWidget);
     expect(find.byType(CircularBadgesCarousel), findsOneWidget);
-    expect(find.text('Başarımlar'), findsOneWidget);
 
     final profileScroll = find
         .descendant(
@@ -386,15 +396,6 @@ void main() {
     await tester.tap(find.byTooltip('Ayarlar'));
     await tester.pumpAndSettle();
     expect(find.text('Oyuncu Adı'), findsOneWidget);
-    expect(find.text('Cühela Plus'), findsOneWidget);
-    expect(find.text('Oynanış Tercihleri'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Gizlilik Politikası'),
-      150,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Gizlilik Politikası'), findsOneWidget);
-    expect(find.text('Destek & SSS'), findsOneWidget);
-    expect(find.text('Hakkında & Lisanslar'), findsNothing);
+    expect(find.text('Hesap & Bulut Yedeği'), findsOneWidget);
   });
 }

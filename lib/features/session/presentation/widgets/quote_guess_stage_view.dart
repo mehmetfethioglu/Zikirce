@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/game_ui_primitives.dart';
-import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 import '../../state/session_controller.dart';
 import '../../state/session_state.dart';
 import 'quote_guess_cards.dart';
+import 'session_arena_backdrop.dart';
+import 'session_power_orb.dart';
+import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 
 class QuoteGuessStageView extends StatelessWidget {
   const QuoteGuessStageView({
@@ -26,47 +26,52 @@ class QuoteGuessStageView extends StatelessWidget {
     final slot = state.session.quotes[qIdx];
     final activeBlank = state.currentBlankQuestion;
 
-    return Column(
-      children: [
-        _GuessHeader(
-          packTitle: state.session.pack.title,
-          qIdx: qIdx,
-          totalQuotes: totalQuotes,
-          onExitRequested: onExitRequested,
-        ),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
-            children: [
-              EditorialQuoteCard(
-                quote: slot.quote,
-                blanks: state.currentQuoteQuestions,
-                activeBlankIndex: state.currentBlankIndex,
-                onTapBlank: controller.selectBlank,
-              ),
-              const SizedBox(height: 16),
-              if (!state.isCurrentQuoteResolved && activeBlank != null)
-                _BlankQuestionSection(
-                  blank: activeBlank,
-                  showClue: state.showCluePeek,
-                  onToggleClue: controller.toggleCluePeek,
-                  onSubmitGuess: controller.submitBlankGuess,
-                )
-              else
-                QuoteSolvedBanner(
-                  quote: slot.quote,
-                  isLast: qIdx + 1 >= totalQuotes,
-                  onShare: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => QuoteShareStudioScreen(level: slot.quote),
-                    ),
+    return SessionArenaBackdrop(
+      child: SafeArea(
+        child: Column(
+          children: [
+            _GuessHeader(
+              packTitle: state.session.pack.title,
+              qIdx: qIdx,
+              totalQuotes: totalQuotes,
+              onExitRequested: onExitRequested,
+            ),
+            Expanded(
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
+                children: [
+                  EditorialQuoteCard(
+                    quote: slot.quote,
+                    blanks: state.currentQuoteQuestions,
+                    activeBlankIndex: state.currentBlankIndex,
+                    onTapBlank: controller.selectBlank,
                   ),
-                  onNext: controller.nextQuoteOrSummary,
-                ),
-            ],
-          ),
+                  const SizedBox(height: 16),
+                  if (!state.isCurrentQuoteResolved && activeBlank != null)
+                    _BlankQuestionSection(
+                      blank: activeBlank,
+                      showClue: state.showCluePeek,
+                      onToggleClue: controller.toggleCluePeek,
+                      onSubmitGuess: controller.submitBlankGuess,
+                    )
+                  else
+                    QuoteSolvedBanner(
+                      quote: slot.quote,
+                      isLast: qIdx + 1 >= totalQuotes,
+                      onShare: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) =>
+                              QuoteShareStudioScreen(level: slot.quote),
+                        ),
+                      ),
+                      onNext: controller.nextQuoteOrSummary,
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -86,43 +91,40 @@ class _GuessHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return CurvedArenaHeader(
-      padding: const EdgeInsets.fromLTRB(12, 8, 16, 20),
-      curveHeight: 16,
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
       child: Row(
         children: [
-          GameKeycapButton(
+          SessionHeaderOrb(
             onPressed: onExitRequested,
             icon: Icons.arrow_back_rounded,
             tooltip: 'Oturumdan çık',
-            size: 40,
           ),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
+                const Text(
                   'Vecize Tahmin Oyunu',
                   style: TextStyle(
-                    fontSize: 15.5,
+                    fontSize: 16,
                     fontWeight: FontWeight.w900,
-                    color: palette.inkOutline,
+                    color: Color(0xFFFFFDF8),
                   ),
                 ),
                 Text(
                   '$packTitle • ${qIdx + 1} / $totalQuotes vecize',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: palette.inkOutline.withValues(alpha: 0.78),
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFFF6E2B3),
                   ),
                 ),
               ],
             ),
           ),
-          _QuoteStepDots(total: totalQuotes, current: qIdx, palette: palette),
+          _QuoteStepDots(total: totalQuotes, current: qIdx),
         ],
       ),
     );
@@ -133,12 +135,10 @@ class _QuoteStepDots extends StatelessWidget {
   const _QuoteStepDots({
     required this.total,
     required this.current,
-    required this.palette,
   });
 
   final int total;
   final int current;
-  final AppPalette palette;
 
   @override
   Widget build(BuildContext context) {
@@ -153,7 +153,11 @@ class _QuoteStepDots extends StatelessWidget {
           height: 8,
           margin: const EdgeInsets.only(left: 4),
           decoration: BoxDecoration(
-            color: done || active ? palette.accent : palette.border,
+            color: done
+                ? const Color(0xFF3E8E7E)
+                : (active
+                    ? const Color(0xFFE7A84E)
+                    : const Color(0xFFF6E2B3).withValues(alpha: 0.28)),
             borderRadius: BorderRadius.circular(999),
           ),
         );
@@ -177,7 +181,6 @@ class _BlankQuestionSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -191,8 +194,8 @@ class _BlankQuestionSection extends StatelessWidget {
           'Boşluğa uygun kelimeyi seç:',
           style: TextStyle(
             fontSize: 13,
-            fontWeight: FontWeight.w700,
-            color: palette.inkMuted,
+            fontWeight: FontWeight.w800,
+            color: const Color(0xFFF6E2B3).withValues(alpha: 0.90),
           ),
         ),
         const SizedBox(height: 10),
@@ -232,13 +235,14 @@ class _BlankHintStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: palette.surfaceMuted,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.border),
+        color: const Color(0xFF1B363E).withValues(alpha: 0.84),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFFF6E2B3).withValues(alpha: 0.28),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -250,7 +254,9 @@ class _BlankHintStrip extends StatelessWidget {
                     ? Icons.verified_rounded
                     : Icons.menu_book_rounded,
                 size: 16,
-                color: blank.wasFoundOnBoard ? palette.accent : palette.warm,
+                color: blank.wasFoundOnBoard
+                    ? const Color(0xFF7BE0C3)
+                    : const Color(0xFFE7A84E),
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -258,16 +264,17 @@ class _BlankHintStrip extends StatelessWidget {
                   blank.wasFoundOnBoard
                       ? 'Bu kelimeyi tahtada buldun (${blank.display[0]}...)'
                       : 'Lügat ipucu ile doğru kelimeyi tahmin et',
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: palette.ink,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFFFFDF8),
                   ),
                 ),
               ),
               TextButton(
                 onPressed: onToggleClue,
                 style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFF6E2B3),
                   visualDensity: VisualDensity.compact,
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                 ),
@@ -282,7 +289,7 @@ class _BlankHintStrip extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13.5,
                 fontStyle: FontStyle.italic,
-                color: palette.inkMuted,
+                color: const Color(0xFFF6E2B3).withValues(alpha: 0.88),
               ),
             ),
           ],
@@ -305,30 +312,42 @@ class _OptionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
+    final gradient = isWrong
+        ? const [Color(0xFF203D46), Color(0xFF162E35)]
+        : (option.wasFoundOnBoard
+            ? const [Color(0xFFE6F7F2), Color(0xFFBFECE0)]
+            : const [Color(0xFFFFFDF8), Color(0xFFF6E2B3)]);
+    final bevelColor = isWrong
+        ? const Color(0xFF0E1F24)
+        : (option.wasFoundOnBoard
+            ? const Color(0xFF2C6B5E)
+            : const Color(0xFFC4A56A));
     final borderColor = isWrong
-        ? palette.coral.withValues(alpha: 0.45)
-        : palette.inkOutline;
+        ? const Color(0xFFD96C2C).withValues(alpha: 0.45)
+        : const Color(0xFFFFFDF8);
+
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
-          color: isWrong
-              ? palette.surfaceMuted
-              : (option.wasFoundOnBoard ? palette.accentSoft : palette.surface),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: gradient,
+          ),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
             color: borderColor,
-            width: isWrong ? 1.2 : 1.5,
+            width: isWrong ? 1.1 : 1.5,
           ),
           boxShadow: isWrong
               ? null
               : [
                   BoxShadow(
-                    color: borderColor.withValues(alpha: 0.75),
-                    offset: const Offset(0, 2.5),
+                    color: bevelColor,
+                    offset: const Offset(0, 3.5),
                     blurRadius: 0,
                   ),
                 ],
@@ -342,19 +361,21 @@ class _OptionTile extends StatelessWidget {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontSize: 15,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w900,
                 decoration: isWrong ? TextDecoration.lineThrough : null,
-                color: isWrong ? palette.inkMuted : palette.ink,
+                color: isWrong
+                    ? const Color(0xFFF6E2B3).withValues(alpha: 0.45)
+                    : const Color(0xFF1B363E),
               ),
             ),
             if (option.wasFoundOnBoard && !isWrong) ...[
               const SizedBox(height: 2),
-              Text(
+              const Text(
                 '✦ Tahtada bulundu',
                 style: TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: palette.accent,
+                  color: Color(0xFF274C56),
                 ),
               ),
             ],

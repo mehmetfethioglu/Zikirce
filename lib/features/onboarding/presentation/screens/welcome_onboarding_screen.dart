@@ -9,6 +9,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../../../stats/presentation/widgets/cloud_recovery_sheets.dart';
 
 class WelcomeOnboardingScreen extends ConsumerStatefulWidget {
   const WelcomeOnboardingScreen({super.key});
@@ -95,6 +96,8 @@ class _WelcomeOnboardingScreenState
                 },
                 onPickSuggestion: _pickSuggestion,
                 onSubmit: _submit,
+                onRestoreTap: () =>
+                    showRestoreAccountSheet(context, isOnboarding: true),
               ),
             ),
           ),
@@ -160,6 +163,7 @@ class _NicknameFormCard extends StatelessWidget {
     required this.onChanged,
     required this.onPickSuggestion,
     required this.onSubmit,
+    required this.onRestoreTap,
   });
 
   final TextEditingController controller;
@@ -169,6 +173,7 @@ class _NicknameFormCard extends StatelessWidget {
   final VoidCallback onChanged;
   final void Function(String name) onPickSuggestion;
   final VoidCallback onSubmit;
+  final VoidCallback onRestoreTap;
 
   @override
   Widget build(BuildContext context) {
@@ -217,6 +222,12 @@ class _NicknameFormCard extends StatelessWidget {
           icon: Icons.play_arrow_rounded,
           label: submitting ? 'Hazırlanıyor...' : 'Oyuna Başla',
           onPressed: submitting ? null : onSubmit,
+        ),
+        const SizedBox(height: 10),
+        TextButton.icon(
+          onPressed: submitting ? null : onRestoreTap,
+          icon: const Icon(Icons.restore_rounded, size: 19),
+          label: const Text('Daha önce oynadın mı? Yedeği Geri Yükle'),
         ),
       ],
     );

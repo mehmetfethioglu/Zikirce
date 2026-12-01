@@ -26,20 +26,32 @@ class EditorialQuoteCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: const Color(0xFFFFFDF7),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: palette.border),
+        border: Border.all(color: Colors.white, width: 1.5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0xFFC4A56A),
+            offset: Offset(0, 4),
+            blurRadius: 0,
+          ),
+          BoxShadow(
+            color: Color(0x380E1F24),
+            offset: Offset(0, 10),
+            blurRadius: 18,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           RichText(
             text: TextSpan(
-              style: TextStyle(
+              style: const TextStyle(
                 fontFamily: AppTheme.serifFamily,
                 fontSize: 19,
                 height: 1.6,
-                color: palette.ink,
+                color: Color(0xFF1B1917),
               ),
               children: [
                 for (final seg in segments)
@@ -140,27 +152,37 @@ class QuoteSolvedBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: palette.accentSoft,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: palette.accent.withValues(alpha: 0.3)),
+        color: const Color(0xFF1B4540).withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFF3E8E7E), width: 1.5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x450E1F24),
+            offset: Offset(0, 4),
+            blurRadius: 12,
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          const Row(
             children: [
-              Icon(Icons.check_circle_rounded, color: palette.accent, size: 20),
-              const SizedBox(width: 8),
+              Icon(
+                Icons.check_circle_rounded,
+                color: Color(0xFFF6E2B3),
+                size: 20,
+              ),
+              SizedBox(width: 8),
               Text(
                 'Vecize Tamamlandı',
                 style: TextStyle(
                   fontSize: 14.5,
-                  fontWeight: FontWeight.w800,
-                  color: palette.accent,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFFF6E2B3),
                 ),
               ),
             ],
@@ -170,6 +192,12 @@ class QuoteSolvedBanner extends StatelessWidget {
             children: [
               OutlinedButton.icon(
                 onPressed: onShare,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFFF6E2B3),
+                  side: BorderSide(
+                    color: const Color(0xFFF6E2B3).withValues(alpha: 0.55),
+                  ),
+                ),
                 icon: const Icon(Icons.share_rounded, size: 17),
                 label: const Text('Kart Oluştur'),
               ),
@@ -177,6 +205,10 @@ class QuoteSolvedBanner extends StatelessWidget {
               Expanded(
                 child: FilledButton.icon(
                   onPressed: onNext,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF3E8E7E),
+                    foregroundColor: Colors.white,
+                  ),
                   icon: Icon(
                     isLast
                         ? Icons.emoji_events_rounded

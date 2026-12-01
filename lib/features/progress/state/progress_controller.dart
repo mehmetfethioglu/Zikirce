@@ -13,6 +13,7 @@ import '../../../data/repositories/dictionary_repository.dart';
 import '../../../data/repositories/level_repository.dart';
 import '../../../data/repositories/progress_repository.dart';
 import '../../puzzle/state/daily_quest_model.dart';
+import 'retention_engine.dart';
 
 @immutable
 class ProgressState {
@@ -221,6 +222,8 @@ class ProgressController extends StateNotifier<ProgressState> {
       ShopCategory.shareTheme => progress.copyWith(selectedShareThemeId: itemId),
       ShopCategory.boardTheme => progress.copyWith(selectedBoardThemeId: itemId),
       ShopCategory.sealBadge => progress.copyWith(selectedSealId: itemId),
+      ShopCategory.companionAccessory =>
+        progress.copyWith(selectedCompanionAccessoryId: itemId),
       ShopCategory.quotePack || ShopCategory.streakFreeze => progress,
     };
   }
@@ -275,6 +278,62 @@ class ProgressController extends StateNotifier<ProgressState> {
     final updated = state.progress.copyWith(autoMeaningEcho: enabled);
     state = state.copyWith(progress: updated);
     await _progressRepo.saveProgress(updated);
+  }
+
+  Future<DailyChestReward?> claimDailyChest() async {
+    final todayKey = TurkishText.dateKey(DateTime.now());
+    final res = RetentionEngine.claimDailyChest(state.progress, todayKey);
+    if (res == null) return null;
+    final (updated, reward) = res;
+    _playSound(GameSound.victory);
+    state = state.copyWith(progress: updated);
+    await _progressRepo.saveProgress(updated);
+    return reward;
+  }
+
+  Future<void> completeDailySingleQuote({
+    required Set<String> solvedWordKeys,
+    int rewardCoins = 30,
+  }) async {
+    final todayKey = TurkishText.dateKey(DateTime.now());
+    var updated = _normalizeDailyQuests(state.progress, todayKey);
+    updated = RetentionEngine.completeDailySingleQuote(
+      progress: updated,
+      todayKey: todayKey,
+      solvedWordKeys: solvedWordKeys,
+      rewardCoins: rewardCoins,
+    );
+    updated = _claimCompletedQuests(updated, todayKey);
+    _playSound(GameSound.victory);
+    state = state.copyWith(progress: updated);
+    await _progressRepo.saveProgress(updated);
+  }
+
+  Future<void> setDailyReminder({bool? enabled, int? hour}) async {
+    final updated = state.progress.copyWith(
+      dailyReminderEnabled: enabled ?? state.progress.dailyReminderEnabled,
+      dailyReminderHour: (hour ?? state.progress.dailyReminderHour).clamp(0, 23),
+    );
+    state = state.copyWith(progress: updated);
+    await _progressRepo.saveProgress(updated);
+  }
+
+  Future<bool> claimWeeklyLeagueBonus({
+    required String weekKey,
+    required int rewardCoins,
+  }) async {
+    if (rewardCoins <= 0 ||
+        state.progress.lastClaimedLeagueWeekKey == weekKey) {
+      return false;
+    }
+    final updated = state.progress.copyWith(
+      coins: state.progress.coins + rewardCoins,
+      lastClaimedLeagueWeekKey: weekKey,
+    );
+    _playSound(GameSound.victory);
+    state = state.copyWith(progress: updated);
+    await _progressRepo.saveProgress(updated);
+    return true;
   }
 
   Future<void> grantPurchasedCoins(int amount) async {

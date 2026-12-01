@@ -142,3 +142,121 @@ class DailyLeaderboardSummary {
   final int? playerScore;
   final List<LeaderboardEntry> topEntries;
 }
+
+enum AuthProviderType {
+  google('google', 'Google'),
+  apple('apple', 'Apple');
+
+  const AuthProviderType(this.apiName, this.displayLabel);
+
+  final String apiName;
+  final String displayLabel;
+
+  static AuthProviderType? fromApiName(String? raw) {
+    return switch (raw) {
+      'google' => AuthProviderType.google,
+      'apple' => AuthProviderType.apple,
+      _ => null,
+    };
+  }
+}
+
+@immutable
+class LinkedAuthProvider {
+  const LinkedAuthProvider({
+    required this.provider,
+    this.emailHint,
+    this.linkedAtMs,
+  });
+
+  factory LinkedAuthProvider.fromJson(Map<String, dynamic> json) {
+    final provider = AuthProviderType.fromApiName(json['provider'] as String?) ??
+        AuthProviderType.google;
+    return LinkedAuthProvider(
+      provider: provider,
+      emailHint: json['emailHint'] as String?,
+      linkedAtMs: (json['linkedAt'] as num?)?.toInt(),
+    );
+  }
+
+  final AuthProviderType provider;
+  final String? emailHint;
+  final int? linkedAtMs;
+}
+
+@immutable
+class CloudAccountStatus {
+  const CloudAccountStatus({
+    this.linkedProviders = const [],
+    this.hasRecoveryCode = false,
+  });
+
+  factory CloudAccountStatus.fromJson(Map<String, dynamic> json) {
+    final rawList = (json['linkedProviders'] as List<dynamic>?) ?? const [];
+    return CloudAccountStatus(
+      linkedProviders: List<LinkedAuthProvider>.unmodifiable(
+        rawList
+            .whereType<Map<String, dynamic>>()
+            .map(LinkedAuthProvider.fromJson),
+      ),
+      hasRecoveryCode: (json['hasRecoveryCode'] as bool?) ?? false,
+    );
+  }
+
+  final List<LinkedAuthProvider> linkedProviders;
+  final bool hasRecoveryCode;
+
+  bool isLinked(AuthProviderType provider) =>
+      linkedProviders.any((item) => item.provider == provider);
+
+  String? hintFor(AuthProviderType provider) {
+    for (final item in linkedProviders) {
+      if (item.provider == provider) return item.emailHint;
+    }
+    return null;
+  }
+}
+
+enum CloudAuthActionStatus {
+  linked,
+  restored,
+  cancelled,
+  notConfigured,
+  error,
+}
+
+@immutable
+class CloudAuthResult {
+  const CloudAuthResult({
+    required this.status,
+    this.message,
+    this.provider,
+    this.emailHint,
+    this.restoredNickname,
+    this.restoredProgressJson,
+    this.linkedProviders = const [],
+  });
+
+  final CloudAuthActionStatus status;
+  final String? message;
+  final AuthProviderType? provider;
+  final String? emailHint;
+  final String? restoredNickname;
+  final Map<String, dynamic>? restoredProgressJson;
+  final List<LinkedAuthProvider> linkedProviders;
+}
+
+@immutable
+class RecoveryCodeResult {
+  const RecoveryCodeResult({
+    this.recoveryCode,
+    this.createdAtMs,
+    this.message,
+  });
+
+  bool get isSuccess => recoveryCode != null && recoveryCode!.isNotEmpty;
+
+  final String? recoveryCode;
+  final int? createdAtMs;
+  final String? message;
+}

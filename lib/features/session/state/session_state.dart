@@ -88,12 +88,14 @@ class SessionLaunchArgs {
     required this.packId,
     this.quoteCount = 4,
     this.anchorQuoteId,
+    this.sessionKey,
     this.seed,
   });
 
   final String packId;
   final int quoteCount;
   final int? anchorQuoteId;
+  final String? sessionKey;
   final int? seed;
 
   @override
@@ -102,11 +104,13 @@ class SessionLaunchArgs {
         other.packId == packId &&
         other.quoteCount == quoteCount &&
         other.anchorQuoteId == anchorQuoteId &&
+        other.sessionKey == sessionKey &&
         other.seed == seed;
   }
 
   @override
-  int get hashCode => Object.hash(packId, quoteCount, anchorQuoteId, seed);
+  int get hashCode =>
+      Object.hash(packId, quoteCount, anchorQuoteId, sessionKey, seed);
 }
 
 @immutable

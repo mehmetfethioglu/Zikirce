@@ -9,9 +9,12 @@ import '../../data/models/cloud_models.dart';
 import '../../data/repositories/dictionary_repository.dart';
 import '../../data/repositories/level_repository.dart';
 import '../../data/repositories/progress_repository.dart';
+import '../../data/services/cloud_account_service.dart';
 import '../../data/services/cloud_sync_service.dart';
 import '../../data/services/content_sync_service.dart';
 import '../../data/services/daily_challenge_generator.dart';
+import '../../data/services/http_cloud_account_service.dart';
+import '../../data/services/oauth_token_provider.dart';
 import '../../data/services/session_board_generator.dart';
 import '../../features/monetization/services/cuhela_monetization_service.dart';
 import '../services/profile_avatar_service.dart';
@@ -43,6 +46,24 @@ final cloudSyncServiceProvider = Provider<CloudSyncService>((ref) {
   return HttpCloudSyncService(
     sharedPreferences: ref.watch(sharedPreferencesProvider),
     httpClient: ref.watch(httpClientProvider),
+    cloudConfig: CloudConfig.production,
+  );
+});
+
+final oauthTokenProvider = Provider<OAuthTokenProvider>((ref) {
+  return DeviceOAuthTokenProvider(cloudConfig: CloudConfig.production);
+});
+
+final cloudAccountServiceProvider = Provider<CloudAccountService>((ref) {
+  final cloudSync = ref.watch(cloudSyncServiceProvider);
+  if (!cloudSync.isEnabled) {
+    return const NoopCloudAccountService();
+  }
+  return HttpCloudAccountService(
+    sharedPreferences: ref.watch(sharedPreferencesProvider),
+    httpClient: ref.watch(httpClientProvider),
+    cloudSyncService: cloudSync,
+    oauthTokenProvider: ref.watch(oauthTokenProvider),
     cloudConfig: CloudConfig.production,
   );
 });

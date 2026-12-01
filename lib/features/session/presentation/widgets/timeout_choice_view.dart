@@ -29,10 +29,12 @@ class TimeoutChoiceView extends ConsumerWidget {
     final cost = state.nextExtensionCost;
     final canAfford = coins >= cost;
 
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
-        child: Column(
+    return ColoredBox(
+      color: palette.canvas,
+      child: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(24, 24, 24, 28),
+          child: Column(
           children: [
             const Spacer(),
             _TimeoutEmblem(dangerColor: palette.danger),
@@ -71,6 +73,7 @@ class TimeoutChoiceView extends ConsumerWidget {
           ],
         ),
       ),
+    ),
     );
   }
 

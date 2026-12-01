@@ -28,6 +28,19 @@
 	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>GIDClientID</key>
+	<string>896895765486-2nni4tg6jaoqk2p4fmamnni5hi4tld2f.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.896895765486-2nni4tg6jaoqk2p4fmamnni5hi4tld2f</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Profil fotoğrafı seçmek için fotoğraf arşivinize erişim gerekir.</string>
 	<key>NSCameraUsageDescription</key>
