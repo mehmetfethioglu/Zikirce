@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../domain/medrese_catalog.dart';
@@ -93,33 +94,26 @@ Future<void> showLockedMedreseSheet({
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final canAfford = playerCoins >= pack.price;
 
-  return showModalBottomSheet<void>(
+  return showModernPopup<void>(
     context: context,
-    backgroundColor: Colors.transparent,
     builder: (ctx) => Container(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        14,
-        20,
-        20 + MediaQuery.paddingOf(ctx).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-        border: Border(top: BorderSide(color: palette.border, width: 1.5)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: palette.border, width: 1.5),
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 38,
-            height: 4,
-            decoration: BoxDecoration(
-              color: palette.border,
-              borderRadius: BorderRadius.circular(999),
+          Align(
+            alignment: Alignment.centerRight,
+            child: IconButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+              visualDensity: VisualDensity.compact,
             ),
           ),
-          const SizedBox(height: 14),
           SizedBox(
             width: 112,
             height: 108,

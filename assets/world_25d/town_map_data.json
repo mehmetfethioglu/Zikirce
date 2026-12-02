@@ -1,0 +1,806 @@
+{
+  "mapAsset": "assets/world_25d/town_map.webp",
+  "mapWidth": 1080,
+  "mapHeight": 2160,
+  "halilHeightNorm": 0.01098,
+  "halil": {
+    "walkAsset": "assets/world_25d/halil_walk_sheet.webp",
+    "idleAsset": "assets/world_25d/halil_idle_sheet.webp",
+    "frameWidth": 160,
+    "frameHeight": 160,
+    "walkFrames": 8,
+    "idleFrames": 4,
+    "directions": 5,
+    "anchorX": 0.5,
+    "anchorY": 0.79263
+  },
+  "occluders": [
+    {
+      "id": "kumbet_l1",
+      "asset": "assets/world_25d/occluder_kumbet_l1.webp",
+      "u0": 0.10103,
+      "v0": 0.73174,
+      "u1": 0.39897,
+      "v1": 0.88545,
+      "sortV": 0.83422
+    },
+    {
+      "id": "kumbet_l2",
+      "asset": "assets/world_25d/occluder_kumbet_l2.webp",
+      "u0": 0.10122,
+      "v0": 0.57931,
+      "u1": 0.383,
+      "v1": 0.72784,
+      "sortV": 0.67856
+    },
+    {
+      "id": "kumbet_r1",
+      "asset": "assets/world_25d/occluder_kumbet_r1.webp",
+      "u0": 0.58885,
+      "v0": 0.65744,
+      "u1": 0.89536,
+      "v1": 0.81478,
+      "sortV": 0.76238
+    },
+    {
+      "id": "kumbet_r2",
+      "asset": "assets/world_25d/occluder_kumbet_r2.webp",
+      "u0": 0.60303,
+      "v0": 0.50059,
+      "u1": 0.89697,
+      "v1": 0.65362,
+      "sortV": 0.60273
+    },
+    {
+      "id": "balikligol",
+      "asset": "assets/world_25d/occluder_balikligol.webp",
+      "u0": 0.23205,
+      "v0": 0.37698,
+      "u1": 0.65216,
+      "v1": 0.58098,
+      "sortV": 0.51093
+    }
+  ],
+  "nodes": [
+    {
+      "id": "road_0",
+      "u": 0.5,
+      "v": 0.96246
+    },
+    {
+      "id": "road_1",
+      "u": 0.46974,
+      "v": 0.93253
+    },
+    {
+      "id": "road_2",
+      "u": 0.43684,
+      "v": 0.89461
+    },
+    {
+      "id": "road_3",
+      "u": 0.41645,
+      "v": 0.86093
+    },
+    {
+      "id": "road_4",
+      "u": 0.41579,
+      "v": 0.83075
+    },
+    {
+      "id": "road_5",
+      "u": 0.45689,
+      "v": 0.80905
+    },
+    {
+      "id": "road_6",
+      "u": 0.51053,
+      "v": 0.79084
+    },
+    {
+      "id": "road_7",
+      "u": 0.55789,
+      "v": 0.77313
+    },
+    {
+      "id": "road_8",
+      "u": 0.58947,
+      "v": 0.75492
+    },
+    {
+      "id": "road_9",
+      "u": 0.58782,
+      "v": 0.73321
+    },
+    {
+      "id": "road_10",
+      "u": 0.55789,
+      "v": 0.71101
+    },
+    {
+      "id": "road_11",
+      "u": 0.48026,
+      "v": 0.69106
+    },
+    {
+      "id": "road_12",
+      "u": 0.41053,
+      "v": 0.6711
+    },
+    {
+      "id": "road_13",
+      "u": 0.40758,
+      "v": 0.6489
+    },
+    {
+      "id": "road_14",
+      "u": 0.44211,
+      "v": 0.6272
+    },
+    {
+      "id": "road_15",
+      "u": 0.52105,
+      "v": 0.60973
+    },
+    {
+      "id": "road_16",
+      "u": 0.59474,
+      "v": 0.59128
+    },
+    {
+      "id": "road_17",
+      "u": 0.60132,
+      "v": 0.56633
+    },
+    {
+      "id": "road_18",
+      "u": 0.58421,
+      "v": 0.53939
+    },
+    {
+      "id": "road_19",
+      "u": 0.56118,
+      "v": 0.51345
+    },
+    {
+      "id": "road_20",
+      "u": 0.54737,
+      "v": 0.4875
+    },
+    {
+      "id": "road_21",
+      "u": 0.58453,
+      "v": 0.46031
+    },
+    {
+      "id": "road_22",
+      "u": 0.61053,
+      "v": 0.43562
+    },
+    {
+      "id": "road_23",
+      "u": 0.55626,
+      "v": 0.41815
+    },
+    {
+      "id": "road_24",
+      "u": 0.48421,
+      "v": 0.40369
+    },
+    {
+      "id": "road_25",
+      "u": 0.43487,
+      "v": 0.39021
+    },
+    {
+      "id": "road_26",
+      "u": 0.40526,
+      "v": 0.37575
+    },
+    {
+      "id": "road_27",
+      "u": 0.40626,
+      "v": 0.35579
+    },
+    {
+      "id": "road_28",
+      "u": 0.43684,
+      "v": 0.33584
+    },
+    {
+      "id": "road_29",
+      "u": 0.52139,
+      "v": 0.32137
+    },
+    {
+      "id": "road_30",
+      "u": 0.59474,
+      "v": 0.3079
+    },
+    {
+      "id": "road_31",
+      "u": 0.58289,
+      "v": 0.29168
+    },
+    {
+      "id": "road_32",
+      "u": 0.53684,
+      "v": 0.27597
+    },
+    {
+      "id": "road_33",
+      "u": 0.46842,
+      "v": 0.26399
+    },
+    {
+      "id": "road_34",
+      "u": 0.42105,
+      "v": 0.25202
+    },
+    {
+      "id": "road_35",
+      "u": 0.46908,
+      "v": 0.23455
+    },
+    {
+      "id": "road_36",
+      "u": 0.53158,
+      "v": 0.22009
+    },
+    {
+      "id": "door_kumbet_l1",
+      "u": 0.313,
+      "v": 0.83229
+    },
+    {
+      "id": "door_kumbet_r1",
+      "u": 0.68411,
+      "v": 0.75893
+    },
+    {
+      "id": "door_kumbet_l2",
+      "u": 0.30611,
+      "v": 0.67511
+    },
+    {
+      "id": "door_kumbet_r2",
+      "u": 0.691,
+      "v": 0.59776
+    },
+    {
+      "id": "door_kumbet_r3",
+      "u": 0.70516,
+      "v": 0.43715
+    },
+    {
+      "id": "door_cami",
+      "u": 0.56421,
+      "v": 0.20182
+    },
+    {
+      "id": "door_harrankulliye",
+      "u": 0.309,
+      "v": 0.37481
+    },
+    {
+      "id": "door_rasathane",
+      "u": 0.31337,
+      "v": 0.2486
+    },
+    {
+      "id": "door_balikligol",
+      "u": 0.49411,
+      "v": 0.51749
+    },
+    {
+      "id": "door_gobeklitepe",
+      "u": 0.69916,
+      "v": 0.30943
+    }
+  ],
+  "edges": [
+    [
+      "road_0",
+      "road_1"
+    ],
+    [
+      "road_1",
+      "road_2"
+    ],
+    [
+      "road_2",
+      "road_3"
+    ],
+    [
+      "road_3",
+      "road_4"
+    ],
+    [
+      "road_4",
+      "road_5"
+    ],
+    [
+      "road_5",
+      "road_6"
+    ],
+    [
+      "road_6",
+      "road_7"
+    ],
+    [
+      "road_7",
+      "road_8"
+    ],
+    [
+      "road_8",
+      "road_9"
+    ],
+    [
+      "road_9",
+      "road_10"
+    ],
+    [
+      "road_10",
+      "road_11"
+    ],
+    [
+      "road_11",
+      "road_12"
+    ],
+    [
+      "road_12",
+      "road_13"
+    ],
+    [
+      "road_13",
+      "road_14"
+    ],
+    [
+      "road_14",
+      "road_15"
+    ],
+    [
+      "road_15",
+      "road_16"
+    ],
+    [
+      "road_16",
+      "road_17"
+    ],
+    [
+      "road_17",
+      "road_18"
+    ],
+    [
+      "road_18",
+      "road_19"
+    ],
+    [
+      "road_19",
+      "road_20"
+    ],
+    [
+      "road_20",
+      "road_21"
+    ],
+    [
+      "road_21",
+      "road_22"
+    ],
+    [
+      "road_22",
+      "road_23"
+    ],
+    [
+      "road_23",
+      "road_24"
+    ],
+    [
+      "road_24",
+      "road_25"
+    ],
+    [
+      "road_25",
+      "road_26"
+    ],
+    [
+      "road_26",
+      "road_27"
+    ],
+    [
+      "road_27",
+      "road_28"
+    ],
+    [
+      "road_28",
+      "road_29"
+    ],
+    [
+      "road_29",
+      "road_30"
+    ],
+    [
+      "road_30",
+      "road_31"
+    ],
+    [
+      "road_31",
+      "road_32"
+    ],
+    [
+      "road_32",
+      "road_33"
+    ],
+    [
+      "road_33",
+      "road_34"
+    ],
+    [
+      "road_34",
+      "road_35"
+    ],
+    [
+      "road_35",
+      "road_36"
+    ],
+    [
+      "door_kumbet_l1",
+      "road_4"
+    ],
+    [
+      "door_kumbet_r1",
+      "road_8"
+    ],
+    [
+      "door_kumbet_l2",
+      "road_12"
+    ],
+    [
+      "door_kumbet_r2",
+      "road_16"
+    ],
+    [
+      "door_kumbet_r3",
+      "road_22"
+    ],
+    [
+      "door_cami",
+      "road_36"
+    ],
+    [
+      "door_harrankulliye",
+      "road_26"
+    ],
+    [
+      "door_rasathane",
+      "road_34"
+    ],
+    [
+      "door_balikligol",
+      "road_18"
+    ],
+    [
+      "door_gobeklitepe",
+      "road_30"
+    ]
+  ],
+  "buildings": [
+    {
+      "id": "kumbet_l1_d1",
+      "doorNodeId": "door_kumbet_l1",
+      "doorU": 0.313,
+      "doorV": 0.83229,
+      "baseU": 0.27777,
+      "baseV": 0.79745,
+      "labelU": 0.27777,
+      "labelV": 0.79745,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l1"
+    },
+    {
+      "id": "kumbet_l1_d2",
+      "doorNodeId": "door_kumbet_l1",
+      "doorU": 0.313,
+      "doorV": 0.83229,
+      "baseU": 0.20765,
+      "baseV": 0.80611,
+      "labelU": 0.20765,
+      "labelV": 0.80611,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l1"
+    },
+    {
+      "id": "kumbet_l1_d3",
+      "doorNodeId": "door_kumbet_l1",
+      "doorU": 0.313,
+      "doorV": 0.83229,
+      "baseU": 0.20465,
+      "baseV": 0.79373,
+      "labelU": 0.20465,
+      "labelV": 0.79373,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l1"
+    },
+    {
+      "id": "kumbet_l1_d4",
+      "doorNodeId": "door_kumbet_l1",
+      "doorU": 0.313,
+      "doorV": 0.83229,
+      "baseU": 0.27059,
+      "baseV": 0.78702,
+      "labelU": 0.27059,
+      "labelV": 0.78702,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l1"
+    },
+    {
+      "id": "kumbet_r1_d1",
+      "doorNodeId": "door_kumbet_r1",
+      "doorU": 0.68411,
+      "doorV": 0.75893,
+      "baseU": 0.76622,
+      "baseV": 0.72934,
+      "labelU": 0.76622,
+      "labelV": 0.72934,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r1"
+    },
+    {
+      "id": "kumbet_r1_d2",
+      "doorNodeId": "door_kumbet_r1",
+      "doorU": 0.68411,
+      "doorV": 0.75893,
+      "baseU": 0.72622,
+      "baseV": 0.72906,
+      "labelU": 0.72622,
+      "labelV": 0.72906,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r1"
+    },
+    {
+      "id": "kumbet_r1_d3",
+      "doorNodeId": "door_kumbet_r1",
+      "doorU": 0.68411,
+      "doorV": 0.75893,
+      "baseU": 0.71018,
+      "baseV": 0.71433,
+      "labelU": 0.71018,
+      "labelV": 0.71433,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r1"
+    },
+    {
+      "id": "kumbet_r1_d4",
+      "doorNodeId": "door_kumbet_r1",
+      "doorU": 0.68411,
+      "doorV": 0.75893,
+      "baseU": 0.78322,
+      "baseV": 0.71912,
+      "labelU": 0.78322,
+      "labelV": 0.71912,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r1"
+    },
+    {
+      "id": "kumbet_l2_d1",
+      "doorNodeId": "door_kumbet_l2",
+      "doorU": 0.30611,
+      "doorV": 0.67511,
+      "baseU": 0.2679,
+      "baseV": 0.64315,
+      "labelU": 0.2679,
+      "labelV": 0.64315,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l2"
+    },
+    {
+      "id": "kumbet_l2_d2",
+      "doorNodeId": "door_kumbet_l2",
+      "doorU": 0.30611,
+      "doorV": 0.67511,
+      "baseU": 0.19795,
+      "baseV": 0.64931,
+      "labelU": 0.19795,
+      "labelV": 0.64931,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l2"
+    },
+    {
+      "id": "kumbet_l2_d3",
+      "doorNodeId": "door_kumbet_l2",
+      "doorU": 0.30611,
+      "doorV": 0.67511,
+      "baseU": 0.19162,
+      "baseV": 0.63974,
+      "labelU": 0.19162,
+      "labelV": 0.63974,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l2"
+    },
+    {
+      "id": "kumbet_l2_d4",
+      "doorNodeId": "door_kumbet_l2",
+      "doorU": 0.30611,
+      "doorV": 0.67511,
+      "baseU": 0.26122,
+      "baseV": 0.63229,
+      "labelU": 0.26122,
+      "labelV": 0.63229,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_l2"
+    },
+    {
+      "id": "kumbet_r2_d1",
+      "doorNodeId": "door_kumbet_r2",
+      "doorU": 0.691,
+      "doorV": 0.59776,
+      "baseU": 0.77067,
+      "baseV": 0.56994,
+      "labelU": 0.77067,
+      "labelV": 0.56994,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r2"
+    },
+    {
+      "id": "kumbet_r2_d2",
+      "doorNodeId": "door_kumbet_r2",
+      "doorU": 0.691,
+      "doorV": 0.59776,
+      "baseU": 0.73653,
+      "baseV": 0.57039,
+      "labelU": 0.73653,
+      "labelV": 0.57039,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r2"
+    },
+    {
+      "id": "kumbet_r2_d3",
+      "doorNodeId": "door_kumbet_r2",
+      "doorU": 0.691,
+      "doorV": 0.59776,
+      "baseU": 0.71661,
+      "baseV": 0.55664,
+      "labelU": 0.71661,
+      "labelV": 0.55664,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r2"
+    },
+    {
+      "id": "kumbet_r2_d4",
+      "doorNodeId": "door_kumbet_r2",
+      "doorU": 0.691,
+      "doorV": 0.59776,
+      "baseU": 0.79278,
+      "baseV": 0.56127,
+      "labelU": 0.79278,
+      "labelV": 0.56127,
+      "kind": "medrese",
+      "hitRadius": 0.032,
+      "occluderId": "kumbet_r2"
+    },
+    {
+      "id": "kumbet_r3_d1",
+      "doorNodeId": "door_kumbet_r3",
+      "doorU": 0.70516,
+      "doorV": 0.43715,
+      "baseU": 0.7823,
+      "baseV": 0.40759,
+      "labelU": 0.7823,
+      "labelV": 0.40759,
+      "kind": "medrese",
+      "hitRadius": 0.032
+    },
+    {
+      "id": "kumbet_r3_d2",
+      "doorNodeId": "door_kumbet_r3",
+      "doorU": 0.70516,
+      "doorV": 0.43715,
+      "baseU": 0.7513,
+      "baseV": 0.40843,
+      "labelU": 0.7513,
+      "labelV": 0.40843,
+      "kind": "medrese",
+      "hitRadius": 0.032
+    },
+    {
+      "id": "kumbet_r3_d3",
+      "doorNodeId": "door_kumbet_r3",
+      "doorU": 0.70516,
+      "doorV": 0.43715,
+      "baseU": 0.72953,
+      "baseV": 0.39608,
+      "labelU": 0.72953,
+      "labelV": 0.39608,
+      "kind": "medrese",
+      "hitRadius": 0.032
+    },
+    {
+      "id": "kumbet_r3_d4",
+      "doorNodeId": "door_kumbet_r3",
+      "doorU": 0.70516,
+      "doorV": 0.43715,
+      "baseU": 0.81319,
+      "baseV": 0.40142,
+      "labelU": 0.81319,
+      "labelV": 0.40142,
+      "kind": "medrese",
+      "hitRadius": 0.032
+    },
+    {
+      "id": "cami",
+      "doorNodeId": "door_cami",
+      "doorU": 0.56421,
+      "doorV": 0.20182,
+      "baseU": 0.58421,
+      "baseV": 0.14922,
+      "labelU": 0.58421,
+      "labelV": 0.06419,
+      "kind": "medrese",
+      "hitRadius": 0.088
+    },
+    {
+      "id": "harrankulliye",
+      "doorNodeId": "door_harrankulliye",
+      "doorU": 0.309,
+      "doorV": 0.37481,
+      "baseU": 0.25,
+      "baseV": 0.33812,
+      "labelU": 0.25,
+      "labelV": 0.26293,
+      "kind": "medrese",
+      "hitRadius": 0.088
+    },
+    {
+      "id": "rasathane",
+      "doorNodeId": "door_rasathane",
+      "doorU": 0.31337,
+      "doorV": 0.2486,
+      "baseU": 0.24737,
+      "baseV": 0.21092,
+      "labelU": 0.24737,
+      "labelV": 0.1367,
+      "kind": "medrese",
+      "hitRadius": 0.088
+    },
+    {
+      "id": "balikligol",
+      "doorNodeId": "door_balikligol",
+      "doorU": 0.49411,
+      "doorV": 0.51749,
+      "baseU": 0.44211,
+      "baseV": 0.48857,
+      "labelU": 0.44211,
+      "labelV": 0.44076,
+      "kind": "daily27",
+      "hitRadius": 0.085,
+      "occluderId": "balikligol"
+    },
+    {
+      "id": "gobeklitepe",
+      "doorNodeId": "door_gobeklitepe",
+      "doorU": 0.69916,
+      "doorV": 0.30943,
+      "baseU": 0.76316,
+      "baseV": 0.29206,
+      "labelU": 0.76316,
+      "labelV": 0.25674,
+      "kind": "monument",
+      "hitRadius": 0.085
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/features/puzzle/presentation/widgets/letter_matrix_board.dart';
+import 'package:lugat/features/puzzle/presentation/widgets/letter_matrix_tile.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
 import 'package:lugat/features/session/presentation/widgets/quote_guess_stage_view.dart';
 import 'package:lugat/features/session/presentation/widgets/session_arena_backdrop.dart';
@@ -281,7 +282,73 @@ void main() {
       expect(find.byType(LetterMatrixBoard), findsOneWidget);
       expect(find.byType(SessionWordTray), findsOneWidget);
       expect(find.byType(SessionPowerOrb), findsNWidgets(2));
+      expect(
+        find.descendant(
+          of: find.byType(SessionWordTray),
+          matching: find.byType(CustomPaint),
+        ),
+        findsNothing,
+      );
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final gridSize in [9, 12]) {
+    testWidgets(
+      'LetterMatrixBoard ${gridSize}x$gridSize tiles stay strictly inside board frame on 340px width',
+      (tester) async {
+        final rowStr = 'A' * gridSize;
+        final level = PuzzleLevel(
+          id: 99,
+          packId: 'rn_sozler',
+          tier: 1,
+          author: 'Test',
+          source: 'Test',
+          template: 'Test',
+          letters: const [],
+          rows: gridSize,
+          cols: gridSize,
+          gridRows: List<String>.filled(gridSize, rowStr),
+          words: const [],
+        );
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: Center(
+                child: SizedBox(
+                  width: 340,
+                  height: 400,
+                  child: LetterMatrixBoard(
+                    level: level,
+                    foundWords: const {},
+                    hintedCells: const {},
+                    activePath: const [],
+                    hapticsEnabled: false,
+                    onPathChanged: (_) {},
+                    onPathCommitted: () {},
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+
+        final boardRect = tester.getRect(find.byType(LetterMatrixBoard));
+        final tiles = tester.widgetList<MatrixLetterTile>(
+          find.byType(MatrixLetterTile),
+        );
+        expect(tiles.length, gridSize * gridSize);
+
+        for (final tile in find.byType(MatrixLetterTile).evaluate()) {
+          final tileRect = tester.getRect(find.byWidget(tile.widget));
+          expect(tileRect.left, greaterThanOrEqualTo(boardRect.left + 6));
+          expect(tileRect.right, lessThanOrEqualTo(boardRect.right - 6));
+          expect(tileRect.top, greaterThanOrEqualTo(boardRect.top + 6));
+          expect(tileRect.bottom, lessThanOrEqualTo(boardRect.bottom - 6));
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 }

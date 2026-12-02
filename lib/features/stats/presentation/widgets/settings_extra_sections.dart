@@ -8,7 +8,10 @@ import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../monetization/presentation/widgets/cuhela_plus_sheet.dart';
 import '../../../monetization/state/monetization_controller.dart';
+import '../../../onboarding/presentation/screens/welcome_onboarding_screen.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../../../release_notes/domain/release_notes_catalog.dart';
+import '../../../release_notes/presentation/widgets/release_notes_sheet.dart';
 
 class SettingsMembershipCard extends ConsumerWidget {
   const SettingsMembershipCard({super.key});
@@ -179,6 +182,26 @@ class SettingsLegalSupportCard extends StatelessWidget {
       elevationDepth: 2,
       child: Column(
         children: [
+          ListTile(
+            leading: Icon(Icons.new_releases_outlined, color: palette.accent),
+            title: const Text('Sürüm Notları'),
+            subtitle: const Text('v$kCurrentAppVersion yeniliklerini gör'),
+            trailing: Icon(Icons.chevron_right_rounded, color: palette.inkMuted),
+            onTap: () => showReleaseNotesSheet(context, showHistory: true),
+          ),
+          Divider(color: palette.border),
+          ListTile(
+            leading: Icon(Icons.waving_hand_outlined, color: palette.arenaGold),
+            title: const Text('Karşılama Turu'),
+            subtitle: const Text('Tanıtım ekranını tekrar izle'),
+            trailing: Icon(Icons.chevron_right_rounded, color: palette.inkMuted),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const WelcomeOnboardingScreen(isReplay: true),
+              ),
+            ),
+          ),
+          Divider(color: palette.border),
           ListTile(
             leading: Icon(Icons.privacy_tip_outlined, color: palette.accent),
             title: const Text('Gizlilik Politikası'),

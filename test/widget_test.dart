@@ -289,24 +289,34 @@ void main() {
     final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
     expect(app.themeMode, ThemeMode.light);
 
+    // Onboarding story slide 1 + skip to username gate
+    expect(find.text('İlim Yolculuğuna Hoş Geldin'), findsOneWidget);
+    expect(find.text('Selâm! Ben Halil, ilim yolculuğuna hazır mısın?'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('onboarding_skip_button')));
+    await tester.pumpAndSettle();
+
     // Onboarding username gate
     expect(find.text('Oyuncu Adını Belirle'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Mektepli');
     await tester.tap(find.text('Oyuna Başla'));
     await tester.pumpAndSettle();
 
-    // 2-tab navigation bar only: Oyna & Profil (NO Liderlik tab)
-    expect(find.text('Oyna'), findsOneWidget);
-    expect(find.text('Profil'), findsOneWidget);
+    // Bottom Oyna & Profil tabs removed; Halil greets player in Dynamic Island
+    expect(find.text('Oyna'), findsNothing);
+    expect(find.text('Profil'), findsNothing);
     expect(find.text('Liderlik'), findsNothing);
+    expect(find.text('Hoş geldin, Mektepli!'), findsOneWidget);
 
-    // 3D Isometric Home World displays historical Medreses
+    // 3D Isometric Home World has clean map (no floating medrese names or 27 SORU pill)
     expect(find.byType(IsometricJourneyWorld), findsOneWidget);
-    expect(find.text('Karaviyyin Medresesi'), findsOneWidget);
-    expect(find.text('27 SORU'), findsOneWidget);
+    expect(find.text('Karaviyyin Medresesi'), findsNothing);
+    expect(find.text('27 SORU'), findsNothing);
 
-    // Enter Karaviyyin Medresesi via character walk & Mario pipe-entry
-    await tester.tap(find.text('Karaviyyin Medresesi'));
+    // Tap first Harran dome -> Dynamic Island shows Karaviyyin Medresesi -> tap Gir -> enter
+    await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Karaviyyin Medresesi'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('island_action_button')));
     await tester.pumpAndSettle();
     expect(find.byType(MedreseSessionsScreen), findsOneWidget);
 
@@ -333,10 +343,12 @@ void main() {
     await tester.tap(find.byTooltip('Medreseden çık'));
     await tester.pumpAndSettle();
 
-    // Launch 27-Soru Daily Challenge via HUD pill -> Exit
-    await tester.tap(find.text('27 SORU'));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 250));
+    // Tap Balıklıgöl -> Dynamic Island shows 27 Soru -> tap Başla -> DailyChallengeScreen
+    await tester.tap(find.byKey(const Key('landmark_balikligol')));
+    await tester.pumpAndSettle();
+    expect(find.text('Balıklıgöl • 27 Soru'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('island_action_button')));
+    await tester.pumpAndSettle();
     expect(find.byType(AlphabetWheelWidget), findsOneWidget);
     await tester.tap(find.byTooltip('Meydan okumadan çık'));
     await tester.pumpAndSettle();
@@ -351,10 +363,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    // Switch to Profil tab
-    await tester.tap(find.text('Profil'));
+    // Open Profil screen by tapping the top-left avatar in the Dynamic Island
+    await tester.tap(find.byKey(const Key('lobby_profile_avatar')));
     await tester.pumpAndSettle();
     expect(find.text('Mektepli'), findsOneWidget);
+    expect(find.byTooltip('Geri dön'), findsOneWidget);
     expect(find.bySemanticsLabel('Profil fotoğrafını değiştir'), findsOneWidget);
     expect(find.byType(CircularBadgesCarousel), findsOneWidget);
 

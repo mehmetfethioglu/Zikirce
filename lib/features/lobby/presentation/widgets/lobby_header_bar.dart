@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/shop_item.dart';
 import '../../../puzzle/presentation/widgets/daily_quests_sheet.dart';
@@ -49,10 +50,8 @@ class LobbyTopBar extends StatelessWidget {
           completed: completedQuests,
           total: quests.length,
           palette: palette,
-          onTap: () => showModalBottomSheet<void>(
+          onTap: () => showModernPopup<void>(
             context: context,
-            isScrollControlled: true,
-            backgroundColor: Colors.transparent,
             builder: (_) => DailyQuestsSheet(quests: quests),
           ),
         ),

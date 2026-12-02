@@ -56,3 +56,8 @@ cloud/cuhela-api/dist/
 # TTS audition outputs
 tools/tts_audition_out/
 tools/tts_corpus_out/
+
+# Blender raw outputs & caches
+tools/blender/out/
+tools/blender/__pycache__/
+tools/__pycache__/

@@ -57,6 +57,7 @@ class PlayerProgress {
     this.dailyReminderHour = 20,
     this.sessionStars = const <String, int>{},
     this.lastClaimedLeagueWeekKey,
+    this.lastSeenReleaseVersion = '',
   });
 
   factory PlayerProgress.initial() {
@@ -111,6 +112,7 @@ class PlayerProgress {
       dailyReminderHour: 20,
       sessionStars: <String, int>{},
       lastClaimedLeagueWeekKey: null,
+      lastSeenReleaseVersion: '',
     );
   }
 
@@ -235,6 +237,8 @@ class PlayerProgress {
       dailyReminderHour: ((json['dailyReminderHour'] as int?) ?? 20).clamp(0, 23),
       sessionStars: Map<String, int>.unmodifiable(parsedSessionStars),
       lastClaimedLeagueWeekKey: json['lastClaimedLeagueWeekKey'] as String?,
+      lastSeenReleaseVersion:
+          (json['lastSeenReleaseVersion'] as String?) ?? '',
     );
   }
 
@@ -288,6 +292,7 @@ class PlayerProgress {
   final int dailyReminderHour;
   final Map<String, int> sessionStars;
   final String? lastClaimedLeagueWeekKey;
+  final String lastSeenReleaseVersion;
 
   int starsForSession(String sessionKey) => sessionStars[sessionKey] ?? 0;
 
@@ -356,6 +361,7 @@ class PlayerProgress {
     int? dailyReminderHour,
     Map<String, int>? sessionStars,
     String? lastClaimedLeagueWeekKey,
+    String? lastSeenReleaseVersion,
   }) {
     return PlayerProgress(
       currentLevelId: currentLevelId ?? this.currentLevelId,
@@ -418,6 +424,8 @@ class PlayerProgress {
       sessionStars: sessionStars ?? this.sessionStars,
       lastClaimedLeagueWeekKey:
           lastClaimedLeagueWeekKey ?? this.lastClaimedLeagueWeekKey,
+      lastSeenReleaseVersion:
+          lastSeenReleaseVersion ?? this.lastSeenReleaseVersion,
     );
   }
 
@@ -473,6 +481,7 @@ class PlayerProgress {
       'dailyReminderHour': dailyReminderHour,
       'sessionStars': sessionStars,
       'lastClaimedLeagueWeekKey': lastClaimedLeagueWeekKey,
+      'lastSeenReleaseVersion': lastSeenReleaseVersion,
     };
   }
 }

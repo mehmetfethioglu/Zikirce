@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/repositories/dictionary_repository.dart';
 import '../../../progress/state/progress_controller.dart';
@@ -23,10 +24,8 @@ class QuickReviewBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = context.palette;
     return InkWell(
-      onTap: () => showModalBottomSheet<void>(
+      onTap: () => showModernPopup<void>(
         context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
         builder: (_) => QuickReviewSheet(
           progress: progress,
           dictionaryRepository: dictRepo,

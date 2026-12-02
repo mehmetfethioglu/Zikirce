@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/profile_avatar_service.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../progress/state/progress_controller.dart';
 
@@ -175,9 +176,8 @@ class PlayerAvatarWidget extends StatelessWidget {
 }
 
 Future<void> showAvatarPickerSheet(BuildContext context, WidgetRef ref) {
-  return showModalBottomSheet<void>(
+  return showModernPopup<void>(
     context: context,
-    backgroundColor: Colors.transparent,
     builder: (_) => _AvatarPickerSheet(parentRef: ref),
   );
 }
@@ -195,15 +195,10 @@ class _AvatarPickerSheet extends StatelessWidget {
     final progressCtrl = parentRef.read(progressControllerProvider.notifier);
 
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        18,
-        16,
-        18,
-        18 + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
       decoration: BoxDecoration(
         color: palette.canvas,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: palette.inkOutline, width: 1.5),
       ),
       child: Column(

@@ -25,31 +25,24 @@ class LevelBrowserSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: palette.border)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: palette.border, width: 1.4),
       ),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        14,
-        24,
-        24 + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: palette.border,
-                borderRadius: BorderRadius.circular(2),
+          Row(
+            children: [
+              Expanded(child: Text(pack.title, style: theme.textTheme.titleLarge)),
+              IconButton(
+                onPressed: () => Navigator.of(context).pop(),
+                icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+                visualDensity: VisualDensity.compact,
               ),
-            ),
+            ],
           ),
-          const SizedBox(height: 18),
-          Text(pack.title, style: theme.textTheme.titleLarge),
           const SizedBox(height: 4),
           Text(pack.subtitle, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 16),

@@ -6,13 +6,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/sound_service.dart';
 import '../../../../core/theme/app_palette.dart';
-import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../stats/presentation/widgets/cloud_recovery_sheets.dart';
+import '../widgets/onboarding_story_pages.dart';
 
 class WelcomeOnboardingScreen extends ConsumerStatefulWidget {
-  const WelcomeOnboardingScreen({super.key});
+  const WelcomeOnboardingScreen({super.key, this.isReplay = false});
+
+  final bool isReplay;
 
   @override
   ConsumerState<WelcomeOnboardingScreen> createState() =>
@@ -23,13 +25,19 @@ class _WelcomeOnboardingScreenState
     extends ConsumerState<WelcomeOnboardingScreen> {
   static const List<String> _suggestedNames = ['Kâtip', 'Seyyah', 'Ehl-i Dil'];
 
+  late final PageController _pageController;
   late final TextEditingController _nameController;
+  int _pageIndex = 0;
   String? _validationError;
   bool _submitting = false;
+
+  int get _storyCount => 3;
+  int get _totalPages => widget.isReplay ? _storyCount : _storyCount + 1;
 
   @override
   void initState() {
     super.initState();
+    _pageController = PageController();
     final current = ref.read(cloudSyncServiceProvider).identity.nickname;
     final prefill =
         current.startsWith('Okur #') || current == 'Okur' ? '' : current;
@@ -38,6 +46,7 @@ class _WelcomeOnboardingScreenState
 
   @override
   void dispose() {
+    _pageController.dispose();
     _nameController.dispose();
     super.dispose();
   }
@@ -75,81 +84,145 @@ class _WelcomeOnboardingScreenState
     }
   }
 
+  void _goToPage(int target) {
+    _pageController.animateToPage(
+      target.clamp(0, _totalPages - 1),
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _onSkipOrClose() {
+    if (widget.isReplay) {
+      Navigator.of(context).pop();
+    } else {
+      _goToPage(_totalPages - 1);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final palette = context.palette;
+    final slides = buildOnboardingStorySlides(palette);
+    final isNicknameStep = !widget.isReplay && _pageIndex == _totalPages - 1;
+    final isLastReplaySlide = widget.isReplay && _pageIndex == _totalPages - 1;
+
     return Scaffold(
-      body: Column(
-        children: [
-          const _OnboardingArenaHero(),
-          Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
-              child: _NicknameFormCard(
-                controller: _nameController,
-                suggestions: _suggestedNames,
-                validationError: _validationError,
-                submitting: _submitting,
-                onChanged: () {
-                  if (_validationError != null) {
-                    setState(() => _validationError = null);
-                  }
-                },
-                onPickSuggestion: _pickSuggestion,
-                onSubmit: _submit,
-                onRestoreTap: () =>
-                    showRestoreAccountSheet(context, isOnboarding: true),
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 10, 12, 6),
+              child: Row(
+                children: [
+                  _StepDots(
+                    count: _totalPages,
+                    activeIndex: _pageIndex,
+                    palette: palette,
+                  ),
+                  const Spacer(),
+                  if (widget.isReplay || !isNicknameStep)
+                    TextButton(
+                      key: const Key('onboarding_skip_button'),
+                      onPressed: _onSkipOrClose,
+                      child: Text(widget.isReplay ? 'Kapat' : 'Atla'),
+                    ),
+                ],
               ),
             ),
-          ),
-        ],
+            Expanded(
+              child: PageView(
+                controller: _pageController,
+                onPageChanged: (idx) => setState(() => _pageIndex = idx),
+                children: [
+                  ...slides,
+                  if (!widget.isReplay)
+                    SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
+                      child: _NicknameFormCard(
+                        controller: _nameController,
+                        suggestions: _suggestedNames,
+                        validationError: _validationError,
+                        submitting: _submitting,
+                        onChanged: () {
+                          if (_validationError != null) {
+                            setState(() => _validationError = null);
+                          }
+                        },
+                        onPickSuggestion: _pickSuggestion,
+                        onSubmit: _submit,
+                        onRestoreTap: () =>
+                            showRestoreAccountSheet(context, isOnboarding: true),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (!isNicknameStep)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(22, 4, 22, 18),
+                child: Row(
+                  children: [
+                    if (_pageIndex > 0) ...[
+                      IconButton.outlined(
+                        onPressed: () => _goToPage(_pageIndex - 1),
+                        icon: const Icon(Icons.arrow_back_rounded),
+                        tooltip: 'Geri',
+                      ),
+                      const SizedBox(width: 10),
+                    ],
+                    Expanded(
+                      child: TactileGameButton(
+                        key: const Key('onboarding_next_button'),
+                        expanded: true,
+                        color: palette.accent,
+                        icon: isLastReplaySlide
+                            ? Icons.map_rounded
+                            : Icons.arrow_forward_rounded,
+                        label: isLastReplaySlide ? 'Haritaya Dön' : 'Devam Et',
+                        onPressed: isLastReplaySlide
+                            ? () => Navigator.of(context).pop()
+                            : () => _goToPage(_pageIndex + 1),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _OnboardingArenaHero extends StatelessWidget {
-  const _OnboardingArenaHero();
+class _StepDots extends StatelessWidget {
+  const _StepDots({
+    required this.count,
+    required this.activeIndex,
+    required this.palette,
+  });
+
+  final int count;
+  final int activeIndex;
+  final AppPalette palette;
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    return CurvedArenaHeader(
-      padding: const EdgeInsets.fromLTRB(22, 18, 22, 34),
-      child: Column(
-        children: [
-          Center(
-            child: Container(
-              width: 84,
-              height: 84,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: palette.inkOutline, width: 2.0),
-                boxShadow: [
-                  BoxShadow(
-                    color: palette.inkOutline.withValues(alpha: 0.28),
-                    offset: const Offset(0, 4),
-                    blurRadius: 0,
-                  ),
-                ],
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Image.asset('assets/icon/app_icon.png', fit: BoxFit.cover),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            margin: const EdgeInsets.only(right: 6),
+            width: i == activeIndex ? 22 : 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: i == activeIndex ? palette.accent : palette.border,
+              borderRadius: BorderRadius.circular(999),
             ),
           ),
-          const SizedBox(height: 16),
-          const CuhelaTileLogo(tileSize: 34),
-          const SizedBox(height: 12),
-          Text(
-            'Kelime avla, vecizeleri keşfet, sıralamada yüksel!',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13.5,
-              fontWeight: FontWeight.w700,
-              color: palette.inkOutline.withValues(alpha: 0.88),
-            ),
-          ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -183,6 +256,8 @@ class _NicknameFormCard extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        const Center(child: HalilGreetingBadge()),
+        const SizedBox(height: 14),
         Text('Oyuncu Adını Belirle', style: theme.textTheme.headlineMedium),
         const SizedBox(height: 6),
         Text(
@@ -224,10 +299,22 @@ class _NicknameFormCard extends StatelessWidget {
           onPressed: submitting ? null : onSubmit,
         ),
         const SizedBox(height: 10),
-        TextButton.icon(
+        TextButton(
           onPressed: submitting ? null : onRestoreTap,
-          icon: const Icon(Icons.restore_rounded, size: 19),
-          label: const Text('Daha önce oynadın mı? Yedeği Geri Yükle'),
+          child: const Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.restore_rounded, size: 19),
+              SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  'Daha önce oynadın mı? Yedeği Geri Yükle',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );

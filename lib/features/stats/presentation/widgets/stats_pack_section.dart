@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../../data/repositories/level_repository.dart';
@@ -57,10 +58,8 @@ class StatsPackSection extends StatelessWidget {
       return;
     }
     final levelsInPack = levelRepo.levelsInPack(pack.id);
-    showModalBottomSheet<void>(
+    showModernPopup<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => LevelBrowserSheet(
         pack: pack,
         packLevels: levelsInPack,

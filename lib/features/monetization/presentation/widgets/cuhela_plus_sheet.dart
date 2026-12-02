@@ -3,15 +3,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../domain/monetization_models.dart';
 import '../../state/monetization_controller.dart';
 
 Future<void> showCuhelaPlusSheet(BuildContext context) {
-  return showModalBottomSheet<void>(
+  return showModernPopup<void>(
     context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
     builder: (_) => const CuhelaPlusSheet(),
   );
 }
@@ -94,7 +93,7 @@ class CuhelaPlusSheet extends ConsumerWidget {
       ),
       decoration: BoxDecoration(
         color: palette.canvas,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.circular(28),
         border: Border.all(color: palette.inkOutline, width: 1.6),
       ),
       clipBehavior: Clip.antiAlias,

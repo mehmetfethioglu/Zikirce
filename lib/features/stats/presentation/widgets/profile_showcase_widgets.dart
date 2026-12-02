@@ -15,6 +15,7 @@ class ProfileRankHeroCard extends StatelessWidget {
     required this.isPlusActive,
     required this.onAvatarTap,
     required this.onOpenSettings,
+    this.onBack,
   });
 
   final String nickname;
@@ -23,6 +24,7 @@ class ProfileRankHeroCard extends StatelessWidget {
   final bool isPlusActive;
   final VoidCallback onAvatarTap;
   final VoidCallback onOpenSettings;
+  final VoidCallback? onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -30,36 +32,53 @@ class ProfileRankHeroCard extends StatelessWidget {
 
     return CurvedArenaHeader(
       padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
-      child: GameTactileCard(
-        padding: const EdgeInsets.all(16),
-        borderColor: palette.inkOutline,
-        borderRadius: 22,
-        elevationDepth: 3.5,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _RankProfileHeaderRow(
-              nickname: nickname,
-              progress: progress,
-              rank: rank,
-              isPlusActive: isPlusActive,
-              onAvatarTap: onAvatarTap,
-              onOpenSettings: onOpenSettings,
-            ),
-            const SizedBox(height: 14),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: rank.progressRatio,
-                minHeight: 7,
-                backgroundColor: palette.surfaceMuted,
-                valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (onBack != null) ...[
+            IconButton(
+              onPressed: onBack,
+              tooltip: 'Geri dön',
+              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+              style: IconButton.styleFrom(
+                backgroundColor: Colors.black.withValues(alpha: 0.16),
+                padding: const EdgeInsets.all(8),
               ),
             ),
-            const SizedBox(height: 14),
-            _RankMetricsRow(progress: progress, rank: rank),
+            const SizedBox(height: 8),
           ],
-        ),
+          GameTactileCard(
+            padding: const EdgeInsets.all(16),
+            borderColor: palette.inkOutline,
+            borderRadius: 22,
+            elevationDepth: 3.5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _RankProfileHeaderRow(
+                  nickname: nickname,
+                  progress: progress,
+                  rank: rank,
+                  isPlusActive: isPlusActive,
+                  onAvatarTap: onAvatarTap,
+                  onOpenSettings: onOpenSettings,
+                ),
+                const SizedBox(height: 14),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(999),
+                  child: LinearProgressIndicator(
+                    value: rank.progressRatio,
+                    minHeight: 7,
+                    backgroundColor: palette.surfaceMuted,
+                    valueColor: AlwaysStoppedAnimation<Color>(palette.accent),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                _RankMetricsRow(progress: progress, rank: rank),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

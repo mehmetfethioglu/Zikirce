@@ -131,7 +131,6 @@ class _WordHuntStageViewState extends ConsumerState<WordHuntStageView>
                   foundWords: s.foundWords,
                   hintedCells: s.hintedCells,
                   spotlightWordKey: s.spotlightWordKey,
-                  isComboHot: isComboHot,
                   isUrgent: isUrgent,
                   onSelectWord: widget.controller.selectSpotlightWord,
                 ),

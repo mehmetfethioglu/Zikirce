@@ -2,10 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/puzzle_level.dart';
-import 'cuhela_mini_mascot.dart';
 
-/// Bottom recessed glass word progress tray flanked by a reactive mini companion
-/// and a luminous counter orb in Cuhela's petroleum-emerald-gold palette.
+/// Bottom recessed glass word progress tray with a luminous counter orb in
+/// Cuhela's petroleum-emerald-gold palette.
 class SessionWordTray extends StatelessWidget {
   const SessionWordTray({
     super.key,
@@ -13,7 +12,6 @@ class SessionWordTray extends StatelessWidget {
     required this.foundWords,
     required this.hintedCells,
     required this.spotlightWordKey,
-    required this.isComboHot,
     required this.isUrgent,
     required this.onSelectWord,
   });
@@ -22,7 +20,6 @@ class SessionWordTray extends StatelessWidget {
   final Set<String> foundWords;
   final Set<String> hintedCells;
   final String? spotlightWordKey;
-  final bool isComboHot;
   final bool isUrgent;
   final void Function(String wordKey) onSelectWord;
 
@@ -36,12 +33,6 @@ class SessionWordTray extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          CuhelaMiniMascot(
-            isComboHot: isComboHot,
-            isUrgent: isUrgent,
-            hasProgress: foundCount > 0,
-          ),
-          const SizedBox(width: 8),
           Expanded(
             child: Container(
               constraints: const BoxConstraints(minHeight: 54, maxHeight: 74),

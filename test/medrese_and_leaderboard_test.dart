@@ -21,6 +21,8 @@ import 'package:lugat/features/lobby/domain/medrese_catalog.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
 import 'package:lugat/features/lobby/presentation/widgets/session_isometric_tile.dart';
 import 'package:lugat/features/lobby/presentation/widgets/talebe_walker_widget.dart';
+import 'package:lugat/features/lobby/presentation/widgets/valley_halil_walker.dart';
+import 'package:lugat/features/lobby/presentation/widgets/valley_tree_painter.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
 import 'package:lugat/features/stats/presentation/widgets/profile_leaderboard_card.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -403,12 +405,79 @@ void main() {
 
     expect(find.text('KARAVİYYİN'), findsOneWidget);
     expect(find.byType(SessionIsometricTile), findsNWidgets(3));
-    expect(find.byType(IsometricFinishFlagTile), findsOneWidget);
+    expect(find.byType(BalikligolFinishTile), findsOneWidget);
+    expect(find.byKey(const Key('valley_halil_paint')), findsOneWidget);
+    expect(find.byIcon(Icons.flag_rounded), findsNothing);
     expect(tester.takeException(), isNull);
 
     await tester.tap(find.bySemanticsLabel('Oturum 1, 0 yıldız'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
     expect(find.byType(SessionScreen), findsOneWidget);
+  });
+
+  test('Halil valley target skips 3-star trees and sits under next target tree or Balıklıgöl', () {
+    MedreseSessionNodeData makeNode(int num, {required int stars, required bool unlocked}) =>
+        MedreseSessionNodeData(
+          sessionIndex: num - 1,
+          sessionNumber: num,
+          sessionKey: 'rn_sozler:${num - 1}',
+          anchorQuoteId: num,
+          quoteIds: [num],
+          completedQuotes: stars == 3 ? 1 : 0,
+          totalQuotes: 1,
+          earnedStars: stars,
+          unlocked: unlocked,
+          isCurrent: false,
+        );
+
+    final twoThreeStar = [
+      makeNode(1, stars: 3, unlocked: true),
+      makeNode(2, stars: 3, unlocked: true),
+      makeNode(3, stars: 1, unlocked: true),
+      makeNode(4, stars: 0, unlocked: false),
+    ];
+    expect(computeHalilValleyTargetIndex(twoThreeStar), 2);
+
+    final allThreeStar = [
+      makeNode(1, stars: 3, unlocked: true),
+      makeNode(2, stars: 3, unlocked: true),
+      makeNode(3, stars: 3, unlocked: true),
+    ];
+    expect(computeHalilValleyTargetIndex(allThreeStar), 3);
+
+    const centers = [Offset(170, 500), Offset(230, 384), Offset(160, 268)];
+    const summit = Offset(180, 146);
+    final route = buildHalilValleyRoute(
+      startPos: const Offset(170, 560),
+      startSessionIdx: 0,
+      targetIndex: 2,
+      nodeCenters: centers,
+      summitCenter: summit,
+      width: 360,
+    );
+    expect(route.contains(centers[0]), isTrue);
+    expect(route.contains(centers[1]), isTrue);
+    expect(route.contains(centers[2]), isTrue);
+    expect(
+      route.last,
+      halilSitSpotForTarget(targetIndex: 2, nodeCenters: centers, summitCenter: summit, width: 360),
+    );
+
+    final proj = projectTapOntoValleyRoad(
+      tap: const Offset(228, 386),
+      nodeCenters: centers,
+      summitCenter: summit,
+    );
+    expect(proj.nearestIdx, 1);
+    final stroll = buildHalilRoadStrollRoute(
+      startPos: centers[0],
+      startIdx: 0,
+      targetRoadPoint: proj.point,
+      targetIdx: proj.nearestIdx,
+      nodeCenters: centers,
+      summitCenter: summit,
+    );
+    expect(stroll.last, proj.point);
   });
 }

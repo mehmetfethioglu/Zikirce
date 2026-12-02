@@ -72,15 +72,10 @@ class _QuickReviewSheetState extends State<QuickReviewSheet> {
     return Container(
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: palette.border)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: palette.border, width: 1.4),
       ),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        14,
-        24,
-        24 + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
       child: _questions.isEmpty
           ? Column(
               mainAxisSize: MainAxisSize.min,

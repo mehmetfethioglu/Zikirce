@@ -63,11 +63,17 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const gap = 5.5;
-        final availW = math.max(160.0, constraints.maxWidth - 8);
-        final availH = math.max(160.0, constraints.maxHeight - 8);
-        final side = math.min(availW, availH).clamp(180.0, 420.0);
-        final cellSize = (side - gap * (cols - 1)) / cols;
+        final maxDim = math.max(rows, cols);
+        final gap = maxDim >= 11 ? 3.5 : (maxDim >= 9 ? 4.5 : 5.5);
+        const framePad = EdgeInsets.fromLTRB(8, 8, 8, 11);
+        const maxBorder = 2.2;
+        final maxOuterW = math.min(constraints.maxWidth, 440.0);
+        final maxOuterH = math.min(constraints.maxHeight, 440.0);
+        final innerMaxW = math.max(0.0, maxOuterW - framePad.horizontal - maxBorder * 2);
+        final innerMaxH = math.max(0.0, maxOuterH - framePad.vertical - maxBorder * 2);
+        final cellW = (innerMaxW - gap * (cols - 1)) / cols;
+        final cellH = (innerMaxH - gap * (rows - 1)) / rows;
+        final cellSize = math.min(cellW, cellH).clamp(1.0, 64.0);
         final boardW = cellSize * cols + gap * (cols - 1);
         final boardH = cellSize * rows + gap * (rows - 1);
 
@@ -76,46 +82,46 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
 
         return Center(
           child: _BoardGlassFrame(
-            width: boardW + 16,
-            height: boardH + 16,
+            padding: framePad,
             isComboHot: widget.isComboHot,
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTapUp: (d) => _onTapUp(d.localPosition, rows, cols, cellSize, gap),
-              onPanStart: (d) =>
-                  _onPanStart(d.localPosition, rows, cols, cellSize, gap),
-              onPanUpdate: (d) =>
-                  _onPanUpdate(d.localPosition, rows, cols, cellSize, gap),
-              onPanEnd: (_) => _onPanEnd(),
-              onPanCancel: _onPanEnd,
-              child: Stack(
-                children: [
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _MatrixRibbonPainter(
-                        solvedLines: solvedLines,
-                        activePath: widget.activePath,
-                        cellSize: cellSize,
-                        gap: gap,
-                        activeColor: const Color(0xFFD96C2C),
+            child: SizedBox(
+              width: boardW,
+              height: boardH,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTapUp: (d) => _onTapUp(d.localPosition, rows, cols, cellSize, gap),
+                onPanStart: (d) => _onPanStart(d.localPosition, rows, cols, cellSize, gap),
+                onPanUpdate: (d) => _onPanUpdate(d.localPosition, rows, cols, cellSize, gap),
+                onPanEnd: (_) => _onPanEnd(),
+                onPanCancel: _onPanEnd,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Positioned.fill(
+                      child: CustomPaint(
+                        painter: _MatrixRibbonPainter(
+                          solvedLines: solvedLines,
+                          activePath: widget.activePath,
+                          cellSize: cellSize,
+                          gap: gap,
+                          activeColor: const Color(0xFFD96C2C),
+                        ),
                       ),
                     ),
-                  ),
-                  for (var r = 0; r < rows; r++)
-                    for (var c = 0; c < cols; c++)
-                      MatrixLetterTile(
-                        row: r,
-                        col: c,
-                        letter: widget.level.letterAt(r, c),
-                        cellSize: cellSize,
-                        gap: gap,
-                        solvedColor: cellColorMap[(r, c)],
-                        isHinted: widget.hintedCells
-                            .contains(matrixHintCellKey(r, c)),
-                        isActive: activeSet.contains((r, c)) ||
-                            _tapAnchor == (r, c),
-                      ),
-                ],
+                    for (var r = 0; r < rows; r++)
+                      for (var c = 0; c < cols; c++)
+                        MatrixLetterTile(
+                          row: r,
+                          col: c,
+                          letter: widget.level.letterAt(r, c),
+                          cellSize: cellSize,
+                          gap: gap,
+                          solvedColor: cellColorMap[(r, c)],
+                          isHinted: widget.hintedCells.contains(matrixHintCellKey(r, c)),
+                          isActive: activeSet.contains((r, c)) || _tapAnchor == (r, c),
+                        ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -124,8 +130,7 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
     );
   }
 
-  (Map<(int, int), Color>, List<(List<(int, int)>, Color)>)
-      _computeSolvedColors() {
+  (Map<(int, int), Color>, List<(List<(int, int)>, Color)>) _computeSolvedColors() {
     final cellColorMap = <(int, int), Color>{};
     final solvedLines = <(List<(int, int)>, Color)>[];
     var colorIndex = 0;
@@ -222,9 +227,7 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
       setState(() => _tapAnchor = null);
     }
     _anchorCell = hit;
-    if (widget.hapticsEnabled) {
-      HapticFeedback.selectionClick();
-    }
+    if (widget.hapticsEnabled) HapticFeedback.selectionClick();
     widget.onPathChanged([hit]);
   }
 
@@ -356,14 +359,12 @@ class _MatrixRibbonPainter extends CustomPainter {
 
 class _BoardGlassFrame extends StatelessWidget {
   const _BoardGlassFrame({
-    required this.width,
-    required this.height,
+    required this.padding,
     required this.isComboHot,
     required this.child,
   });
 
-  final double width;
-  final double height;
+  final EdgeInsets padding;
   final bool isComboHot;
   final Widget child;
 
@@ -371,9 +372,7 @@ class _BoardGlassFrame extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 220),
-      width: width,
-      height: height,
-      padding: const EdgeInsets.all(8),
+      padding: padding,
       decoration: BoxDecoration(
         color: const Color(0xFF1B363E).withValues(alpha: 0.56),
         borderRadius: BorderRadius.circular(24),

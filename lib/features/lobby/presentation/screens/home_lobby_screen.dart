@@ -1,19 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/turkish_text.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
 import '../../../daily_challenge/presentation/screens/daily_challenge_screen.dart';
 import '../../../daily_quote/presentation/screens/daily_single_quote_screen.dart';
-import '../../../navigation/app_shell.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 import '../../../puzzle/presentation/widgets/daily_quests_sheet.dart';
 import '../../../puzzle/state/daily_quest_model.dart';
+import '../../../release_notes/domain/release_notes_catalog.dart';
+import '../../../release_notes/presentation/widgets/release_notes_sheet.dart';
+import '../../../stats/presentation/screens/stats_screen.dart';
 import '../../../stats/presentation/widgets/solved_quotes_sheet.dart';
+import '../../world_25d/lobby_island_state.dart';
+import '../../world_25d/town_map_data.dart';
 import '../widgets/daily_rituals_strip.dart';
 import '../widgets/isometric_home_hud.dart';
 import '../widgets/isometric_journey_world.dart';
@@ -50,21 +57,138 @@ class _HomeLobbyScreenState extends ConsumerState<HomeLobbyScreen> {
   }
 }
 
-class _IsometricLobbyView extends ConsumerWidget {
+class _IsometricLobbyView extends ConsumerStatefulWidget {
   const _IsometricLobbyView({required this.state});
 
   final ProgressState state;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_IsometricLobbyView> createState() => _IsometricLobbyViewState();
+}
+
+class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
+  late final TownWorldController _worldController;
+  LobbyIslandState _islandState = const LobbyIslandState.stats();
+  Timer? _noticeTimer;
+  bool _checkedReleaseNotes = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _worldController = TownWorldController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final nick = ref.read(playerNicknameProvider);
+      _showNotice(
+        'Hoş geldin, $nick!',
+        subtitle: 'Halil seni karşılıyor • Bir kubbeye dokun',
+      );
+      _maybeShowReleaseNotes();
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _IsometricLobbyView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!_checkedReleaseNotes && widget.state.isInitialized) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeShowReleaseNotes();
+      });
+    }
+  }
+
+  void _maybeShowReleaseNotes() {
+    if (_checkedReleaseNotes || !widget.state.isInitialized) return;
+    _checkedReleaseNotes = true;
+    final p = widget.state.progress;
+    if (p.hasSeenOnboarding && p.lastSeenReleaseVersion != kCurrentAppVersion) {
+      unawaited(
+        ref
+            .read(progressControllerProvider.notifier)
+            .markReleaseNotesSeen(kCurrentAppVersion),
+      );
+      unawaited(showReleaseNotesSheet(context));
+    }
+  }
+
+  @override
+  void dispose() {
+    _noticeTimer?.cancel();
+    _worldController.dispose();
+    super.dispose();
+  }
+
+  void _dismissIsland() {
+    _noticeTimer?.cancel();
+    if (_islandState.mode != LobbyIslandMode.stats) {
+      setState(() => _islandState = const LobbyIslandState.stats());
+    }
+  }
+
+  void _showNotice(String title, {String subtitle = ''}) {
+    _noticeTimer?.cancel();
+    setState(() {
+      _islandState = LobbyIslandState.notice(title: title, subtitle: subtitle);
+    });
+    _noticeTimer = Timer(const Duration(seconds: 4), () {
+      if (!mounted) return;
+      if (_islandState.mode == LobbyIslandMode.notice) {
+        setState(() => _islandState = const LobbyIslandState.stats());
+      }
+    });
+  }
+
+  void _onLandmarkTap(TownLandmarkTap tap, PlayerProgress progress, String todayKey) {
+    _noticeTimer?.cancel();
+    final levelRepo = ref.read(levelRepositoryProvider);
+    setState(() {
+      _islandState = buildLandmarkIslandState(
+        tap: tap,
+        progress: progress,
+        todayKey: todayKey,
+        levelsForPack: levelRepo.levelsInPack,
+      );
+    });
+  }
+
+  void _onIslandAction(PlayerProgress progress) {
+    if (_islandState.mode != LobbyIslandMode.landmark) return;
+    final anchorId = _islandState.anchorId;
+    if (anchorId == null) return;
+
+    if (_islandState.isLocked && _islandState.pack != null && _islandState.spec != null) {
+      final pack = _islandState.pack!;
+      final spec = _islandState.spec!;
+      final controller = ref.read(progressControllerProvider.notifier);
+      final levelRepo = ref.read(levelRepositoryProvider);
+      showLockedMedreseSheet(
+        context: context,
+        pack: pack,
+        spec: spec,
+        playerCoins: progress.coins,
+        quoteCount: levelRepo.levelsInPack(pack.id).length,
+        onPurchase: () async {
+          final ok = await controller.purchasePack(pack.id);
+          if (ok && mounted) _dismissIsland();
+          return ok;
+        },
+        onOpenAtelier: () => _openAtelier(context),
+      );
+      return;
+    }
+
+    _worldController.walkToAnchor(anchorId);
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final nickname = ref.watch(playerNicknameProvider);
     final controller = ref.read(progressControllerProvider.notifier);
     final levelRepo = ref.watch(levelRepositoryProvider);
     final packs = levelRepo.packs;
-    final progress = state.progress;
+    final progress = widget.state.progress;
     final todayKey = TurkishText.dateKey(DateTime.now());
-    final unlockedCount =
-        packs.where((p) => progress.unlockedPackIds.contains(p.id)).length;
+    final daily27Done = progress.completedDailyDates.contains(todayKey);
 
     return Stack(
       children: [
@@ -75,8 +199,31 @@ class _IsometricLobbyView extends ConsumerWidget {
                   packs: packs,
                   progress: progress,
                   nickname: nickname,
+                  worldController: _worldController,
+                  selectedAnchorId: _islandState.anchorId,
+                  daily27Completed: daily27Done,
                   onSelectPack: controller.selectPack,
                   onEnterMedrese: (pack) => _enterMedrese(context, pack.id),
+                  onEnterDaily27: () => _enterDaily27(context),
+                  onLandmarkTap: (tap) => _onLandmarkTap(tap, progress, todayKey),
+                  onWalkStarted: (title) {
+                    _noticeTimer?.cancel();
+                    setState(() {
+                      _islandState = LobbyIslandState.walking(
+                        anchorId: _islandState.anchorId ?? '',
+                        kind: _islandState.kind ?? TownLandmarkKind.medrese,
+                        title: title,
+                      );
+                    });
+                  },
+                  onWalkEnded: ({arrivalNotice}) {
+                    if (arrivalNotice != null) {
+                      _showNotice(arrivalNotice);
+                    } else {
+                      _dismissIsland();
+                    }
+                  },
+                  onClearSelection: _dismissIsland,
                   onLockedMedreseTap: (pack, spec) => showLockedMedreseSheet(
                     context: context,
                     pack: pack,
@@ -94,21 +241,16 @@ class _IsometricLobbyView extends ConsumerWidget {
               nickname: nickname,
               progress: progress,
               todayKey: todayKey,
-              unlockedMedreseCount: unlockedCount,
-              totalMedreseCount: packs.length,
-              onAvatarTap: () =>
-                  ref.read(navigationIndexProvider.notifier).state = 1,
+              islandState: _islandState,
+              onAvatarTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
+              ),
               onOpenQuests: () => _openQuests(context, progress, todayKey),
               onOpenAtelier: () => _openAtelier(context),
-              onOpenDaily27: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const DailyChallengeScreen(),
-                ),
-              ),
-              onOpenRituals: () =>
-                  _openRitualsSheet(context, progress, controller, todayKey),
-              onOpenSolvedQuotes: () =>
-                  _openSolvedQuotes(context, ref, progress),
+              onOpenRituals: () => _openRitualsSheet(context, progress, controller, todayKey),
+              onOpenSolvedQuotes: () => _openSolvedQuotes(context, ref, progress),
+              onIslandAction: () => _onIslandAction(progress),
+              onIslandDismiss: _dismissIsland,
             ),
           ),
         ),
@@ -123,10 +265,7 @@ class _IsometricLobbyView extends ConsumerWidget {
         reverseTransitionDuration: const Duration(milliseconds: 280),
         pageBuilder: (_, _, _) => MedreseSessionsScreen(packId: packId),
         transitionsBuilder: (_, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          );
+          final curved = CurvedAnimation(parent: animation, curve: Curves.easeOutCubic);
           return FadeTransition(
             opacity: curved,
             child: ScaleTransition(
@@ -139,48 +278,40 @@ class _IsometricLobbyView extends ConsumerWidget {
     );
   }
 
+  Future<void> _enterDaily27(BuildContext context) {
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const DailyChallengeScreen()),
+    );
+  }
+
   void _openAtelier(BuildContext context) {
     Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const AtelierScreen()),
     );
   }
 
-  void _openQuests(
-    BuildContext context,
-    PlayerProgress progress,
-    String todayKey,
-  ) {
+  void _openQuests(BuildContext context, PlayerProgress progress, String todayKey) {
     final quests = DailyQuestItem.fromProgress(progress, todayKey);
-    showModalBottomSheet<void>(
+    showModernPopup<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => DailyQuestsSheet(quests: quests),
     );
   }
 
-  void _openSolvedQuotes(
-    BuildContext context,
-    WidgetRef ref,
-    PlayerProgress progress,
-  ) {
+  void _openSolvedQuotes(BuildContext context, WidgetRef ref, PlayerProgress progress) {
     final solved = ref
         .read(levelRepositoryProvider)
         .levels
         .where((l) => progress.completedLevelIds.contains(l.id))
         .toList(growable: false);
-    showModalBottomSheet<void>(
+    showModernPopup<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => SolvedQuotesSheet(
         solvedLevels: solved,
         onOpenShareStudio: (lvl) {
           Navigator.of(context).pop();
           Navigator.of(context).push(
-            MaterialPageRoute<void>(
-              builder: (_) => QuoteShareStudioScreen(level: lvl),
-            ),
+            MaterialPageRoute<void>(builder: (_) => QuoteShareStudioScreen(level: lvl)),
           );
         },
       ),
@@ -194,58 +325,53 @@ class _IsometricLobbyView extends ConsumerWidget {
     String todayKey,
   ) {
     final palette = context.palette;
-    showModalBottomSheet<void>(
+    showModernPopup<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (ctx) => Container(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          12,
-          16,
-          18 + MediaQuery.paddingOf(ctx).bottom,
-        ),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
         decoration: BoxDecoration(
           color: palette.canvas,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
-          border: Border(top: BorderSide(color: palette.border, width: 1.5)),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(color: palette.border, width: 1.5),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: palette.border,
-                borderRadius: BorderRadius.circular(999),
-              ),
+            Row(
+              children: [
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Günlük Sandık & Vecize',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: palette.ink),
+                  ),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(ctx).pop(),
+                  icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 8),
             DailyRitualsStrip(
               progress: progress,
               todayKey: todayKey,
               onPlayDailyQuote: () {
                 Navigator.of(ctx).pop();
                 Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const DailySingleQuoteScreen(),
-                  ),
+                  MaterialPageRoute<void>(builder: (_) => const DailySingleQuoteScreen()),
                 );
               },
               onClaimChest: () async {
                 final reward = await controller.claimDailyChest();
                 if (!ctx.mounted) return;
                 Navigator.of(ctx).pop();
-                if (reward == null || !context.mounted) return;
-                final extra =
-                    reward.grantsFreeze ? ' + 1 Seri Koruma Mührü!' : '';
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Gün ${reward.dayNumber} Sandığı: +${reward.coins} Akçe$extra',
-                    ),
-                  ),
+                if (reward == null || !mounted) return;
+                final extra = reward.grantsFreeze ? ' + 1 Seri Koruma Mührü!' : '';
+                _showNotice(
+                  'Gün ${reward.dayNumber} Sandığı Açıldı',
+                  subtitle: '+${reward.coins} Akçe$extra',
                 );
               },
             ),

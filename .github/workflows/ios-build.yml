@@ -276,18 +276,32 @@ jobs:
           TARGET_BUILD = m_ver.group(2)
           print(f"Resolved pubspec version: {TARGET_VERSION} (Build {TARGET_BUILD})")
 
+          def load_whatsnew(path_str, fallback):
+              p = pathlib.Path(path_str)
+              if p.is_file():
+                  txt = p.read_text(encoding="utf-8").strip()
+                  if txt:
+                      return f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n{txt}"
+              return fallback
+
           whatsnew_by_loc = {
-              "tr": (
-                  f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                  "• 3D izometrik ana sayfa ve yürüyen Talebe karakteriyle medrese girişi.\n"
-                  "• Kronolojik 23 tarihi medrese, özgün 3D mimariler ve izometrik oturum haritası.\n"
-                  "• Profilde gerçek zamanlı 3'lü podyum sıralaması ve varsayılan açık tema."
+              "tr": load_whatsnew(
+                  "docs/play_store_whats_new/whatsnew-tr-TR",
+                  (
+                      f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
+                      "• Yenilenen dikey 2.5B Şanlıurfa-Harran haritası ve kıvrımlı taş yollar.\n"
+                      "• Yeni etkileşimli karşılama turu ve uygulama içi Sürüm Notları ekranı.\n"
+                      "• Kelime avı harf matrisi taşma düzeltmesi ve arayüz iyileştirmeleri."
+                  ),
               ),
-              "en-US": (
-                  f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                  "• 3D isometric home journey with animated Talebe explorer doorway entry.\n"
-                  "• 23 chronological historical Medreses with distinct 3D silhouettes & isometric sessions.\n"
-                  "• Real-player profile podium leaderboard and light theme default."
+              "en-US": load_whatsnew(
+                  "docs/play_store_whats_new/whatsnew-en-US",
+                  (
+                      f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
+                      "• Redesigned full-portrait 2.5D Şanlıurfa-Harran world with winding stone paths.\n"
+                      "• New interactive welcome onboarding tour and in-app Release Notes modal.\n"
+                      "• Word hunt letter matrix clipping fix and UI polish."
+                  ),
               ),
           }
 

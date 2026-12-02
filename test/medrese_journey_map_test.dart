@@ -212,19 +212,25 @@ Future<void> _pumpLobbyAtSize(
 
 void main() {
   testWidgets(
-    '3D Isometric Home displays historical Medreses, walks character into El-Ezher Medresesi, opens MedreseSessionsScreen & launches SessionScreen',
+    '3D Isometric Home has zero map text clutter, opens Dynamic Island on dome tap, walks character into El-Ezher Medresesi, opens MedreseSessionsScreen & launches SessionScreen',
     (tester) async {
       await _pumpLobbyAtSize(tester, size: const Size(390, 844));
 
       expect(find.byType(IsometricJourneyWorld), findsOneWidget);
-      expect(find.text('Karaviyyin Medresesi'), findsOneWidget);
-      expect(find.text('El-Ezher Medresesi'), findsOneWidget);
-      expect(find.text('Nizamiye Medresesi'), findsOneWidget);
-      expect(find.text('Yağıbasan Medresesi'), findsOneWidget);
-      expect(find.text('27 SORU'), findsOneWidget);
+      expect(find.text('Karaviyyin Medresesi'), findsNothing);
+      expect(find.text('El-Ezher Medresesi'), findsNothing);
+      expect(find.text('27 SORU'), findsNothing);
+      expect(find.text('Sandık'), findsNothing);
 
-      // Tap El-Ezher Medresesi -> character walks & dives pipe-style -> opens MedreseSessionsScreen
-      await tester.tap(find.text('El-Ezher Medresesi'));
+      // Tap 2nd Harran dome -> Dynamic Island displays El-Ezher Medresesi info
+      await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d2')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('El-Ezher Medresesi'), findsOneWidget);
+      expect(find.text('Gir'), findsOneWidget);
+
+      // Tap Dynamic Island action -> character walks with follow camera -> opens MedreseSessionsScreen
+      await tester.tap(find.byKey(const Key('island_action_button')));
       await tester.pumpAndSettle();
 
       expect(find.byType(MedreseSessionsScreen), findsOneWidget);

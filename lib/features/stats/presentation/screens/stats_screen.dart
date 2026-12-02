@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
 import '../../../daily_quote/presentation/screens/daily_single_quote_screen.dart';
@@ -41,19 +43,24 @@ class StatsScreen extends ConsumerWidget {
     final rank = ProfileEvaluator.rankFor(progress);
     final badges = ProfileEvaluator.badgesFor(progress);
 
-    return ListView(
-      padding: EdgeInsets.zero,
-      children: [
-        ProfileRankHeroCard(
-          nickname: nickname,
-          progress: progress,
-          rank: rank,
-          isPlusActive: isPlusActive,
-          onAvatarTap: () => showAvatarPickerSheet(context, ref),
-          onOpenSettings: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+    return Scaffold(
+      backgroundColor: context.palette.canvas,
+      body: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          ProfileRankHeroCard(
+            nickname: nickname,
+            progress: progress,
+            rank: rank,
+            isPlusActive: isPlusActive,
+            onAvatarTap: () => showAvatarPickerSheet(context, ref),
+            onBack: Navigator.of(context).canPop()
+                ? () => Navigator.of(context).pop()
+                : null,
+            onOpenSettings: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+            ),
           ),
-        ),
         Padding(
           padding: const EdgeInsets.fromLTRB(18, 16, 18, 28),
           child: Column(
@@ -103,6 +110,7 @@ class StatsScreen extends ConsumerWidget {
           ),
         ),
       ],
+      ),
     );
   }
 
@@ -110,10 +118,8 @@ class StatsScreen extends ConsumerWidget {
     BuildContext context,
     List<PuzzleLevel> solvedLevels,
   ) {
-    showModalBottomSheet<void>(
+    showModernPopup<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => SolvedQuotesSheet(
         solvedLevels: solvedLevels,
         onOpenShareStudio: (lvl) {

@@ -92,7 +92,7 @@ class MatrixLetterTile extends StatelessWidget {
                 Text(
                   letter,
                   style: TextStyle(
-                    fontSize: (cellSize * 0.46).clamp(14.0, 24.0),
+                    fontSize: (cellSize * 0.46).clamp(11.0, 24.0),
                     fontWeight: FontWeight.w900,
                     color: style.fgColor,
                     height: 1.0,

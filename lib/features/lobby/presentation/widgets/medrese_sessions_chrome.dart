@@ -21,50 +21,75 @@ class MedreseDiagonalHeaderBanner extends StatelessWidget {
     final palette = context.palette;
     final bannerColor = Color.lerp(palette.accent, spec.primaryAccent, 0.35)!;
     final topPad = MediaQuery.paddingOf(context).top;
+    const triW = 296.0;
+    final triH = topPad * 1.45 + 196.0;
+    final titleUpper = spec.shortName
+        .replaceAll('i', 'İ')
+        .replaceAll('ı', 'I')
+        .toUpperCase();
 
     return ClipPath(
-      clipper: _DiagonalCornerClipper(),
-      child: Container(
-        width: 248,
-        height: 158 + topPad,
-        color: bannerColor,
-        padding: EdgeInsets.fromLTRB(12, topPad + 8, 56, 20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            IconButton(
-              onPressed: onBack,
-              tooltip: 'Medreseden çık',
-              padding: EdgeInsets.zero,
-              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-              icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              spec.shortName
-                  .replaceAll('i', 'İ')
-                  .replaceAll('ı', 'I')
-                  .toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-                color: palette.warm,
-                letterSpacing: 0.5,
+      clipper: const _DiagonalCornerClipper(),
+      child: SizedBox(
+        width: triW,
+        height: triH,
+        child: ColoredBox(
+          color: bannerColor,
+          child: Stack(
+            children: [
+              Positioned(
+                top: topPad + 4,
+                left: 8,
+                child: IconButton(
+                  onPressed: onBack,
+                  tooltip: 'Medreseden çık',
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                ),
               ),
-            ),
-            Text(
-              '${spec.city} • ${spec.yearLabel}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w800,
-                color: Colors.white,
+              Positioned(
+                left: 14,
+                top: topPad + 50,
+                width: 168,
+                height: 48,
+                child: Transform.rotate(
+                  angle: -0.56,
+                  alignment: Alignment.center,
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          titleUpper,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: palette.warm,
+                            letterSpacing: 0.6,
+                            height: 1.05,
+                          ),
+                        ),
+                        Text(
+                          '${spec.city} • ${spec.yearLabel}',
+                          maxLines: 1,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -72,6 +97,8 @@ class MedreseDiagonalHeaderBanner extends StatelessWidget {
 }
 
 class _DiagonalCornerClipper extends CustomClipper<Path> {
+  const _DiagonalCornerClipper();
+
   @override
   Path getClip(Size size) => Path()
     ..moveTo(0, 0)

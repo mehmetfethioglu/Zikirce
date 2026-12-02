@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../domain/medrese_catalog.dart';
 
-/// 3D extruded isometric session diamond tile matching Reference Image 2,
-/// adapted strictly to Cühela's emerald/gold/terracotta/ink palette.
+/// 3D extruded stone stepping medallion resting on the cobblestone valley road.
 class SessionIsometricTile extends StatelessWidget {
   const SessionIsometricTile({
     super.key,
@@ -18,8 +17,10 @@ class SessionIsometricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final topColor = node.unlocked ? palette.accent : palette.coral;
-    final rimColor = Color.lerp(topColor, palette.ink, 0.30)!;
+    final topColor = node.unlocked ? palette.accent : const Color(0xFFB58A63);
+    final rimColor = node.unlocked
+        ? Color.lerp(palette.accent, palette.ink, 0.35)!
+        : const Color(0xFF7D593A);
 
     return Semantics(
       label: 'Oturum ${node.sessionNumber}, '
@@ -37,15 +38,15 @@ class SessionIsometricTile extends StatelessWidget {
             alignment: Alignment.center,
             children: [
               Positioned(
-                top: 32,
+                top: 34,
                 child: SizedBox(
-                  width: 108,
-                  height: 72,
+                  width: 106,
+                  height: 68,
                   child: CustomPaint(
-                    painter: _ExtrudedDiamondPainter(
+                    painter: _StonePedestalPainter(
                       topColor: topColor,
                       rimColor: rimColor,
-                      shadowColor: palette.ink.withValues(alpha: 0.16),
+                      shadowColor: palette.ink.withValues(alpha: 0.24),
                       highlightRing: node.isCurrent ? palette.warm : null,
                     ),
                   ),
@@ -54,10 +55,7 @@ class SessionIsometricTile extends StatelessWidget {
               if (node.unlocked)
                 Positioned(
                   top: 52,
-                  child: _StarCapsule(
-                    earnedStars: node.earnedStars,
-                    palette: palette,
-                  ),
+                  child: _StarCapsule(earnedStars: node.earnedStars, palette: palette),
                 ),
               Positioned(
                 top: 4,
@@ -89,10 +87,7 @@ class _StarCapsule extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.warm,
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: palette.ink.withValues(alpha: 0.22),
-          width: 1,
-        ),
+        border: Border.all(color: palette.ink.withValues(alpha: 0.22), width: 1),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -103,9 +98,7 @@ class _StarCapsule extends StatelessWidget {
               child: Icon(
                 Icons.star_rounded,
                 size: 13,
-                color: i < earnedStars
-                    ? Colors.white
-                    : palette.ink.withValues(alpha: 0.28),
+                color: i < earnedStars ? Colors.white : palette.ink.withValues(alpha: 0.28),
               ),
             ),
         ],
@@ -145,7 +138,7 @@ class _SpeechMarkerBadge extends StatelessWidget {
             ),
             boxShadow: [
               BoxShadow(
-                color: palette.ink.withValues(alpha: 0.26),
+                color: palette.ink.withValues(alpha: 0.28),
                 offset: const Offset(0, 2),
                 blurRadius: 5,
               ),
@@ -186,12 +179,11 @@ class _TailPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(covariant _TailPainter oldDelegate) =>
-      oldDelegate.color != color;
+  bool shouldRepaint(covariant _TailPainter oldDelegate) => oldDelegate.color != color;
 }
 
-class _ExtrudedDiamondPainter extends CustomPainter {
-  const _ExtrudedDiamondPainter({
+class _StonePedestalPainter extends CustomPainter {
+  const _StonePedestalPainter({
     required this.topColor,
     required this.rimColor,
     required this.shadowColor,
@@ -203,91 +195,150 @@ class _ExtrudedDiamondPainter extends CustomPainter {
   final Color shadowColor;
   final Color? highlightRing;
 
-  Path _diamond(Offset center, double rx, double ry) {
-    return Path()
-      ..moveTo(center.dx, center.dy - ry)
-      ..quadraticBezierTo(center.dx + rx * 0.55, center.dy - ry * 0.55, center.dx + rx, center.dy)
-      ..quadraticBezierTo(center.dx + rx * 0.55, center.dy + ry * 0.55, center.dx, center.dy + ry)
-      ..quadraticBezierTo(center.dx - rx * 0.55, center.dy + ry * 0.55, center.dx - rx, center.dy)
-      ..quadraticBezierTo(center.dx - rx * 0.55, center.dy - ry * 0.55, center.dx, center.dy - ry)
-      ..close();
-  }
-
   @override
   void paint(Canvas canvas, Size size) {
     final cx = size.width / 2;
-    final cy = size.height * 0.44;
-    final rx = size.width * 0.45;
-    final ry = size.height * 0.36;
+    final cy = size.height * 0.42;
+    final rx = size.width * 0.44;
+    final ry = size.height * 0.34;
 
-    canvas.drawPath(
-      _diamond(Offset(cx + 3, cy + 12), rx, ry),
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx - 3.5, cy + 12.5), width: rx * 2.08, height: ry * 2.08),
       Paint()..color = shadowColor,
     );
-    canvas.drawPath(
-      _diamond(Offset(cx, cy + 7.5), rx, ry),
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset(cx, cy + 8.0), width: rx * 2, height: ry * 2),
       Paint()..color = rimColor,
     );
-    final top = _diamond(Offset(cx, cy), rx, ry);
-    canvas.drawPath(top, Paint()..color = topColor);
+    final topRect = Rect.fromCenter(center: Offset(cx, cy), width: rx * 2, height: ry * 2);
+    canvas.drawOval(topRect, Paint()..color = topColor);
+
+    // Subtle sunlit upper rim & recessed inner border
+    canvas.drawOval(
+      topRect.deflate(3.5),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.22)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
+    );
     if (highlightRing != null) {
-      canvas.drawPath(
-        top,
+      canvas.drawOval(
+        topRect,
         Paint()
           ..color = highlightRing!
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.4,
+          ..strokeWidth = 2.6,
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant _ExtrudedDiamondPainter oldDelegate) {
+  bool shouldRepaint(covariant _StonePedestalPainter oldDelegate) {
     return oldDelegate.topColor != topColor ||
         oldDelegate.rimColor != rimColor ||
         oldDelegate.highlightRing != highlightRing;
   }
 }
 
-/// Top finish pennant matching Image 2's goal flag at the summit of the board.
-class IsometricFinishFlagTile extends StatelessWidget {
-  const IsometricFinishFlagTile({super.key});
+/// 2.5D Balıklıgöl sanctuary monument replacing the old summit flag at the top of the valley.
+class BalikligolFinishTile extends StatelessWidget {
+  const BalikligolFinishTile({
+    super.key,
+    this.onTap,
+    this.completed = false,
+  });
+
+  final VoidCallback? onTap;
+  final bool completed;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    return SizedBox(
-      width: 78,
-      height: 76,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            bottom: 4,
-            child: SizedBox(
-              width: 64,
-              height: 40,
-              child: CustomPaint(
-                painter: _ExtrudedDiamondPainter(
-                  topColor: palette.accent,
-                  rimColor: Color.lerp(palette.accent, palette.ink, 0.30)!,
-                  shadowColor: palette.ink.withValues(alpha: 0.16),
-                  highlightRing: palette.warm,
+    return Semantics(
+      label: 'Balıklıgöl, son durak',
+      button: onTap != null,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          width: 176,
+          height: 154,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Positioned(
+                bottom: 12,
+                child: Container(
+                  width: 144,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0x401D2614),
+                        blurRadius: 14,
+                        offset: const Offset(-4, 6),
+                      ),
+                    ],
+                    border: completed
+                        ? Border.all(color: palette.warm, width: 2.5)
+                        : null,
+                  ),
                 ),
               ),
-            ),
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/world_25d/occluder_balikligol.webp',
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.medium,
+                  errorBuilder: (_, _, _) => CustomPaint(
+                    painter: _BalikligolFallbackPainter(
+                      warmColor: palette.warm,
+                      completed: completed,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          Positioned(
-            top: 4,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.flag_rounded, size: 32, color: palette.warm),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
+}
+
+class _BalikligolFallbackPainter extends CustomPainter {
+  const _BalikligolFallbackPainter({required this.warmColor, required this.completed});
+  final Color warmColor;
+  final bool completed;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final c = Offset(size.width * 0.5, size.height * 0.60);
+    canvas.drawOval(
+      Rect.fromCenter(center: c + const Offset(0, 8), width: 130, height: 74),
+      Paint()..color = const Color(0xFFB59A74),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: c, width: 126, height: 70),
+      Paint()..color = const Color(0xFFE6CFA8),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: c, width: 102, height: 52),
+      Paint()..color = const Color(0xFF28B5CA),
+    );
+    if (completed) {
+      canvas.drawOval(
+        Rect.fromCenter(center: c, width: 132, height: 76),
+        Paint()
+          ..color = warmColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BalikligolFallbackPainter oldDelegate) =>
+      oldDelegate.completed != completed;
 }

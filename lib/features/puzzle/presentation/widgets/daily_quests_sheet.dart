@@ -19,42 +19,39 @@ class DailyQuestsSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: palette.border)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: palette.border, width: 1.4),
       ),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        14,
-        24,
-        24 + MediaQuery.paddingOf(context).bottom,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: palette.border,
-                borderRadius: BorderRadius.circular(2),
-              ),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text('Günün Mikro-Görevleri', style: theme.textTheme.titleLarge),
+                ),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 18),
-          Text('Günün Mikro-Görevleri', style: theme.textTheme.titleLarge),
-          const SizedBox(height: 4),
+            const SizedBox(height: 4),
           Text(
             'Küçük adımlarla ödülleri topla, kelime dağarcığını derinleştir.',
             style: theme.textTheme.bodyMedium,
           ),
           const SizedBox(height: 16),
-          for (var i = 0; i < quests.length; i++) ...[
-            _QuestTile(quest: quests[i], palette: palette),
-            if (i < quests.length - 1) const SizedBox(height: 10),
+            for (var i = 0; i < quests.length; i++) ...[
+              _QuestTile(quest: quests[i], palette: palette),
+              if (i < quests.length - 1) const SizedBox(height: 10),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

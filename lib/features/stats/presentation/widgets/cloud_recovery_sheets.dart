@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/cloud_models.dart';
 import '../../../progress/state/progress_controller.dart';
 
@@ -12,10 +13,8 @@ Future<bool> showRestoreAccountSheet(
   BuildContext context, {
   bool isOnboarding = false,
 }) async {
-  final restored = await showModalBottomSheet<bool>(
+  final restored = await showModernPopup<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     builder: (_) => _RestoreAccountSheet(isOnboarding: isOnboarding),
   );
   return restored ?? false;
@@ -173,19 +172,28 @@ class _RestoreAccountSheetState extends ConsumerState<_RestoreAccountSheet> {
     final showGoogle = accountSvc.supportsOAuthProvider(AuthProviderType.google);
     final showApple = accountSvc.supportsOAuthProvider(AuthProviderType.apple);
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        16,
-        20,
-        24 + MediaQuery.of(context).viewInsets.bottom,
+    return Container(
+      decoration: BoxDecoration(
+        color: palette.surface,
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: palette.border, width: 1.4),
       ),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 22),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('Yedeği Geri Yükle', style: theme.textTheme.headlineSmall),
+            Row(
+              children: [
+                Expanded(child: Text('Yedeği Geri Yükle', style: theme.textTheme.headlineSmall)),
+                IconButton(
+                  onPressed: () => Navigator.of(context).pop(false),
+                  icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
             const SizedBox(height: 6),
             Text(
               'Bağlı hesabınla, kurtarma kodunla veya JSON yedeğinle ilerlemeni geri al.',

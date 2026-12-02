@@ -13,6 +13,7 @@ import '../../../data/repositories/dictionary_repository.dart';
 import '../../../data/repositories/level_repository.dart';
 import '../../../data/repositories/progress_repository.dart';
 import '../../puzzle/state/daily_quest_model.dart';
+import '../../release_notes/domain/release_notes_catalog.dart';
 import 'retention_engine.dart';
 
 @immutable
@@ -248,7 +249,17 @@ class ProgressController extends StateNotifier<ProgressState> {
 
   Future<void> completeOnboarding() async {
     if (state.progress.hasSeenOnboarding) return;
-    final updated = state.progress.copyWith(hasSeenOnboarding: true);
+    final updated = state.progress.copyWith(
+      hasSeenOnboarding: true,
+      lastSeenReleaseVersion: kCurrentAppVersion,
+    );
+    state = state.copyWith(progress: updated);
+    await _progressRepo.saveProgress(updated);
+  }
+
+  Future<void> markReleaseNotesSeen(String version) async {
+    if (state.progress.lastSeenReleaseVersion == version) return;
+    final updated = state.progress.copyWith(lastSeenReleaseVersion: version);
     state = state.copyWith(progress: updated);
     await _progressRepo.saveProgress(updated);
   }
@@ -425,6 +436,7 @@ class ProgressController extends StateNotifier<ProgressState> {
   Future<void> resetProgress() async {
     final fresh = PlayerProgress.initial().copyWith(
       hasSeenOnboarding: state.progress.hasSeenOnboarding,
+      lastSeenReleaseVersion: state.progress.lastSeenReleaseVersion,
     );
     state = ProgressState(
       progress: fresh,

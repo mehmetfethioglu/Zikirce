@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_palette.dart';
-import '../../../navigation/app_shell.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../../../release_notes/domain/release_notes_catalog.dart';
+import '../../../release_notes/presentation/widgets/release_notes_sheet.dart';
 import '../widgets/stats_settings_section.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -27,12 +28,15 @@ class SettingsScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 24),
             Center(
-              child: Text(
-                'Cühela v4.3.0',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  color: palette.inkMuted,
+              child: TextButton(
+                onPressed: () => showReleaseNotesSheet(context, showHistory: true),
+                child: Text(
+                  'Cühela v$kCurrentAppVersion',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: palette.inkMuted,
+                  ),
                 ),
               ),
             ),
@@ -64,8 +68,7 @@ class SettingsScreen extends ConsumerWidget {
     );
     if (confirmed == true) {
       await ref.read(progressControllerProvider.notifier).resetProgress();
-      ref.read(navigationIndexProvider.notifier).state = 0;
-      if (context.mounted) Navigator.of(context).pop();
+      if (context.mounted) Navigator.of(context).popUntil((r) => r.isFirst);
     }
   }
 }

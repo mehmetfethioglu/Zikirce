@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/dictionary_entry.dart';
 
 class WordMeaningSheet extends StatelessWidget {
@@ -36,10 +37,8 @@ class WordMeaningSheet extends StatelessWidget {
     required VoidCallback onToggleSave,
     void Function(DictionaryEntry entry)? onSelectRelated,
   }) {
-    return showModalBottomSheet<void>(
+    return showModernPopup<void>(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
       builder: (_) => _MeaningSheetWrapper(
         wordDisplay: entry.display,
         wordKey: entry.key,
@@ -68,31 +67,15 @@ class WordMeaningSheet extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: palette.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        border: Border(top: BorderSide(color: palette.border)),
+        borderRadius: BorderRadius.circular(28),
+        border: Border.all(color: palette.border, width: 1.4),
       ),
-      padding: EdgeInsets.fromLTRB(
-        24,
-        14,
-        24,
-        24 + MediaQuery.paddingOf(context).bottom,
-      ),
+      padding: const EdgeInsets.fromLTRB(22, 18, 22, 22),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: palette.border,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
