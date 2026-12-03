@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zikirce/core/services/prayer_times_service.dart';
+import 'package:zikirce/core/services/widget_prayer_reflection_catalog.dart';
 import 'package:zikirce/core/services/widget_seasonal_sync_helper.dart';
 import 'package:zikirce/core/services/widget_seasonal_timetable_builder.dart';
+import 'package:zikirce/core/theme/app_theme_colors.dart';
+import 'package:zikirce/features/settings/presentation/widgets/widget_preview_seasonal_mocks.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -106,6 +110,83 @@ void main() {
       expect(fullDays.length, inInclusiveRange(29, 30));
       expect(fullDays.first['im'], isNotEmpty);
       expect(fullDays.first['ya'], isNotEmpty);
+
+      final reflJson = jsonDecode(prefs.getString('PrayerSlotReflectionsJson')!) as Map<String, dynamic>;
+      final slots = reflJson['slots'] as List<dynamic>;
+      expect(reflJson['date'], '2026-12-01');
+      expect(slots.length, 6);
+      expect(prefs.getString('CurrentPrayerReflectionText'), isNotEmpty);
+      expect(prefs.getString('CurrentPrayerReflectionSource'), isNotEmpty);
+    });
+
+    test('WidgetPrayerReflectionCatalog rotates across all 6 prayer windows and days', () {
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 4, 30)), 5);
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 5, 45)), 0);
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 8, 15)), 1);
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 13, 30)), 2);
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 17, 00)), 3);
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 19, 10)), 4);
+      expect(WidgetPrayerReflectionCatalog.resolvePrayerSlotIndex(sampleTimings, DateTime(2026, 3, 16, 21, 00)), 5);
+
+      final day1 = WidgetPrayerReflectionCatalog.buildDailySlotReflections(
+        now: DateTime(2026, 12, 3, 12, 0),
+        isTurkish: true,
+        isSeasonal: true,
+      );
+      final day2 = WidgetPrayerReflectionCatalog.buildDailySlotReflections(
+        now: DateTime(2026, 12, 4, 12, 0),
+        isTurkish: true,
+        isSeasonal: true,
+      );
+      final slots1 = (day1['slots'] as List<dynamic>).map((e) => e['text'] as String).toSet();
+      expect(slots1.length, 6);
+      expect((day1['slots'] as List<dynamic>)[0]['text'], isNot((day2['slots'] as List<dynamic>)[0]['text']));
+    });
+
+    testWidgets('RamadanCountdownWidgetMock uses Mint/OLED themes without bottom buttons or top summary pills', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: RamadanCountdownWidgetMock(
+                colors: AppThemeColors.greenLight,
+                isDark: false,
+                isTr: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.text('15 Ramazan 1448 · İstanbul'), findsOneWidget);
+      expect(find.text('Vakitler'), findsNothing);
+      expect(find.text('Üç Aylar'), findsNothing);
+      expect(find.text('Tam Takvim'), findsNothing);
+      expect(find.text('İFTARA KALAN'), findsNothing);
+      expect(find.text('15 / 30'), findsNothing);
+
+      final mintBg = tester.widgetList<Container>(find.byType(Container)).where(
+        (c) => c.decoration is BoxDecoration && (c.decoration as BoxDecoration).color == AppThemeColors.greenLight.pageBackground,
+      );
+      expect(mintBg, isNotEmpty);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: RamadanCountdownWidgetMock(
+                colors: AppThemeColors.oledBlack,
+                isDark: true,
+                isTr: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      final oledBg = tester.widgetList<Container>(find.byType(Container)).where(
+        (c) => c.decoration is BoxDecoration && (c.decoration as BoxDecoration).color == AppThemeColors.oledBlack.pageBackground,
+      );
+      expect(oledBg, isNotEmpty);
     });
 
     test('buildFullMonthImsakiye covers full 29-30 day Ramadan and non-Ramadan tables', () {

@@ -154,12 +154,14 @@ class SpiritualSeasonNotifier extends StateNotifier<SpiritualSeasonPreferences> 
         DateTime.now(),
         hijriOffsetDays: state.hijriOffsetDays,
       );
+      final timings = _ref.read(prayerTimingsProvider).valueOrNull;
+      final city = _ref.read(selectedCityProvider);
       await LocalNotificationService.scheduleSeasonalReligiousReminders(
         upcomingDays: overview.annualEntries,
         isEnabled: state.isReligiousDayRemindersEnabled,
         isTurkish: isTurkish,
+        timings: timings,
       );
-      final timings = _ref.read(prayerTimingsProvider).valueOrNull;
       if (timings != null) {
         await LocalNotificationService.scheduleRamadanReminders(
           timings: timings,
@@ -168,8 +170,8 @@ class SpiritualSeasonNotifier extends StateNotifier<SpiritualSeasonPreferences> 
           isIftarEnabled: state.isIftarReminderEnabled,
           iftarMinutesBefore: state.iftarMinutesBefore,
           isTurkish: isTurkish,
+          city: city,
         );
-        final city = _ref.read(selectedCityProvider);
         await WidgetSyncService.syncPrayerTimes(
           city: city,
           timings: timings,

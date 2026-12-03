@@ -3,6 +3,8 @@ import 'dart:math';
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../../features/namaz_vakitleri/data/spiritual_season_tracker_storage.dart';
+import '../../features/namaz_vakitleri/domain/models/religious_calendar_models.dart';
 import '../database/app_database.dart';
 import '../theme/app_theme_keys.dart';
 import '../utils/pref_utils.dart';
@@ -234,9 +236,95 @@ class GoogleDriveSettingsRestorer {
         await sp.setString(prefs, 'CustomQuranBadges_List_v1',
             settings['CustomQuranBadgesJson'].toString());
       }
+      await _restoreSpiritualSeasonSettings(settings);
     } catch (e) {
       debugPrint('[GoogleDrive] AppSettings restore warning: $e');
     }
+  }
+
+  Future<void> _restoreSpiritualSeasonSettings(
+    Map<String, dynamic> settings,
+  ) async {
+    final raw = settings['SpiritualSeasonSettings'];
+    if (raw is! Map) return;
+    final map = Map<String, dynamic>.from(raw);
+    final sessionId = (sp.sessionId == null || sp.sessionId!.isEmpty)
+        ? 'default_user'
+        : sp.sessionId!;
+    final local = await SpiritualSeasonTrackerStorage.load(sessionId);
+
+    final cloudFasts = (map['VoluntaryFastDates'] is List)
+        ? (map['VoluntaryFastDates'] as List).map((e) => e.toString()).toSet()
+        : const <String>{};
+    final cloudChecklist = (map['ThreeMonthsChecklist'] is List)
+        ? (map['ThreeMonthsChecklist'] as List).map((e) => e.toString()).toSet()
+        : const <String>{};
+
+    final mergedLogs = Map<String, RamadanDayLog>.from(local.ramadanLogs);
+    if (map['RamadanDayLogs'] is Map) {
+      for (final e in (map['RamadanDayLogs'] as Map).entries) {
+        if (e.value is Map) {
+          final cloudLog =
+              RamadanDayLog.fromJson(Map<String, dynamic>.from(e.value as Map));
+          final prev = mergedLogs[e.key.toString()];
+          if (prev == null) {
+            mergedLogs[e.key.toString()] = cloudLog;
+          } else {
+            mergedLogs[e.key.toString()] = RamadanDayLog(
+              dateStr: prev.dateStr.isNotEmpty ? prev.dateStr : cloudLog.dateStr,
+              fastStatus: prev.fastStatus != RamadanFastStatus.none
+                  ? prev.fastStatus
+                  : cloudLog.fastStatus,
+              teravihDone: prev.teravihDone || cloudLog.teravihDone,
+              mukabeleDone: prev.mukabeleDone || cloudLog.mukabeleDone,
+              sadaqaDone: prev.sadaqaDone || cloudLog.sadaqaDone,
+            );
+          }
+        }
+      }
+    }
+
+    final merged = SpiritualSeasonPreferences(
+      hijriOffsetDays: GoogleDriveBackupPrefsHelper.parseInt(
+        map['HijriDateOffsetDays'],
+        local.hijriOffsetDays,
+      ).clamp(-1, 1),
+      isReligiousDayRemindersEnabled: GoogleDriveBackupPrefsHelper.parseBool(
+        map['ReligiousDayRemindersEnabled'],
+        local.isReligiousDayRemindersEnabled,
+      ),
+      isSahurReminderEnabled: GoogleDriveBackupPrefsHelper.parseBool(
+        map['RamadanSahurReminderEnabled'],
+        local.isSahurReminderEnabled,
+      ),
+      sahurMinutesBefore: GoogleDriveBackupPrefsHelper.parseInt(
+        map['RamadanSahurMinutesBefore'],
+        local.sahurMinutesBefore,
+      ),
+      isIftarReminderEnabled: GoogleDriveBackupPrefsHelper.parseBool(
+        map['RamadanIftarReminderEnabled'],
+        local.isIftarReminderEnabled,
+      ),
+      iftarMinutesBefore: GoogleDriveBackupPrefsHelper.parseInt(
+        map['RamadanIftarMinutesBefore'],
+        local.iftarMinutesBefore,
+      ),
+      voluntaryFastDates: {...local.voluntaryFastDates, ...cloudFasts},
+      threeMonthsChecklistIds: {
+        ...local.threeMonthsChecklistIds,
+        ...cloudChecklist,
+      },
+      ramadanLogs: mergedLogs,
+      fitrePersonCount: GoogleDriveBackupPrefsHelper.parseInt(
+        map['FitrePersonCount'],
+        local.fitrePersonCount,
+      ).clamp(1, 50),
+      fitreDailyAmount: GoogleDriveBackupPrefsHelper.parseDouble(
+        map['FitreDailyAmount'],
+        local.fitreDailyAmount,
+      ).clamp(1.0, 100000.0),
+    );
+    await SpiritualSeasonTrackerStorage.save(sessionId, merged);
   }
 
   Future<void> _restoreDailyGoalTriplet(

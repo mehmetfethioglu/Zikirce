@@ -14,6 +14,7 @@ import '../utils/pref_utils.dart';
 import '../utils/share_utils.dart';
 import 'backup_data_collector.dart';
 import 'backup_data_restorer.dart';
+import 'cloud_sync_payload_codec.dart';
 
 /// Sonuç modeli
 class BackupOperationResult {
@@ -45,7 +46,10 @@ class BackupService {
   static Future<String?> createBackupFile(AppDatabase db) async {
     try {
       final backupDataMap = await collectBackupData(db);
-      final jsonContent = const JsonEncoder.withIndent('  ').convert(backupDataMap);
+      final jsonContent = await CloudSyncPayloadCodec.encodeJsonOffMainIsolate(
+        backupDataMap,
+        pretty: false,
+      );
       final prefs = await SharedPreferences.getInstance();
       final tempDir = await getTemporaryDirectory();
       final now = DateTime.now();
@@ -82,7 +86,10 @@ class BackupService {
       _lastAutoBackupTime = now;
 
       final backupDataMap = await collectBackupData(db);
-      final jsonContent = const JsonEncoder.withIndent('  ').convert(backupDataMap);
+      final jsonContent = await CloudSyncPayloadCodec.encodeJsonOffMainIsolate(
+        backupDataMap,
+        pretty: false,
+      );
       final prefs = await SharedPreferences.getInstance();
       final targetDir = await _resolveAutoBackupDir();
 

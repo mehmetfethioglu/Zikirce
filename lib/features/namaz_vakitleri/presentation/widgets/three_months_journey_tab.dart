@@ -57,6 +57,7 @@ class ThreeMonthsJourneyTab extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         _ThreeMonthsChecklistSection(
+          todayKey: todayKey,
           isTr: isTr,
           colors: colors,
           checkedIds: checklistIds,
@@ -71,12 +72,14 @@ class ThreeMonthsJourneyTab extends ConsumerWidget {
 }
 
 class _ThreeMonthsChecklistSection extends StatelessWidget {
+  final String todayKey;
   final bool isTr;
   final AppThemeColors colors;
   final Set<String> checkedIds;
   final ValueChanged<String> onToggle;
 
   const _ThreeMonthsChecklistSection({
+    required this.todayKey,
     required this.isTr,
     required this.colors,
     required this.checkedIds,
@@ -116,19 +119,25 @@ class _ThreeMonthsChecklistSection extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 4),
-        for (final item in items)
-          CheckboxListTile(
-            value: checkedIds.contains(item.id),
-            onChanged: (_) => onToggle(item.id),
-            contentPadding: EdgeInsets.zero,
-            dense: true,
-            controlAffinity: ListTileControlAffinity.leading,
-            activeColor: colors.accent,
-            title: Text(
-              item.label,
-              style: TextStyle(fontSize: 12.5, color: colors.primaryText),
-            ),
+        for (final item in items) ...[
+          Builder(
+            builder: (_) {
+              final scopedId = '${todayKey}_${item.id}';
+              return CheckboxListTile(
+                value: checkedIds.contains(scopedId),
+                onChanged: (_) => onToggle(scopedId),
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                controlAffinity: ListTileControlAffinity.leading,
+                activeColor: colors.accent,
+                title: Text(
+                  item.label,
+                  style: TextStyle(fontSize: 12.5, color: colors.primaryText),
+                ),
+              );
+            },
           ),
+        ],
         const SizedBox(height: 6),
         SizedBox(
           width: double.infinity,

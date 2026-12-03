@@ -38,7 +38,12 @@ abstract final class WidgetSeasonalTimetableBuilder {
         day.day == today.day) {
       return todayTimings;
     }
-    return PrayerTimesService.calculateOfflinePrayerTimes(city, day);
+    return PrayerTimesService.calculateCalibratedPrayerTimesForDate(
+      city: city,
+      targetDate: day,
+      referenceTodayTimings: todayTimings,
+      referenceDate: today,
+    );
   }
 
   static List<Map<String, dynamic>> buildThreeDayRows({

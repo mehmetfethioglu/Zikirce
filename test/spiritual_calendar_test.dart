@@ -9,6 +9,9 @@ import 'package:zikirce/app/router/app_deep_link_router.dart';
 import 'package:zikirce/core/database/app_database.dart';
 import 'package:zikirce/core/localization/app_localizations.dart';
 import 'package:zikirce/core/providers/database_provider.dart';
+import 'package:zikirce/core/services/google_drive_auth_helper.dart';
+import 'package:zikirce/core/services/google_drive_restore_settings.dart';
+import 'package:zikirce/core/services/google_drive_settings_exporter.dart';
 import 'package:zikirce/core/services/prayer_times_service.dart';
 import 'package:zikirce/core/services/prayer_tracking_service.dart';
 import 'package:zikirce/core/services/widget_seasonal_sync_helper.dart';
@@ -16,10 +19,13 @@ import 'package:zikirce/core/session/session_providers.dart';
 import 'package:zikirce/core/session/user_session.dart';
 import 'package:zikirce/core/theme/app_theme_colors.dart';
 import 'package:zikirce/core/utils/hijri_calendar.dart';
+import 'package:zikirce/features/namaz_vakitleri/data/spiritual_season_tracker_storage.dart';
 import 'package:zikirce/features/namaz_vakitleri/domain/models/religious_calendar_models.dart';
 import 'package:zikirce/features/namaz_vakitleri/presentation/screens/prayer_times_screen.dart';
+import 'package:zikirce/features/namaz_vakitleri/presentation/widgets/seasonal_hero_card.dart';
 import 'package:zikirce/features/namaz_vakitleri/presentation/widgets/today_prayers_card.dart';
 import 'package:zikirce/features/namaz_vakitleri/providers/prayer_providers.dart';
+import 'package:zikirce/features/namaz_vakitleri/providers/spiritual_calendar_providers.dart';
 import 'package:zikirce/features/namaz_vakitleri/services/religious_calendar_service.dart';
 
 void main() {
@@ -109,6 +115,23 @@ void main() {
       );
       expect(intent, isNotNull);
       expect(intent!.baseRoute, '/namaz?tab=2');
+    });
+
+    test('2026-12-10 collision preserves both Üç Aylar & Regaip and eve Maghrib check', () {
+      final dec10 = ReligiousCalendarService.getOverview(
+        DateTime(2026, 12, 10, 10, 0),
+      );
+      expect(dec10.coincidingNextDays.length, 2);
+      final combined = dec10.combinedNextTitle(true);
+      expect(combined, contains('Üç Ayların Başlangıcı'));
+      expect(combined, contains('Regaip Kandili'));
+      expect(dec10.isSpecialDayTonight, isTrue);
+
+      final eveNight = ReligiousCalendarService.getOverview(
+        DateTime(2026, 12, 9, 19, 0),
+      );
+      expect(eveNight.coincidingNextDays.length, 2);
+      expect(eveNight.isSpecialDayTonight, isTrue);
     });
   });
 
@@ -202,5 +225,123 @@ void main() {
         await tester.pump(const Duration(milliseconds: 1000));
       },
     );
+
+    testWidgets(
+      'SeasonalHeroCard renders without broken Turkish suffix and includes coinciding occasions',
+      (tester) async {
+        final fakeThreeMonthsNow = DateTime(2026, 12, 11, 12, 0);
+        final overview = ReligiousCalendarService.getOverview(fakeThreeMonthsNow);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              databaseProvider.overrideWithValue(db),
+              activeSessionProvider.overrideWithValue(UserSession.defaultSession()),
+              spiritualCalendarOverviewProvider.overrideWithValue(overview),
+              timeTickerStreamProvider.overrideWith(
+                (ref) => Stream.value(fakeThreeMonthsNow),
+              ),
+              prayerTimingsProvider.overrideWith(
+                (ref) async => PrayerTimesService.calculateOfflinePrayerTimes(
+                  'İstanbul',
+                  fakeThreeMonthsNow,
+                ),
+              ),
+            ],
+            child: MaterialApp(
+              locale: const Locale('tr'),
+              theme: ThemeData(
+                brightness: Brightness.light,
+                extensions: const [AppThemeColors.greenLight],
+              ),
+              localizationsDelegates: const [
+                AppLocalizations.delegate,
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              home: const Scaffold(body: SeasonalHeroCard()),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(find.textContaining("'ne"), findsNothing);
+        expect(find.textContaining('Miraç Kandili —'), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await tester.pump(const Duration(milliseconds: 1000));
+      },
+    );
+
+    test('Google Drive export/restore merges SpiritualSeasonSettings without data loss', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final prefs = await SharedPreferences.getInstance();
+      const sp = GoogleDriveBackupPrefsHelper('default_user');
+
+      await SpiritualSeasonTrackerStorage.save(
+        'default_user',
+        const SpiritualSeasonPreferences(
+          hijriOffsetDays: 1,
+          isReligiousDayRemindersEnabled: true,
+          isSahurReminderEnabled: true,
+          sahurMinutesBefore: 45,
+          voluntaryFastDates: {'2026-12-10'},
+          threeMonthsChecklistIds: {'2026-12-10_tm_dua'},
+          ramadanLogs: {
+            '2027-02-08': RamadanDayLog(
+              dateStr: '2027-02-08',
+              fastStatus: RamadanFastStatus.fasted,
+              teravihDone: true,
+            ),
+          },
+          fitrePersonCount: 3,
+          fitreDailyAmount: 350.0,
+        ),
+      );
+
+      final exported = await exportGoogleDriveAppSettings(
+        db: db,
+        sp: sp,
+        prefs: prefs,
+        sfx: '',
+        todayStr: '2026-12-10',
+        userDisplayName: 'Test',
+        hatims: const [],
+        badges: const [],
+        curDiamonds: 0,
+        curGold: 0,
+      );
+      expect(exported['SpiritualSeasonSettings'], isA<Map<String, dynamic>>());
+
+      await SpiritualSeasonTrackerStorage.save(
+        'default_user',
+        const SpiritualSeasonPreferences(
+          voluntaryFastDates: {'2026-12-14'},
+          ramadanLogs: {
+            '2027-02-08': RamadanDayLog(
+              dateStr: '2027-02-08',
+              mukabeleDone: true,
+            ),
+          },
+        ),
+      );
+
+      const restorer = GoogleDriveSettingsRestorer(sp: sp);
+      await restorer.restorePostTableSettings(
+        data: {'AppSettings': exported},
+        prefs: prefs,
+      );
+
+      final merged = await SpiritualSeasonTrackerStorage.load('default_user');
+      expect(merged.hijriOffsetDays, 1);
+      expect(merged.isReligiousDayRemindersEnabled, isTrue);
+      expect(merged.isSahurReminderEnabled, isTrue);
+      expect(merged.voluntaryFastDates, containsAll(['2026-12-10', '2026-12-14']));
+      expect(merged.threeMonthsChecklistIds, contains('2026-12-10_tm_dua'));
+      expect(merged.ramadanLogs['2027-02-08']?.fastStatus, RamadanFastStatus.fasted);
+      expect(merged.ramadanLogs['2027-02-08']?.teravihDone, isTrue);
+      expect(merged.ramadanLogs['2027-02-08']?.mukabeleDone, isTrue);
+      expect(merged.fitrePersonCount, 3);
+      expect(merged.fitreDailyAmount, 350.0);
+    });
   });
 }

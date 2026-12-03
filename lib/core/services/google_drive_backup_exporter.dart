@@ -8,6 +8,7 @@ import '../database/app_database.dart';
 import '../session/session_manager_service.dart';
 import '../session/user_session.dart';
 import '../utils/pref_utils.dart';
+import 'cloud_sync_payload_codec.dart';
 import 'google_drive_auth_helper.dart';
 import 'google_drive_settings_exporter.dart';
 
@@ -17,7 +18,22 @@ class GoogleDriveBackupExporter {
 
   const GoogleDriveBackupExporter({required this.db, required this.sp});
 
-  Future<String> createBackupJson() async {
+  Future<String> createBackupJson({
+    bool pretty = false,
+    bool includeAvatarBase64 = true,
+  }) async {
+    final fullBackup = await createBackupPayload(
+      includeAvatarBase64: includeAvatarBase64,
+    );
+    return CloudSyncPayloadCodec.encodeJsonOffMainIsolate(
+      fullBackup,
+      pretty: pretty,
+    );
+  }
+
+  Future<Map<String, dynamic>> createBackupPayload({
+    bool includeAvatarBase64 = true,
+  }) async {
     final prefs = await SharedPreferences.getInstance();
     final zikirs = await db.select(db.zikirs).get();
     final zikirLogs = await db.select(db.zikirLogs).get();
@@ -34,9 +50,11 @@ class GoogleDriveBackupExporter {
     final firstStreak = streaks.isNotEmpty ? streaks.first : null;
     final totalZikir = zikirs.fold<int>(0, (sum, z) => sum + z.totalCount);
     final profileRes = await _exportUserProfile(
-        prefs: prefs,
-        totalZikir: totalZikir,
-        currentStreak: firstStreak?.currentStreak ?? 0);
+      prefs: prefs,
+      totalZikir: totalZikir,
+      currentStreak: firstStreak?.currentStreak ?? 0,
+      includeAvatarBase64: includeAvatarBase64,
+    );
     final sfx = sp.isDefaultSession ? '' : '_${sp.sessionId}';
     final now = DateTime.now();
     final todayStr =
@@ -50,7 +68,7 @@ class GoogleDriveBackupExporter {
       userDisplayName: profileRes.displayName, hatims: hatims, badges: badges,
       curDiamonds: curDiamonds, curGold: curGold,
     );
-    final fullBackup = _assembleBackupPayload(
+    return _assembleBackupPayload(
       now: now, todayStr: todayStr, prefs: prefs, zikirs: zikirs,
       zikirLogs: zikirLogs, hatims: hatims, hatimProgress: hatimProgress,
       kazaPrayers: kazaPrayers, prayerLogs: prayerLogs, kazaMelts: kazaMelts,
@@ -58,7 +76,6 @@ class GoogleDriveBackupExporter {
       appSettings: appSettings, firstStreak: firstStreak,
       curDiamonds: curDiamonds, curGold: curGold,
     );
-    return const JsonEncoder.withIndent('  ').convert(fullBackup);
   }
 
   Map<String, dynamic> _assembleBackupPayload({
@@ -261,6 +278,7 @@ class GoogleDriveBackupExporter {
     required SharedPreferences prefs,
     required int totalZikir,
     required int currentStreak,
+    bool includeAvatarBase64 = true,
   }) async {
     final profile =
         (await (db.select(db.userProfiles)..limit(1)).get()).firstOrNull;
@@ -274,7 +292,8 @@ class GoogleDriveBackupExporter {
         prefs, sfx, profile, matchingSession.displayName);
     var avatarPath =
         _resolveAvatarPath(prefs, sfx, profile, matchingSession.avatar);
-    final avatarBase64 = await _encodeAvatarBase64(avatarPath);
+    final avatarBase64 =
+        includeAvatarBase64 ? await _encodeAvatarBase64(avatarPath) : '';
     return (
       displayName: userDisplayName,
       profileMap: {
@@ -343,6 +362,11 @@ class GoogleDriveBackupExporter {
         if (candidate.existsSync()) avatarFile = candidate;
       }
       if (avatarFile.existsSync()) {
+        final size = await avatarFile.length();
+        if (size > CloudSyncPayloadCodec.maxAvatarBase64Bytes) {
+          debugPrint('[GoogleDrive] AvatarBase64 skipped: file too large ($size bytes)');
+          return '';
+        }
         return base64Encode(await avatarFile.readAsBytes());
       }
     } catch (e) {

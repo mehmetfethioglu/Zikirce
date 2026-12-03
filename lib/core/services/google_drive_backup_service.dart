@@ -10,6 +10,7 @@ import '../session/session_manager_service.dart';
 import '../session/user_session.dart';
 import '../utils/pref_utils.dart';
 import '../utils/share_utils.dart';
+import 'cloud_sync_payload_codec.dart';
 import 'data_reconciliation_service.dart';
 import 'google_drive_auth_helper.dart';
 import 'google_drive_backup_exporter.dart';
@@ -25,7 +26,14 @@ export 'google_drive_auth_helper.dart' show CloudBackupInfo;
 class GoogleDriveBackupService {
   AppDatabase db;
   final String? sessionId;
-  final Dio _dio = Dio();
+  static final Dio _sharedDio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  );
+  Dio get _dio => _sharedDio;
 
   static const String clientId = GoogleOAuthConstants.clientId;
   static const String tokenEndpoint = GoogleDriveAuthHelper.tokenEndpoint;
@@ -49,6 +57,9 @@ class GoogleDriveBackupService {
       DateTime.fromMillisecondsSinceEpoch(0);
   static const Duration _minAutoBackupInterval = Duration(seconds: 30);
   static bool _isAutoBackingUp = false;
+  static final CloudSyncAuthBackoff _autoBackupBackoff = CloudSyncAuthBackoff();
+
+  static void resetAutoBackupBackoff() => _autoBackupBackoff.reset();
 
   GoogleDriveBackupService({required this.db, this.sessionId});
 
@@ -66,11 +77,26 @@ class GoogleDriveBackupService {
   Future<bool> isAutoBackupEnabled() => _auth.isAutoBackupEnabled();
   Future<void> setAutoBackupEnabled(bool enabled) =>
       _auth.setAutoBackupEnabled(enabled);
-  Future<void> signOut() => _auth.signOut();
+  Future<void> signOut() async {
+    resetAutoBackupBackoff();
+    await _auth.signOut();
+  }
   Future<String?> getValidAccessToken() => _auth.getValidAccessToken();
 
-  Future<String> createBackupJson() =>
-      GoogleDriveBackupExporter(db: db, sp: _sp).createBackupJson();
+  Future<Map<String, dynamic>> createBackupPayload({
+    bool includeAvatarBase64 = true,
+  }) =>
+      GoogleDriveBackupExporter(db: db, sp: _sp)
+          .createBackupPayload(includeAvatarBase64: includeAvatarBase64);
+
+  Future<String> createBackupJson({
+    bool pretty = false,
+    bool includeAvatarBase64 = true,
+  }) =>
+      GoogleDriveBackupExporter(db: db, sp: _sp).createBackupJson(
+        pretty: pretty,
+        includeAvatarBase64: includeAvatarBase64,
+      );
 
   Future<int> restoreFromJson(String jsonString) async {
     var cleanedJson = jsonString.trim();
@@ -165,7 +191,7 @@ class GoogleDriveBackupService {
 
   Future<bool> backupToCloud() async {
     final token = await getValidAccessToken();
-    final jsonContent = await createBackupJson();
+    final jsonContent = await createBackupJson(pretty: false);
     final docDir = await getApplicationDocumentsDirectory();
     final backupFile = File('${docDir.path}/$backupFileName');
     await backupFile.writeAsString(jsonContent, encoding: utf8);
@@ -193,6 +219,7 @@ class GoogleDriveBackupService {
     String? sessionId,
   }) {
     Future.microtask(() async {
+      String? activeToken;
       try {
         if (_isAutoBackingUp) return;
         final now = DateTime.now();
@@ -203,10 +230,17 @@ class GoogleDriveBackupService {
         final service = GoogleDriveBackupService(db: db, sessionId: sessionId);
         if (!await service.isAutoBackupEnabled() && !force) return;
         if (!await service.isSignedIn()) return;
+        activeToken = await service.getValidAccessToken();
+        if (!force && _autoBackupBackoff.isBlockedForToken(activeToken)) return;
         _isAutoBackingUp = true;
         _lastAutoCloudBackupTime = now;
         await service.backupToCloud();
       } catch (e) {
+        if (CloudSyncAuthBackoff.isAuthDeniedException(e)) {
+          _autoBackupBackoff.recordForbidden(activeToken);
+        } else if (e is OutOfMemoryError) {
+          _autoBackupBackoff.recordOom();
+        }
         debugPrint('[GoogleDrive] Background auto cloud backup warning: $e');
       } finally {
         _isAutoBackingUp = false;

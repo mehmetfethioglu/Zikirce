@@ -141,10 +141,12 @@ abstract final class DataReconciliationCloudTables {
       if (item is! Map<String, dynamic>) continue;
       final zId = parseReconcileInt(item['ZikirId'] ?? item['zikirId'], 1);
       final count = parseReconcileInt(item['CekilenMiktar'] ?? item['count'], 0);
-      final unix = tryParseReconcileInt(item['TarihUnix']);
+      final unix = tryParseReconcileInt(
+        item['TarihUnix'] ?? item['timestamp'] ?? item['Timestamp'],
+      );
       final dt = unix != null
           ? DateTime.fromMillisecondsSinceEpoch(unix * 1000)
-          : DateTime.now();
+          : DateTime.fromMillisecondsSinceEpoch(0);
       final sec = dt.millisecondsSinceEpoch ~/ 1000;
       final dateStr = (item['dateStr'] ??
               '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}')

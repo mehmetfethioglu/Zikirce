@@ -4,6 +4,7 @@ import '../../../../core/services/haptic_service.dart';
 import '../../../hatim/providers/hatim_providers.dart';
 import '../../providers/quick_access_cards_provider.dart';
 import '../../../gamification/providers/gamification_providers.dart';
+import 'kuran_quick_access_entries.dart';
 
 class QuickAccessManagementSheet extends ConsumerWidget {
   const QuickAccessManagementSheet({super.key});
@@ -41,7 +42,10 @@ class QuickAccessManagementSheet extends ConsumerWidget {
 
     // 1. Mukabele
     final mukabele = activeMukabeleAsync.valueOrNull;
-    if (mukabele != null && !mukabele.isCompleted) {
+    if (mukabele != null &&
+        !mukabele.isCompleted &&
+        mukabele.completedPages <
+            (mukabele.totalPages > 0 ? mukabele.totalPages : 605)) {
       allCards.add((id: 'mukabele_hatim', title: 'Mukabele: ${mukabele.title}', icon: '🕌', isHatim: true));
     } else {
       allCards.add((id: 'mukabele_hatim', title: 'Mukabele Hatmi Başlat', icon: '🕌', isHatim: false));
@@ -49,7 +53,13 @@ class QuickAccessManagementSheet extends ConsumerWidget {
 
     // 2. Active Personal Hatims
     final hatims = hatimsAsync.valueOrNull ?? [];
-    final activeHatims = hatims.where((h) => !h.isCompleted && h.completedPages < 604).toList();
+    final activeHatims = hatims.where((h) {
+      final total = h.totalPages > 0 ? h.totalPages : 605;
+      if (h.isCompleted || h.completedPages >= total) return false;
+      if (isMukabeleHatim(h)) return false;
+      if (mukabele != null && h.id == mukabele.id) return false;
+      return true;
+    }).toList();
     if (activeHatims.isNotEmpty) {
       for (final h in activeHatims) {
         allCards.add((id: 'hatim_${h.id}', title: 'Hatim: ${h.title}', icon: '👤', isHatim: true));

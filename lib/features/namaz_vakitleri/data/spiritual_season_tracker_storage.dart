@@ -28,7 +28,7 @@ class SpiritualSeasonPreferences {
     this.threeMonthsChecklistIds = const {},
     this.ramadanLogs = const {},
     this.fitrePersonCount = 1,
-    this.fitreDailyAmount = 180.0,
+    this.fitreDailyAmount = 240.0,
   });
 
   SpiritualSeasonPreferences copyWith({
@@ -121,7 +121,7 @@ abstract final class SpiritualSeasonTrackerStorage {
       final personCount =
           (prefs.getInt(_key('FitrePersonCount', sessionId)) ?? 1).clamp(1, 50);
       final dailyAmount =
-          (prefs.getDouble(_key('FitreDailyAmount', sessionId)) ?? 180.0)
+          (prefs.getDouble(_key('FitreDailyAmount', sessionId)) ?? 240.0)
               .clamp(1.0, 100000.0);
 
       return SpiritualSeasonPreferences(

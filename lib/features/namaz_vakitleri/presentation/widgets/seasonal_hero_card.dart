@@ -71,34 +71,39 @@ class SeasonalHeroCard extends ConsumerWidget {
         2 => isTr ? 'Şaban Ayı' : 'Month of Sha\'ban',
         _ => isTr ? 'Üç Aylar' : 'Three Months',
       };
+      final displayTitle = overview.combinedNextTitle(isTr);
+      final tonightSuffix = overview.isSpecialDayTonight
+          ? (isTr ? ' • BU GECE' : ' • TONIGHT')
+          : '';
       return (
         pill: isTr
-            ? '$mName • ${tm.dayInSeason}/${tm.totalSeasonDays}. Gün'
-            : '$mName • Day ${tm.dayInSeason}/${tm.totalSeasonDays}',
+            ? '$mName • ${tm.dayInSeason}/${tm.totalSeasonDays}. Gün$tonightSuffix'
+            : '$mName • Day ${tm.dayInSeason}/${tm.totalSeasonDays}$tonightSuffix',
         headline: daysLeft == 0
             ? (isTr
-                ? '${nextDay.emoji} Bugün ${nextDay.title(isTr)}'
-                : '${nextDay.emoji} Today: ${nextDay.title(isTr)}')
+                ? '${nextDay.emoji} Bugün $displayTitle'
+                : '${nextDay.emoji} Today: $displayTitle')
             : (isTr
-                ? '${nextDay.emoji} ${nextDay.title(isTr)}\'ne $daysLeft Gün'
-                : '${nextDay.emoji} $daysLeft Days to ${nextDay.title(isTr)}'),
+                ? '${nextDay.emoji} $displayTitle — $daysLeft Gün Kaldı'
+                : '${nextDay.emoji} $displayTitle in $daysLeft Days'),
         subline:
             '${formatShortDate(nextDay.date, isTr)} • ${nextDay.hijriLabel(isTr)}',
         badgeColor: const Color(0xFFD4A574),
       );
     }
 
+    final displayTitle = overview.combinedNextTitle(isTr);
     return (
       pill: overview.isSpecialDayTonight
           ? (isTr ? 'BU GECE MÜBAREK' : 'BLESSED TONIGHT')
           : (isTr ? 'YAKLAŞAN MÜBAREK GÜN' : 'UPCOMING SACRED DAY'),
       headline: daysLeft == 0
           ? (isTr
-              ? '${nextDay.emoji} Bugün ${nextDay.title(isTr)}'
-              : '${nextDay.emoji} Today: ${nextDay.title(isTr)}')
+              ? '${nextDay.emoji} Bugün $displayTitle'
+              : '${nextDay.emoji} Today: $displayTitle')
           : (isTr
-              ? '${nextDay.emoji} ${nextDay.title(isTr)} — $daysLeft Gün Kaldı'
-              : '${nextDay.emoji} ${nextDay.title(isTr)} in $daysLeft Days'),
+              ? '${nextDay.emoji} $displayTitle — $daysLeft Gün Kaldı'
+              : '${nextDay.emoji} $displayTitle in $daysLeft Days'),
       subline:
           '${formatShortDate(nextDay.date, isTr)} • ${nextDay.hijriLabel(isTr)}',
       badgeColor: defaultAccent,

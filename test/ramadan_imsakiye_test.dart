@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' as drift;
 import 'package:drift/native.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -8,7 +9,9 @@ import 'package:zikirce/core/providers/database_provider.dart';
 import 'package:zikirce/core/services/prayer_times_service.dart';
 import 'package:zikirce/core/session/session_providers.dart';
 import 'package:zikirce/core/session/user_session.dart';
+import 'package:zikirce/core/theme/app_theme_colors.dart';
 import 'package:zikirce/features/namaz_vakitleri/domain/models/religious_calendar_models.dart';
+import 'package:zikirce/features/namaz_vakitleri/presentation/widgets/ramadan_companion_cards.dart';
 import 'package:zikirce/features/namaz_vakitleri/providers/spiritual_calendar_providers.dart';
 import 'package:zikirce/features/namaz_vakitleri/services/ramadan_imsakiye_service.dart';
 
@@ -123,6 +126,34 @@ void main() {
             ..where((t) => t.prayerType.equals('Oruç')))
           .getSingleOrNull();
       expect(kaza!.totalCount, 0);
+    });
+
+    testWidgets('FitreCalculatorCard supports custom amount input dialog', (tester) async {
+      double? updatedAmount;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: FitreCalculatorCard(
+              personCount: 2,
+              dailyAmount: 240.0,
+              isTr: true,
+              colors: AppThemeColors.greenLight,
+              onChangedPersons: (_) {},
+              onChangedAmount: (v) => updatedAmount = v,
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('480 ₺'), findsOneWidget);
+      await tester.tap(find.text('Özel'));
+      await tester.pumpAndSettle();
+
+      await tester.enterText(find.byType(TextField), '375');
+      await tester.tap(find.text('Uygula'));
+      await tester.pumpAndSettle();
+
+      expect(updatedAmount, 375.0);
     });
   });
 }

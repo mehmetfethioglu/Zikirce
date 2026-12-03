@@ -4,11 +4,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zikirce/core/constants/zikirce_share_branding.dart';
 import 'package:zikirce/core/localization/app_localizations.dart';
 import 'package:zikirce/core/services/friday_greeting_service.dart';
 import 'package:zikirce/core/theme/app_theme_colors.dart';
 import 'package:zikirce/features/dashboard/presentation/widgets/friday_greeting_dialog.dart';
 import 'package:zikirce/features/settings/presentation/screens/settings_about_support_page.dart';
+import 'package:zikirce/features/zikir/presentation/widgets/zikir_share_preview_modal.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -203,5 +205,51 @@ void main() {
         expect(find.byType(SettingsAboutSupportPage), findsNothing);
       },
     );
+
+    testWidgets(
+      'tapping Hayırlı Cumalar Kartı Paylaş opens ZikirSharePreviewModal',
+      (tester) async {
+        SharedPreferences.setMockInitialValues({'IsOnboardingCompleted': true});
+        final friday = DateTime(2026, 12, 4, 10, 0);
+
+        await tester.pumpWidget(
+          buildRouterApp(brightness: Brightness.light, simulatedNow: friday),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.byKey(const Key('trigger_friday_btn')));
+        await tester.pumpAndSettle();
+
+        final shareBtn = find.byKey(const Key('friday_greeting_share_card_btn'));
+        expect(shareBtn, findsOneWidget);
+        await tester.ensureVisible(shareBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(shareBtn);
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ZikirSharePreviewModal), findsOneWidget);
+      },
+    );
+  });
+
+  group('ZikirceShareBranding', () {
+    test('includes downloadUrl in TR and EN share captions', () {
+      final tr = ZikirceShareBranding.buildShareCaption(
+        isTr: true,
+        quoteText: 'Kalpler ancak Allah’ı anmakla huzur bulur.',
+        quoteSource: 'Ra’d 13/28',
+        greeting: 'Hayırlı Cumalar',
+      );
+      final en = ZikirceShareBranding.buildShareCaption(
+        isTr: false,
+        quoteText: 'Verily, in the remembrance of Allah do hearts find rest.',
+        quoteSource: 'Ar-Ra\'d 13:28',
+      );
+
+      expect(tr, contains(ZikirceShareBranding.downloadUrl));
+      expect(tr, contains('Hayırlı Cumalar'));
+      expect(en, contains(ZikirceShareBranding.downloadUrl));
+      expect(en, contains('Ad-Free'));
+    });
   });
 }

@@ -5,7 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../features/namaz_vakitleri/domain/models/religious_calendar_models.dart';
 import 'local_notification_channels.dart';
 import 'local_notification_special_weekly.dart';
-import 'prayer_times_models.dart';
+import 'prayer_times_service.dart';
 
 /// Dini günler, kandiller, sahur ve iftar yerel bildirim planlayıcısı.
 abstract final class LocalNotificationSeasonalScheduler {
@@ -14,6 +14,7 @@ abstract final class LocalNotificationSeasonalScheduler {
     required List<ReligiousDayEntry> upcomingDays,
     required bool isEnabled,
     required bool isTurkish,
+    PrayerTimings? timings,
   }) async {
     for (int i = 0; i < 40; i++) {
       try {
@@ -28,18 +29,21 @@ abstract final class LocalNotificationSeasonalScheduler {
 
     final config = resolveNotificationChannelConfig('Bülbül Sesi');
     final now = tz.TZDateTime.now(tz.local);
-    final entries = upcomingDays.take(Platform.isIOS ? 3 : 10).toList();
+    final entries = upcomingDays.take(Platform.isIOS ? 6 : 12).toList();
+    final maghribHm = _parseHourMinute(timings?.maghrib ?? '');
     int offset = 0;
 
     for (final entry in entries) {
       final eveDate = entry.date.subtract(const Duration(days: 1));
+      final eveHour = entry.startsAtMaghrib && maghribHm != null ? maghribHm.$1 : 19;
+      final eveMinute = entry.startsAtMaghrib && maghribHm != null ? maghribHm.$2 : 0;
       final eveTrigger = tz.TZDateTime(
         tz.local,
         eveDate.year,
         eveDate.month,
         eveDate.day,
-        19,
-        0,
+        eveHour,
+        eveMinute,
       );
       if (eveTrigger.isAfter(now)) {
         final eveTitle = isTurkish
@@ -95,93 +99,119 @@ abstract final class LocalNotificationSeasonalScheduler {
     required bool isIftarEnabled,
     required int iftarMinutesBefore,
     required bool isTurkish,
+    String? city,
   }) async {
-    for (final id in const [
-      NotificationIds.ramadanSahurNotificationId,
-      NotificationIds.ramadanIftarNotificationId,
-    ]) {
+    for (int i = 0; i < 20; i++) {
       try {
-        await plugin.cancel(id);
+        await plugin.cancel(NotificationIds.ramadanSahurNotificationId + i);
       } catch (e) {
         debugPrint('[SeasonalScheduler] ramadan cancel error: $e');
       }
     }
+    if (!isSahurEnabled && !isIftarEnabled) return;
 
     final config = resolveNotificationChannelConfig('Bülbül Sesi');
     final now = tz.TZDateTime.now(tz.local);
-    if (isSahurEnabled) {
-      final target = _nextOccurrenceBefore(
-        now: now,
-        hhmm: timings.fajr,
-        minutesBefore: sahurMinutesBefore,
-      );
-      if (target != null) {
-        final title = isTurkish
-            ? '🌙 Sahur / İmsak Hatırlatması'
-            : '🌙 Suhoor Reminder';
-        final body = isTurkish
-            ? 'İmsak vaktine ($sahurMinutesBefore dk) yaklaşıldı (${timings.fajr}).'
-            : '$sahurMinutesBefore min left before Suhoor (${timings.fajr}).';
-        await scheduleZonedNotificationWithFallback(
-          plugin: plugin,
-          id: NotificationIds.ramadanSahurNotificationId,
-          title: title,
-          body: body,
-          scheduledDate: target,
-          notificationDetails: createNotificationDetails(
-            config: config,
-            title: title,
-          ),
-          payload: 'namaz|2',
-        );
-      }
-    }
+    final refDate = DateTime(now.year, now.month, now.day);
+    final daysToSchedule = Platform.isIOS ? 5 : 7;
 
-    if (isIftarEnabled) {
-      final target = _nextOccurrenceBefore(
-        now: now,
-        hhmm: timings.maghrib,
-        minutesBefore: iftarMinutesBefore,
-      );
-      if (target != null) {
-        final title = isTurkish
-            ? '🌅 İftar Vakti Yaklaşıyor'
-            : '🌅 Iftar Approaching';
-        final body = isTurkish
-            ? 'İftara $iftarMinutesBefore dakika kaldı (${timings.maghrib}).'
-            : '$iftarMinutesBefore min left until Iftar (${timings.maghrib}).';
-        await scheduleZonedNotificationWithFallback(
-          plugin: plugin,
-          id: NotificationIds.ramadanIftarNotificationId,
-          title: title,
-          body: body,
-          scheduledDate: target,
-          notificationDetails: createNotificationDetails(
-            config: config,
-            title: title,
-          ),
-          payload: 'namaz|2',
+    for (int dayOffset = 0; dayOffset < daysToSchedule; dayOffset++) {
+      final day = refDate.add(Duration(days: dayOffset));
+      final dayTimings = (dayOffset == 0 || city == null || city.isEmpty)
+          ? timings
+          : PrayerTimesService.calculateCalibratedPrayerTimesForDate(
+              city: city,
+              targetDate: day,
+              referenceTodayTimings: timings,
+              referenceDate: refDate,
+            );
+
+      if (isSahurEnabled) {
+        final target = _triggerBeforeOnDate(
+          date: day,
+          now: now,
+          hhmm: dayTimings.fajr,
+          minutesBefore: sahurMinutesBefore,
         );
+        if (target != null) {
+          final title = isTurkish
+              ? '🌙 Sahur / İmsak Hatırlatması'
+              : '🌙 Suhoor Reminder';
+          final body = isTurkish
+              ? 'İmsak vaktine ($sahurMinutesBefore dk) yaklaşıldı (${dayTimings.fajr}).'
+              : '$sahurMinutesBefore min left before Suhoor (${dayTimings.fajr}).';
+          await scheduleZonedNotificationWithFallback(
+            plugin: plugin,
+            id: NotificationIds.ramadanSahurNotificationId + dayOffset,
+            title: title,
+            body: body,
+            scheduledDate: target,
+            notificationDetails: createNotificationDetails(
+              config: config,
+              title: title,
+            ),
+            payload: 'namaz|2',
+          );
+        }
+      }
+
+      if (isIftarEnabled) {
+        final target = _triggerBeforeOnDate(
+          date: day,
+          now: now,
+          hhmm: dayTimings.maghrib,
+          minutesBefore: iftarMinutesBefore,
+        );
+        if (target != null) {
+          final title = isTurkish
+              ? '🌅 İftar Vakti Yaklaşıyor'
+              : '🌅 Iftar Approaching';
+          final body = isTurkish
+              ? 'İftara $iftarMinutesBefore dakika kaldı (${dayTimings.maghrib}).'
+              : '$iftarMinutesBefore min left until Iftar (${dayTimings.maghrib}).';
+          await scheduleZonedNotificationWithFallback(
+            plugin: plugin,
+            id: NotificationIds.ramadanSahurNotificationId + 10 + dayOffset,
+            title: title,
+            body: body,
+            scheduledDate: target,
+            notificationDetails: createNotificationDetails(
+              config: config,
+              title: title,
+            ),
+            payload: 'namaz|2',
+          );
+        }
       }
     }
   }
 
-  static tz.TZDateTime? _nextOccurrenceBefore({
-    required tz.TZDateTime now,
-    required String hhmm,
-    required int minutesBefore,
-  }) {
-    final parts = hhmm.trim().split(':');
+  static (int, int)? _parseHourMinute(String hhmm) {
+    final clean = hhmm.trim().split(' ').first;
+    final parts = clean.split(':');
     if (parts.length < 2) return null;
     final h = int.tryParse(parts[0].trim());
     final m = int.tryParse(parts[1].trim());
     if (h == null || m == null) return null;
+    return (h, m);
+  }
 
-    var candidate = tz.TZDateTime(tz.local, now.year, now.month, now.day, h, m)
-        .subtract(Duration(minutes: minutesBefore));
-    if (!candidate.isAfter(now)) {
-      candidate = candidate.add(const Duration(days: 1));
-    }
-    return candidate;
+  static tz.TZDateTime? _triggerBeforeOnDate({
+    required DateTime date,
+    required tz.TZDateTime now,
+    required String hhmm,
+    required int minutesBefore,
+  }) {
+    final hm = _parseHourMinute(hhmm);
+    if (hm == null) return null;
+    final candidate = tz.TZDateTime(
+      tz.local,
+      date.year,
+      date.month,
+      date.day,
+      hm.$1,
+      hm.$2,
+    ).subtract(Duration(minutes: minutesBefore));
+    return candidate.isAfter(now) ? candidate : null;
   }
 }

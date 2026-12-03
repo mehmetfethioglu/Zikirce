@@ -175,8 +175,29 @@ Future<bool> saveMushafHatimProgressOnExit({
   required dynamic activeHatim,
   required int currentPage,
   required bool Function() isMounted,
+  bool alreadyAutoSaved = false,
+  bool didAdvanceInSession = false,
 }) async {
   final isLastPage = currentPage >= hatimTotalPages || currentPage >= 604;
+  if (!isLastPage && alreadyAutoSaved) {
+    final maxNonCompleting =
+        ((hatimTotalPages > 0 ? hatimTotalPages : 604) - 1).clamp(0, 603);
+    final targetPages = (currentPage - 1).clamp(0, maxNonCompleting);
+    try {
+      await ref.read(hatimNotifierProvider).updateHatimPageProgress(
+            hatimId: hatimId,
+            targetPage: targetPages,
+          );
+      if (didAdvanceInSession && isMounted() && context.mounted) {
+        HapticService.targetReached();
+        _showHatimSavedSnackBar(context, currentPage);
+      }
+    } catch (e) {
+      debugPrint('[mushaf_session_coordinator.dart] auto-save exit error: $e');
+    }
+    return false;
+  }
+
   final shouldSave = await showMushafHatimExitDialog(
     context: context,
     isLastPage: isLastPage,
@@ -202,33 +223,37 @@ Future<bool> saveMushafHatimProgressOnExit({
       );
       return true;
     } else if (isMounted() && context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Row(
-            children: [
-              const Text('📖 ', style: TextStyle(fontSize: 18)),
-              Expanded(
-                child: Text(
-                  'Hatim ilerlemeniz ($currentPage. Sayfa) kaydedildi.',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          backgroundColor: const Color(0xFF2D7D76),
-          behavior: SnackBarBehavior.floating,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-          duration: const Duration(seconds: 2),
-        ),
-      );
+      _showHatimSavedSnackBar(context, currentPage);
     }
   } catch (e) {
     debugPrint('[mushaf_session_coordinator.dart] save error: $e');
   }
   return false;
+}
+
+void _showHatimSavedSnackBar(BuildContext context, int currentPage) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Row(
+        children: [
+          const Text('📖 ', style: TextStyle(fontSize: 18)),
+          Expanded(
+            child: Text(
+              'Hatim ilerlemeniz ($currentPage. Sayfa) kaydedildi.',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ],
+      ),
+      backgroundColor: const Color(0xFF2D7D76),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      duration: const Duration(seconds: 2),
+    ),
+  );
 }
 
 Future<void> promptCustomBadgeForSurahIfNeeded({

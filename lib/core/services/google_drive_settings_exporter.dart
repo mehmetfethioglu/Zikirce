@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/gamification/services/badge_service.dart';
+import '../../features/namaz_vakitleri/data/spiritual_season_tracker_storage.dart';
 import '../database/app_database.dart';
 import '../theme/app_theme_keys.dart';
 import '../utils/pref_utils.dart';
@@ -54,6 +55,11 @@ Future<Map<String, dynamic>> exportGoogleDriveAppSettings({
     }
   }
 
+  final seasonSessionId = (sp.sessionId == null || sp.sessionId!.isEmpty)
+      ? 'default_user'
+      : sp.sessionId!;
+  final seasonPrefs = await SpiritualSeasonTrackerStorage.load(seasonSessionId);
+
   final map = <String, dynamic>{
     ..._exportReadingAndAppearance(prefs: prefs, sp: sp, sfx: sfx, userDisplayName: userDisplayName, todayStr: todayStr, todayReadPagesVal: todayReadPagesVal, lastReadDateVal: lastReadDateVal, hatimTodayPagesMap: hatimTodayPagesMap, hatimLastReadDatesMap: hatimLastReadDatesMap),
     ..._exportGoalsAndStreaks(prefs: prefs, sp: sp, sfx: sfx),
@@ -75,6 +81,22 @@ Future<Map<String, dynamic>> exportGoogleDriveAppSettings({
     'MukabeleLastPage': prefs.getInt('MukabeleLastPage') ?? 1,
     'MukabeleLastJuz': prefs.getInt('MukabeleLastJuz') ?? 1,
     'MukabeleLastUpdatedMs': prefs.getInt('MukabeleLastUpdatedMs') ?? 0,
+    'SpiritualSeasonSettings': {
+      'HijriDateOffsetDays': seasonPrefs.hijriOffsetDays,
+      'ReligiousDayRemindersEnabled': seasonPrefs.isReligiousDayRemindersEnabled,
+      'RamadanSahurReminderEnabled': seasonPrefs.isSahurReminderEnabled,
+      'RamadanSahurMinutesBefore': seasonPrefs.sahurMinutesBefore,
+      'RamadanIftarReminderEnabled': seasonPrefs.isIftarReminderEnabled,
+      'RamadanIftarMinutesBefore': seasonPrefs.iftarMinutesBefore,
+      'VoluntaryFastDates': seasonPrefs.voluntaryFastDates.toList(),
+      'ThreeMonthsChecklist': seasonPrefs.threeMonthsChecklistIds.toList(),
+      'RamadanDayLogs': {
+        for (final entry in seasonPrefs.ramadanLogs.entries)
+          entry.key: entry.value.toJson(),
+      },
+      'FitrePersonCount': seasonPrefs.fitrePersonCount,
+      'FitreDailyAmount': seasonPrefs.fitreDailyAmount,
+    },
   };
   for (final entry in hatimTodayPagesMap.entries) {
     map['HatimTodayPages_${entry.key}_$todayStr'] = entry.value;

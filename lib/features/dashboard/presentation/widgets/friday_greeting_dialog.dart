@@ -4,16 +4,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/services/friday_greeting_service.dart';
-import '../../../../core/services/haptic_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../settings/presentation/screens/settings_about_support_page.dart';
+import '../../../zikir/presentation/widgets/zikir_share_card_theme.dart';
+import '../../../zikir/presentation/widgets/zikir_share_preview_modal.dart';
+import 'friday_greeting_dialog_actions.dart';
 
-/// Cuma günleri ilk girişte açılan modern Hayırlı Cumalar & geri bildirim davet penceresi.
+/// Cuma günleri ilk girişte açılan modern Hayırlı Cumalar, kart paylaşım & geri bildirim davet penceresi.
 class FridayGreetingDialog extends StatelessWidget {
   const FridayGreetingDialog({super.key});
 
-  static Future<bool?> show(BuildContext context) {
-    return showGeneralDialog<bool>(
+  static Future<FridayGreetingAction?> showAction(BuildContext context) {
+    return showGeneralDialog<FridayGreetingAction>(
       context: context,
       barrierDismissible: true,
       barrierLabel: 'FridayGreeting',
@@ -27,6 +29,12 @@ class FridayGreetingDialog extends StatelessWidget {
     );
   }
 
+  static Future<bool?> show(BuildContext context) async {
+    final action = await showAction(context);
+    if (action == null) return null;
+    return action == FridayGreetingAction.feedback;
+  }
+
   static Future<bool> showIfNeeded(
     BuildContext context, {
     DateTime? now,
@@ -38,8 +46,22 @@ class FridayGreetingDialog extends StatelessWidget {
     );
     if (!shouldShow || !context.mounted) return false;
 
-    final openFeedback = await show(context);
-    if (openFeedback == true && context.mounted) {
+    final action = await showAction(context);
+    if (!context.mounted) return false;
+
+    if (action == FridayGreetingAction.shareCard) {
+      final isTr = context.l10n.isTurkish;
+      await ZikirSharePreviewModal.show(
+        context: context,
+        zikirName: isTr ? 'Hayırlı Cumalar' : 'Jumu\'ah Mubarak',
+        category: isTr ? 'Mübarek Cuma' : 'Blessed Friday',
+        initialTheme: ZikirShareCardTheme.midnightGold,
+        initialShowCounterStats: false,
+      );
+      return true;
+    }
+
+    if (action == FridayGreetingAction.feedback) {
       final router = GoRouter.maybeOf(context);
       if (router != null) {
         router.push('/feedback');
@@ -126,7 +148,10 @@ class FridayGreetingDialog extends StatelessWidget {
                             const SizedBox(height: 12),
                             _FridayFeedbackInviteCard(colors: colors, isTr: isTr),
                             const SizedBox(height: 14),
-                            _FridayDialogActions(colors: colors, isTr: isTr),
+                            FridayGreetingDialogActions(
+                              colors: colors,
+                              isTr: isTr,
+                            ),
                           ],
                         ),
                       ),
@@ -166,7 +191,8 @@ class _FridayHeaderBanner extends StatelessWidget {
             top: 0,
             right: 0,
             child: IconButton(
-              onPressed: () => Navigator.of(context).pop(false),
+              onPressed: () =>
+                  Navigator.of(context).pop(FridayGreetingAction.dismiss),
               icon: const Icon(Icons.close_rounded, color: Colors.white70),
               tooltip: isTr ? 'Kapat' : 'Close',
             ),
@@ -289,59 +315,6 @@ class _FridayFeedbackInviteCard extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _FridayDialogActions extends StatelessWidget {
-  final AppThemeColors colors;
-  final bool isTr;
-
-  const _FridayDialogActions({required this.colors, required this.isTr});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ElevatedButton.icon(
-          key: const Key('friday_greeting_feedback_btn'),
-          onPressed: () {
-            HapticService.selectionClick();
-            Navigator.of(context).pop(true);
-          },
-          icon: const Icon(Icons.rate_review_rounded, size: 19),
-          label: Text(
-            isTr
-                ? 'Tavsiye & Geri Bildirim Gönder'
-                : 'Share Feedback & Suggestions',
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5),
-          ),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: colors.accent,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            elevation: 2,
-          ),
-        ),
-        const SizedBox(height: 6),
-        TextButton(
-          key: const Key('friday_greeting_dismiss_btn'),
-          onPressed: () => Navigator.of(context).pop(false),
-          style: TextButton.styleFrom(
-            foregroundColor: colors.secondaryTextAlt,
-            padding: const EdgeInsets.symmetric(vertical: 10),
-          ),
-          child: Text(
-            isTr ? 'Daha Sonra' : 'Maybe Later',
-            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-          ),
-        ),
-      ],
     );
   }
 }

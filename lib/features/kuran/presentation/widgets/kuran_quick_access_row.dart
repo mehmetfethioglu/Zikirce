@@ -43,11 +43,12 @@ class KuranQuickAccessSection extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final cardState = ref.watch(quickAccessCardsProvider);
     final customBadges = ref.watch(customBadgesProvider).valueOrNull ?? [];
+    final activeMukabele = activeMukabeleAsync.valueOrNull;
     final entries = <QuickCardEntry>[
       resolveMukabeleQuickEntry(
         context: context,
         ref: ref,
-        mukabele: activeMukabeleAsync.valueOrNull,
+        mukabele: activeMukabele,
         hatimStats: hatimStats,
         onOpenMukabele: onOpenMukabele,
       ),
@@ -58,6 +59,7 @@ class KuranQuickAccessSection extends ConsumerWidget {
         accentGreen: accentGreen,
         onOpenMushaf: onOpenMushaf,
         onShowCreateHatimDialog: onShowCreateHatimDialog,
+        excludeHatimId: activeMukabele?.id,
       ),
       ...resolveSpecialAndStreakQuickEntries(
         context: context,

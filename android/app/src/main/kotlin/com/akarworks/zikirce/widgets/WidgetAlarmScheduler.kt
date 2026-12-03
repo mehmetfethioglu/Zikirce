@@ -20,6 +20,8 @@ object WidgetAlarmScheduler {
         PrayerAnalogClockWidgetProvider::class.java,
         PrayerNextWidgetProvider::class.java,
         PrayerMiniWidgetProvider::class.java,
+        RamadanCountdownWidgetProvider::class.java,
+        ReligiousDaysWidgetProvider::class.java,
         DailyVerseWidgetProvider::class.java,
         ZikirCounterWidgetProvider::class.java,
         StreakWidgetProvider::class.java

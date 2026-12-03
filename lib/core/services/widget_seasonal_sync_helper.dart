@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../features/namaz_vakitleri/services/ramadan_imsakiye_service.dart';
 import '../../features/namaz_vakitleri/services/religious_calendar_service.dart';
 import 'prayer_times_models.dart';
+import 'widget_prayer_reflection_catalog.dart';
 import 'widget_seasonal_timetable_builder.dart';
 
 /// Dini Günler, Üç Aylar ve Ramazan ana ekran widget verilerini senkronize eder.
@@ -113,10 +114,26 @@ abstract final class WidgetSeasonalSyncHelper {
           isTurkish: isTurkish,
         ),
       );
+      final isSeasonal = tm.isActive || ram.isActive;
+      final reflectionsJson = jsonEncode(
+        WidgetPrayerReflectionCatalog.buildDailySlotReflections(
+          now: now,
+          isTurkish: isTurkish,
+          isSeasonal: isSeasonal,
+        ),
+      );
+      final activeReflection = WidgetPrayerReflectionCatalog.currentReflection(
+        timings: timings,
+        now: now,
+        isTurkish: isTurkish,
+        isSeasonal: isSeasonal,
+      );
+
+      final combinedNextTitle = overview.combinedNextTitle(isTurkish);
 
       final payload = <String, dynamic>{
         'SeasonalMode': modeStr,
-        'NextSpecialDayTitle': nextDay.title(isTurkish),
+        'NextSpecialDayTitle': combinedNextTitle,
         'NextSpecialDayEmoji': nextDay.emoji,
         'NextSpecialDayDate': nextDateStr,
         'NextSpecialDayDaysLeft': overview.daysUntilNextReligiousDay,
@@ -139,13 +156,17 @@ abstract final class WidgetSeasonalSyncHelper {
         'HijriMonthScheduleJson': hijriMonthJson,
         'FullMonthImsakiyeJson': fullMonthJson,
         'UpcomingReligiousDaysJson': upcoming3Json,
+        'PrayerSlotReflectionsJson': reflectionsJson,
+        'CurrentPrayerReflectionText': activeReflection.text,
+        'CurrentPrayerReflectionSource': activeReflection.source,
+        'CurrentPrayerReflectionSlot': activeReflection.slotLabel,
         'City': city,
       };
 
       final strData = <String, String>{
         'SeasonalWidgetData': jsonEncode(payload),
         'SeasonalMode': modeStr,
-        'NextSpecialDayTitle': nextDay.title(isTurkish),
+        'NextSpecialDayTitle': combinedNextTitle,
         'NextSpecialDayEmoji': nextDay.emoji,
         'NextSpecialDayDate': nextDateStr,
         'HijriDisplayDate': hijriStr,
@@ -158,6 +179,10 @@ abstract final class WidgetSeasonalSyncHelper {
         'HijriMonthScheduleJson': hijriMonthJson,
         'FullMonthImsakiyeJson': fullMonthJson,
         'UpcomingReligiousDaysJson': upcoming3Json,
+        'PrayerSlotReflectionsJson': reflectionsJson,
+        'CurrentPrayerReflectionText': activeReflection.text,
+        'CurrentPrayerReflectionSource': activeReflection.source,
+        'CurrentPrayerReflectionSlot': activeReflection.slotLabel,
       };
       final intData = <String, int>{
         'NextSpecialDayDaysLeft': overview.daysUntilNextReligiousDay,

@@ -62,8 +62,13 @@ class GoogleOAuthHelper {
     required String redirectUri,
     String? sessionId,
   }) async {
+    final dio = Dio(
+      BaseOptions(
+        connectTimeout: const Duration(seconds: 15),
+        receiveTimeout: const Duration(seconds: 15),
+      ),
+    );
     try {
-      final dio = Dio();
       final response = await dio.post(
         GoogleOAuthConstants.tokenEndpoint,
         data: {
@@ -110,6 +115,8 @@ class GoogleOAuthHelper {
         debugPrint('[GoogleOAuth] Token exchange error: $e');
       }
       return false;
+    } finally {
+      dio.close();
     }
   }
 

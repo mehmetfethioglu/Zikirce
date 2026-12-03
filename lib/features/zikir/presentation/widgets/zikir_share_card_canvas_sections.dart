@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/constants/zikirce_share_branding.dart';
 import '../../../../core/utils/quran_word_highlighter.dart';
 import 'zikir_share_card_theme.dart';
 
@@ -231,6 +232,7 @@ class ShareCardBrandingFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTr = Localizations.maybeLocaleOf(context)?.languageCode != 'en';
     return Row(
       mainAxisSize: MainAxisSize.min,
       mainAxisAlignment: MainAxisAlignment.center,
@@ -249,14 +251,30 @@ class ShareCardBrandingFooter extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 9),
-        Text(
-          'Zikirce',
-          style: GoogleFonts.outfit(
-            fontSize: isStory ? 16.0 : 14.5,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0.6,
-            color: themeData.primaryTextColor,
-          ),
+        Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Zikirce',
+              style: GoogleFonts.outfit(
+                fontSize: isStory ? 16.0 : 14.5,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.6,
+                height: 1.05,
+                color: themeData.primaryTextColor,
+              ),
+            ),
+            Text(
+              ZikirceShareBranding.footerSubtitle(isTr),
+              style: GoogleFonts.outfit(
+                fontSize: isStory ? 9.5 : 8.8,
+                fontWeight: FontWeight.w500,
+                letterSpacing: 0.2,
+                color: themeData.watermarkColor,
+              ),
+            ),
+          ],
         ),
       ],
     );

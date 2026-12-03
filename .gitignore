@@ -58,3 +58,9 @@ profile_*.jpg
 Zikirce_OtomatikYedek.json
 .vs/
 /scratch/
+
+# Local marketing binary outputs (keep markdown guides tracked)
+marketing/phone_captures_*/
+marketing/assets_day*/
+marketing/cards_ready/
+marketing/videos_ready/

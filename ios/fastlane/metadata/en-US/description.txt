@@ -1,18 +1,24 @@
-Zikirce is a calm, offline-first daily worship companion uniting a tactile tasbih dhikr counter, accurate five-daily prayer tracking, a 3D Qibla finder, word-by-word synchronized Holy Quran recitation, and a rich Islamic library without ads.
+Zikirce is a 100% ad-free, offline-first daily worship companion combining a tactile tasbih dhikr counter, accurate five-daily prayer times, Three Months and Ramadan imsakiye, a 3D Qibla finder, word-tracked Holy Quran recitation, and a 40-volume Islamic library.
 
-• Smart Tasbih Counter & Litany Carousel
-Select Asma ul-Husna, Salawat, daily tasbihat, and custom dhikr routines in the Vakur card carousel. Customize targets, import counts from a physical finger counter, and practice comfortably with gentle haptics across OLED Night and Emerald themes.
+• Three Months, Ramadan Imsakiye & iOS Home Widgets
+Track Recep, Sha'ban, and Ramadan milestones with Raghaib, Mi'raj, Bara'at, and Laylat al-Qadr reminders, Suhoor/Iftar countdowns, Sala & Feraciye alerts, and seasonal iOS home screen widgets.
+
+• iOS 26+ AlarmKit & Lock-Screen Audio Continuation
+Full native AlarmKit support on iOS 26+ for uninterrupted Adhan, Sala, and Feraciye alerts, plus lock-screen audio continuation on earlier iOS versions.
+
+• Ad-Free Smart Tasbih Counter & Asma ul-Husna
+Never get interrupted by pop-up or inappropriate ads during worship. Browse Asma ul-Husna, Salawat, daily tasbihat, and custom dhikr rings in the Vakur carousel, import counts from a physical finger ring counter, and practice with gentle haptics across OLED Night and Emerald themes.
 
 • 3D Qibla Finder & Opening Takbir Experience
-Find the exact direction of Makkah with tilt-compensated sensor fusion and regional magnetic declination correction. Hold your phone flat and turn toward the Kaaba to see the 3D sanctuary align, raise hands for Opening Takbir, and verify visually against real daytime solar azimuth.
+Locate the exact direction of the Kaaba with tilt-compensated compass fusion, global WMM magnetic declination correction, and daytime solar azimuth verification.
 
-• Word-Tracked Holy Quran, Mukabele & Zikirce TV
-Follow smooth right-to-left Arabic word tracking synchronized across 6,236 verses, stay consistent with Mukabele Khatm portions and memorization drills, and cast cleanly in Zikirce TV mode with dedicated audio-sync offset tuning.
+• Word-Tracked Holy Quran, Rahle Mushaf & AirPlay TV Mukabele
+Follow smooth right-to-left Arabic word tracking across all 6,236 verses, read in dual-page Rahle Mushaf layout on iPad, and mirror to Apple TV / AirPlay / HDMI with adjustable audio-pointer sync offset.
 
-• 40-Volume Islamic Library & Ottoman-Turkish Lexicon
-Explore a curated 40-volume collection with interactive 84,141-entry dictionary lookups inside the reading flow, alongside iOS Home and Lock Screen widgets.
+• 40-Volume Islamic Library & 84,141-Entry Lexicon
+Explore 40 books and 16 pocket treatises with instant offline tap-to-define Ottoman-Turkish dictionary lookups.
 
-• 5 Daily Prayers, Qada Tracker & Arena of Wisdom
-Track daily prayer times and missed prayers, reinforce catechism and Seerah knowledge through 228+ spaced-repetition questions, and build consistency with Golden Day habit rings.
+• Arena of Wisdom, Qada Tracker & Golden Day Streak Shield
+Practice 228+ authentic catechism questions with spaced repetition and track daily prayers effortlessly.
 
-Zikirce runs locally without ads and keeps all personal data private on your device.
+Zikirce works completely offline, displays zero ads, has no subscription traps, and keeps all worship data private on your device.

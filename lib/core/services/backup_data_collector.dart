@@ -7,6 +7,7 @@ import '../../features/gamification/services/badge_service.dart';
 import '../database/app_database.dart';
 import '../theme/app_theme_keys.dart';
 import '../utils/pref_utils.dart';
+import 'cloud_sync_payload_codec.dart';
 
 /// .NET MAUI 1:1 uyumlu yedekleme JSON ve ZIP arşivi üreticisi.
 class BackupDataCollector {
@@ -132,7 +133,12 @@ class BackupDataCollector {
       try {
         final avatarFile = File(avatarPath);
         if (avatarFile.existsSync()) {
-          avatarBase64 = base64Encode(await avatarFile.readAsBytes());
+          final size = await avatarFile.length();
+          if (size <= CloudSyncPayloadCodec.maxAvatarBase64Bytes) {
+            avatarBase64 = base64Encode(await avatarFile.readAsBytes());
+          } else {
+            debugPrint('[BackupDataCollector] AvatarBase64 skipped: file too large ($size bytes)');
+          }
         }
       } catch (e) {
         debugPrint('[backup_data_collector.dart] suppressed error: $e');

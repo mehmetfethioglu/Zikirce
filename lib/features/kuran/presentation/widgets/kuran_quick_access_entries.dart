@@ -32,6 +32,10 @@ typedef QuickCardEntry = ({
   Widget widget,
 });
 
+bool isMukabeleHatim(Hatim hatim) =>
+    hatim.id.startsWith('mukabele_') ||
+    hatim.title.toLowerCase().contains('mukabele');
+
 QuickCardEntry resolveMukabeleQuickEntry({
   required BuildContext context,
   required WidgetRef ref,
@@ -39,7 +43,11 @@ QuickCardEntry resolveMukabeleQuickEntry({
   required HatimStats? hatimStats,
   required MukabeleOpenCallback onOpenMukabele,
 }) {
-  if (mukabele == null || mukabele.isCompleted) {
+  final mukabeleTotal =
+      (mukabele != null && mukabele.totalPages > 0) ? mukabele.totalPages : 605;
+  if (mukabele == null ||
+      mukabele.isCompleted ||
+      mukabele.completedPages >= mukabeleTotal) {
     return (
       id: 'mukabele_hatim',
       title: 'Mukabele Başlat',
@@ -95,10 +103,15 @@ List<QuickCardEntry> resolveHatimQuickEntries({
   required Color accentGreen,
   required QuickAccessMushafCallback onOpenMushaf,
   required VoidCallback onShowCreateHatimDialog,
+  String? excludeHatimId,
 }) {
-  final active = hatims
-      .where((h) => !h.isCompleted && h.completedPages < (h.totalPages > 0 ? h.totalPages : 605))
-      .toList();
+  final active = hatims.where((h) {
+    final total = h.totalPages > 0 ? h.totalPages : 605;
+    if (h.isCompleted || h.completedPages >= total) return false;
+    if (isMukabeleHatim(h)) return false;
+    if (excludeHatimId != null && h.id == excludeHatimId) return false;
+    return true;
+  }).toList();
   if (active.isEmpty) {
     return [
       (

@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/constants/zikirce_share_branding.dart';
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/services/islamic_special_days_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -247,13 +248,12 @@ class _ZikirSharePreviewModalState
         byteData.buffer.asUint8List(),
       );
       final resolvedQuote = _resolveActiveQuote();
-      final greetingPart =
-          (_selectedGreeting != null && _selectedGreeting!.isNotEmpty)
-              ? '✨ ${_selectedGreeting!}\n'
-              : '';
-      final caption = isTr
-          ? '$greetingPart“${resolvedQuote.text}” (${resolvedQuote.source})\n— Zikirce İslâmî Yaşam ve Zikir Asistanı'
-          : '$greetingPart“${resolvedQuote.text}” (${resolvedQuote.source})\n— Zikirce Islamic Life & Dhikr Assistant';
+      final caption = ZikirceShareBranding.buildShareCaption(
+        isTr: isTr,
+        quoteText: resolvedQuote.text,
+        quoteSource: resolvedQuote.source,
+        greeting: _selectedGreeting,
+      );
       if (mounted) {
         await ShareUtils.shareXFiles(
           [XFile(filePath)],
@@ -281,17 +281,14 @@ class _ZikirSharePreviewModalState
     HapticFeedback.lightImpact();
     final isTr = context.l10n.isTurkish;
     final resolvedQuote = _resolveActiveQuote();
-    final greetingPart =
-        (_selectedGreeting != null && _selectedGreeting!.isNotEmpty)
-            ? '✨ ${_selectedGreeting!}\n\n'
-            : '';
-    final arabicPart =
-        (resolvedQuote.arabic != null && resolvedQuote.arabic!.isNotEmpty)
-            ? '${resolvedQuote.arabic!}\n\n'
-            : '';
-    final shareText = isTr
-        ? '$greetingPart$arabicPart“${resolvedQuote.text}”\n📖 (${resolvedQuote.source})\n\n— Zikirce İslâmî Yaşam ve Zikir Asistanı'
-        : '$greetingPart$arabicPart“${resolvedQuote.text}”\n📖 (${resolvedQuote.source})\n\n— Zikirce Islamic Life & Dhikr Assistant';
+    final shareText = ZikirceShareBranding.buildShareCaption(
+      isTr: isTr,
+      quoteText: resolvedQuote.text,
+      quoteSource: resolvedQuote.source,
+      greeting: _selectedGreeting,
+      arabicText: resolvedQuote.arabic,
+      includeArabic: true,
+    );
     try {
       await ShareUtils.shareText(
         shareText,

@@ -254,6 +254,7 @@ class LocalNotificationService {
     required List<ReligiousDayEntry> upcomingDays,
     required bool isEnabled,
     bool isTurkish = true,
+    PrayerTimings? timings,
   }) async {
     if (Platform.isWindows) return;
     try {
@@ -262,6 +263,7 @@ class LocalNotificationService {
         upcomingDays: upcomingDays,
         isEnabled: isEnabled,
         isTurkish: isTurkish,
+        timings: timings,
       );
     } catch (e) {
       debugPrint('[LocalNotificationService] seasonal schedule error: $e');
@@ -275,6 +277,7 @@ class LocalNotificationService {
     required bool isIftarEnabled,
     required int iftarMinutesBefore,
     bool isTurkish = true,
+    String? city,
   }) async {
     if (Platform.isWindows) return;
     try {
@@ -286,6 +289,7 @@ class LocalNotificationService {
         isIftarEnabled: isIftarEnabled,
         iftarMinutesBefore: iftarMinutesBefore,
         isTurkish: isTurkish,
+        city: city,
       );
     } catch (e) {
       debugPrint('[LocalNotificationService] ramadan schedule error: $e');

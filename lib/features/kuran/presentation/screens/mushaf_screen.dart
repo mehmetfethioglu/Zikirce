@@ -20,6 +20,7 @@ import '../../providers/kuran_providers.dart';
 import '../../providers/tilavet_secdesi_provider.dart';
 import '../widgets/mushaf_app_bar.dart';
 import '../widgets/mushaf_exit_dialogs.dart';
+import '../widgets/mushaf_hatim_auto_saver.dart';
 import '../widgets/mushaf_page_widget.dart';
 import '../widgets/mushaf_screen_body.dart';
 import '../widgets/mushaf_session_coordinator.dart';
@@ -56,11 +57,13 @@ class MushafScreen extends ConsumerStatefulWidget {
   ConsumerState<MushafScreen> createState() => _MushafScreenState();
 }
 
-class _MushafScreenState extends ConsumerState<MushafScreen> {
+class _MushafScreenState extends ConsumerState<MushafScreen>
+    with WidgetsBindingObserver {
   late PageController _pageController;
   late PageController _spreadPageController;
   late final FocusNode _focusNode;
   int _startPage = 1;
+  int _latestPage = 1;
   bool _hasMarkedAsRead = false;
   late MushafReadingMode _readingMode;
   final Set<int> _completedSurahIdsInSession = <int>{};
@@ -75,10 +78,12 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   bool _hasInitializedLayoutMode = false;
   Timer? _hideReadBannerTimer;
   Timer? _debtReminderTimer;
+  MushafHatimAutoSaver? _hatimAutoSaver;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _readingMode = widget.initialReadingMode ??
         (widget.initialMealOnlyMode
             ? MushafReadingMode.mealOnly
@@ -88,6 +93,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final startPage = ref.read(currentMushafPageProvider);
     final targetPage = widget.initialPage > 0 ? widget.initialPage : startPage;
     _startPage = targetPage.clamp(1, 605);
+    _latestPage = _startPage;
+    if (widget.activeHatim != null) {
+      final hatim = widget.activeHatim!;
+      final hatimNotifier = ref.read(hatimNotifierProvider);
+      _hatimAutoSaver = MushafHatimAutoSaver(
+        hatimId: hatim.id,
+        hatimTotalPages: hatim.totalPages,
+        initialCompletedPages: hatim.completedPages,
+        onPersistProgress: (hatimId, targetPage) => hatimNotifier
+            .updateHatimPageProgress(hatimId: hatimId, targetPage: targetPage),
+        onProgressPersisted: () => CloudSyncEngine.instance
+            .triggerDebouncedSync(null, delay: const Duration(seconds: 2)),
+      );
+    }
     _pageController = PageController(initialPage: _startPage - 1);
     _spreadPageController = PageController(
       initialPage: MushafScreen.spreadIndexForPage(_startPage),
@@ -99,7 +118,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
       unawaited(CloudSyncEngine.instance.pullAndMerge(ref, isBackground: true));
       final clampedInitial = targetPage.clamp(1, 605);
       ref.read(currentMushafPageProvider.notifier).state = clampedInitial;
-      unawaited(_saveIndependentMushafPage(clampedInitial));
+      unawaited(_saveIndependentMushafPage(clampedInitial, autoSaveHatim: false));
       if (ref.read(settingsProvider).isKeepScreenAwakeEnabled || isTv) {
         ScreenAwakeService.setKeepAwake(true);
       }
@@ -120,7 +139,20 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(_hatimAutoSaver?.flushImmediate(_latestPage));
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_hatimAutoSaver?.flushImmediate(_latestPage));
+    _hatimAutoSaver?.dispose();
     _hideReadBannerTimer?.cancel();
     _debtReminderTimer?.cancel();
     _focusNode.dispose();
@@ -136,8 +168,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     super.dispose();
   }
 
-  Future<void> _saveIndependentMushafPage(int page) async {
+  Future<void> _saveIndependentMushafPage(
+    int page, {
+    bool autoSaveHatim = true,
+  }) async {
     final safePage = page.clamp(1, 605);
+    _latestPage = safePage;
+    if (autoSaveHatim) _hatimAutoSaver?.scheduleForPage(safePage);
     unawaited(
       ref.read(islamicBookshelfProvider.notifier).syncMushafPage(safePage),
     );
@@ -198,6 +235,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
               hatimId: hatim.id,
               targetPage: targetPages,
             );
+        _hatimAutoSaver?.markCompleted();
         if (mounted) setState(() => _hasCompletedActiveHatimInSession = true);
       } catch (e) {
         debugPrint('[_MushafScreenState] completeActiveHatim error: $e');
@@ -222,6 +260,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
     final hatim = widget.activeHatim;
     if (hatim != null) {
       if (!_hasCompletedActiveHatimInSession) {
+        await _hatimAutoSaver?.flushImmediate(currentPage);
+        final didAdvance = (_hatimAutoSaver?.hasSavedProgressInSession ?? false) ||
+            currentPage > _startPage;
+        if (!mounted) return;
         final completed = await saveMushafHatimProgressOnExit(
           context: context,
           ref: ref,
@@ -231,8 +273,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen> {
           activeHatim: hatim,
           currentPage: currentPage,
           isMounted: () => mounted,
+          alreadyAutoSaved: _hatimAutoSaver != null,
+          didAdvanceInSession: didAdvance,
         );
-        if (completed) _hasCompletedActiveHatimInSession = true;
+        if (completed) {
+          _hasCompletedActiveHatimInSession = true;
+          _hatimAutoSaver?.markCompleted();
+        }
       }
     } else {
       final delta = (currentPage - _startPage).clamp(0, 605);

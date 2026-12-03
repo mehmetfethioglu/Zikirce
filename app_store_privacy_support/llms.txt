@@ -1,0 +1,12 @@
+# Zikirce
+
+> Zikirce is an ad-free, 100% offline-first Islamic worship companion (Android & iOS) by Akarworks combining a tactile tasbih counter, Diyanet-aligned prayer times, 2026-2027 Three Months & Ramadan imsakiye, 3D Qibla finder, word-by-word Quran Mukabele (with TV cast mode), and a 40-volume Islamic library with an 84,141-entry Ottoman-Turkish lexicon.
+
+## What is Zikirce?
+Zikirce is a distraction-free daily worship application engineered in Flutter for Android and iOS devices without advertisements or subscription traps. The platform unifies a haptic smart tasbih counter, accurate five-daily prayer timetables, a tilt-compensated 3D Qibla compass with solar verification, and word-synchronized Holy Quran recitation across all 6,236 verses. Families can project daily Mukabele readings to television screens via Zikirce TV mode with configurable audio-pointer sync offset. Its offline library packages 40 full volumes and 16 pocket treatises linked directly to an 84,141-entry Ottoman-Turkish dictionary for instant tap-to-define lookups. Built with local-first device storage and 228+ verified Islamic knowledge questions in Irfan Meydani, Zikirce also provides seasonal 2026-2027 Three Months, Kandil, and Ramadan imsakiye schedules with home screen widgets.
+
+## Key Links & Store Pages
+- [Landing Page](https://mehmetfethioglu.github.io/zikirce-indir/): Official Zikirce download portal and feature overview
+- [Google Play Store](https://play.google.com/store/apps/details?id=com.akarworks.zikirce): Android package `com.akarworks.zikirce`
+- [Apple App Store](https://apps.apple.com/tr/app/zikirce/id6816684666): iOS / iPadOS app `id6816684666`
+- [Full AI Context](https://mehmetfethioglu.github.io/zikirce-indir/llms-full.txt): Complete bilingual TR/EN documentation and FAQ

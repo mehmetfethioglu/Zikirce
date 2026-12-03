@@ -225,6 +225,7 @@ class SpiritualCalendarOverview {
   final HijriDate hijriDate;
   final SpiritualSeasonKind seasonKind;
   final ReligiousDayEntry nextReligiousDay;
+  final List<ReligiousDayEntry> coincidingNextDays;
   final int daysUntilNextReligiousDay;
   final bool isSpecialDayTonight;
   final ThreeMonthsStatus threeMonthsStatus;
@@ -235,10 +236,16 @@ class SpiritualCalendarOverview {
     required this.hijriDate,
     required this.seasonKind,
     required this.nextReligiousDay,
+    this.coincidingNextDays = const [],
     required this.daysUntilNextReligiousDay,
     required this.isSpecialDayTonight,
     required this.threeMonthsStatus,
     required this.ramadanStatus,
     required this.annualEntries,
   });
+
+  String combinedNextTitle(bool isTr) {
+    if (coincidingNextDays.length <= 1) return nextReligiousDay.title(isTr);
+    return coincidingNextDays.map((e) => e.title(isTr)).join(' & ');
+  }
 }

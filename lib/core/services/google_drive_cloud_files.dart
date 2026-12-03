@@ -4,6 +4,7 @@ import 'package:archive/archive.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
+import 'cloud_sync_payload_codec.dart';
 import 'google_drive_auth_helper.dart';
 
 class GoogleDriveCloudFiles {
@@ -232,12 +233,43 @@ class GoogleDriveCloudFiles {
     required String jsonContent,
     required int streak,
   }) async {
+    try {
+      await _uploadToSpace(
+        token: token,
+        jsonContent: jsonContent,
+        streak: streak,
+        useAppData: true,
+      );
+    } on DioException catch (e) {
+      if (e.response?.statusCode == 403) {
+        debugPrint(
+          '[GoogleDrive] appDataFolder 403 döndü; drive.file kök dizinine yükleniyor.',
+        );
+        await _uploadToSpace(
+          token: token,
+          jsonContent: jsonContent,
+          streak: streak,
+          useAppData: false,
+        );
+      } else {
+        rethrow;
+      }
+    }
+  }
+
+  Future<void> _uploadToSpace({
+    required String token,
+    required String jsonContent,
+    required int streak,
+    required bool useAppData,
+  }) async {
     final searchRes = await dio.get(
       driveFilesEndpoint,
       queryParameters: {
-        'spaces': 'appDataFolder',
-        'q':
-            "name = '$backupFileName' and 'appDataFolder' in parents and trashed = false",
+        'spaces': useAppData ? 'appDataFolder' : 'drive',
+        'q': useAppData
+            ? "name = '$backupFileName' and 'appDataFolder' in parents and trashed = false"
+            : "name = '$backupFileName' and trashed = false",
       },
       options: Options(headers: {'Authorization': 'Bearer $token'}),
     );
@@ -260,41 +292,48 @@ class GoogleDriveCloudFiles {
         ),
       );
     } else {
-      await _uploadMultipart(token, backupFileName, jsonContent);
+      await _uploadMultipart(
+        token,
+        backupFileName,
+        jsonContent,
+        useAppData: useAppData,
+      );
     }
     final now = DateTime.now();
     final nowStr =
         '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
     final timestampedName =
         'Zikirce_Backup_${nowStr}_S${streak}_Z0_${Platform.operatingSystem}.json';
-    await _uploadMultipart(token, timestampedName, jsonContent);
+    await _uploadMultipart(
+      token,
+      timestampedName,
+      jsonContent,
+      useAppData: useAppData,
+    );
   }
 
   Future<void> _uploadMultipart(
     String token,
     String filename,
-    String content,
-  ) async {
+    String content, {
+    bool useAppData = true,
+  }) async {
     final boundary =
         '----WebKitFormBoundary${DateTime.now().millisecondsSinceEpoch}';
-    final metadataJson = jsonEncode({
-      'name': filename,
-      'parents': ['appDataFolder'],
-    });
-    final body = '--$boundary\r\n'
-        'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-        '$metadataJson\r\n'
-        '--$boundary\r\n'
-        'Content-Type: application/json; charset=UTF-8\r\n\r\n'
-        '$content\r\n'
-        '--$boundary--\r\n';
+    final bodyBytes = CloudSyncPayloadCodec.buildMultipartPayloadBytes(
+      boundary: boundary,
+      filename: filename,
+      content: content,
+      useAppData: useAppData,
+    );
     await dio.post(
       '$driveUploadEndpoint?uploadType=multipart',
-      data: body,
+      data: bodyBytes,
       options: Options(
         headers: {
           'Authorization': 'Bearer $token',
           'Content-Type': 'multipart/related; boundary=$boundary',
+          Headers.contentLengthHeader: bodyBytes.length,
         },
       ),
     );

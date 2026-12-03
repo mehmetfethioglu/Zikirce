@@ -86,6 +86,14 @@ class WidgetTimeTickReceiver : BroadcastReceiver() {
                     }
                 }
 
+                // 16. Ramadan / Imsakiye Widget
+                val imsIds = appWidgetManager.getAppWidgetIds(ComponentName(context, RamadanCountdownWidgetProvider::class.java))
+                if (imsIds != null && imsIds.isNotEmpty()) {
+                    for (id in imsIds) {
+                        RamadanCountdownWidgetProvider.updateWidget(context, appWidgetManager, id)
+                    }
+                }
+
                 WidgetAlarmScheduler.scheduleNextPrayerAlarm(context)
             } catch (_: Exception) {}
         }
@@ -149,6 +157,14 @@ class WidgetTimeTickReceiver : BroadcastReceiver() {
                 if (kulliyatIds != null && kulliyatIds.isNotEmpty()) {
                     for (id in kulliyatIds) {
                         KulliyatWidgetProvider.updateWidget(context, appWidgetManager, id)
+                    }
+                }
+
+                // 15. Dini Günler & Üç Aylar Widget
+                val relIds = appWidgetManager.getAppWidgetIds(ComponentName(context, ReligiousDaysWidgetProvider::class.java))
+                if (relIds != null && relIds.isNotEmpty()) {
+                    for (id in relIds) {
+                        ReligiousDaysWidgetProvider.updateWidget(context, appWidgetManager, id)
                     }
                 }
             } catch (_: Exception) {}

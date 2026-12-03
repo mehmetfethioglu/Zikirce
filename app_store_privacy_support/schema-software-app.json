@@ -1,0 +1,48 @@
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      "name": "Zikirce",
+      "alternateName": "Zikirce: Zikir, Namaz, Kur'an",
+      "applicationCategory": "LifestyleApplication",
+      "operatingSystem": "Android, iOS",
+      "softwareVersion": "2.5.0",
+      "url": "https://mehmetfethioglu.github.io/zikirce-indir/",
+      "downloadUrl": [
+        "https://play.google.com/store/apps/details?id=com.akarworks.zikirce",
+        "https://apps.apple.com/tr/app/zikirce/id6816684666"
+      ],
+      "offers": {
+        "@type": "Offer",
+        "price": "0",
+        "priceCurrency": "TRY"
+      },
+      "publisher": {
+        "@type": "Organization",
+        "name": "Akarworks"
+      }
+    },
+    {
+      "@type": "FAQPage",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Zikirce gerçekten reklamsız mı?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Zikirce ibadet sırasında reklam göstermez ve abonelik tuzağı içermez."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Zikirce çevrimdışı çalışır mı?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Zikirmatik, namaz vakitleri, 3B kıble bulucu, Mushaf, 40 eserlik Külliyat ve 84.141 maddelik Büyük Lügat tamamen çevrimdışı çalışır."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../../core/services/prayer_times_models.dart';
+import '../../../../core/services/widget_prayer_reflection_catalog.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import 'widget_preview_seasonal_hijri.dart';
 import 'widget_preview_seasonal_rows.dart';
@@ -85,7 +87,7 @@ class ReligiousDaysWidgetMock extends StatelessWidget {
   }
 }
 
-/// Zikirce logolu 3 günlük Ramazan imsakiyesi & Hicri 1 aylık vakit widget önizlemesi.
+/// Zikirce Mint / Gerçek Siyah temalı, vakitlik ayet-hadisli modern İmsakiye widget önizlemesi.
 class RamadanCountdownWidgetMock extends StatefulWidget {
   final AppThemeColors colors;
   final bool isDark;
@@ -107,99 +109,148 @@ class _RamadanCountdownWidgetMockState
     extends State<RamadanCountdownWidgetMock> {
   bool _showRamadanMode = true;
 
+  static final _previewTimings = PrayerTimings(
+    fajr: '05:38',
+    sunrise: '07:03',
+    dhuhr: '13:15',
+    asr: '16:28',
+    maghrib: '18:54',
+    isha: '20:14',
+    date: '2026-12-03',
+  );
+
   @override
   Widget build(BuildContext context) {
     final isDark = widget.isDark;
     final isTr = widget.isTr;
-    final emerald = isDark ? const Color(0xFF34D399) : const Color(0xFF059669);
-    final indigo = isDark ? const Color(0xFF818CF8) : const Color(0xFF4F46E5);
-    final pillBg = isDark ? const Color(0xFF17202C) : const Color(0xFFEEF2F6);
-    final accentPillBg = isDark ? const Color(0xFF0E2B24) : const Color(0xFFE6F7F1);
-    final bg = isDark ? const Color(0xFF0B0F14) : Colors.white;
-    final textPrimary = isDark ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A);
-    final textSecondary =
-        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final theme = isDark ? AppThemeColors.oledBlack : AppThemeColors.greenLight;
+    final metaBg = isDark ? theme.cardBackground : theme.headerBackground;
+    final reflection = WidgetPrayerReflectionCatalog.currentReflection(
+      timings: _previewTimings,
+      now: DateTime.now(),
+      isTurkish: isTr,
+      isSeasonal: true,
+    );
+    final metaLine = _showRamadanMode
+        ? (isTr ? '15 Ramazan 1448 · İstanbul' : '15 Ramadan 1448 · Istanbul')
+        : (isTr ? '18 Recep 1448 · İstanbul' : '18 Rajab 1448 · Istanbul');
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.06),
-            blurRadius: 16,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Image.asset('assets/images/zikirce_logo.png', width: 28, height: 28),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _showRamadanMode
-                          ? (isTr ? 'Ramazan İmsakiyesi' : 'Ramadan Timetable')
-                          : (isTr ? 'Cemaziyelahir İmsakiyesi' : 'Jumada II Timetable'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: textPrimary),
-                    ),
-                    Text(
-                      isTr ? 'İstanbul • 1448 Hicri' : 'Istanbul • 1448 AH',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 9.5, color: textSecondary),
-                    ),
-                  ],
-                ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: theme.pageBackground,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: theme.borderStroke),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.45 : 0.06),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
               ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Image.asset(
+                    'assets/images/zikirce_logo.png',
+                    width: 44,
+                    height: 44,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          reflection.text,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                            color: theme.primaryText,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${reflection.source} · ${reflection.slotLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 9.5,
+                            fontWeight: FontWeight.bold,
+                            color: theme.accent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                decoration: BoxDecoration(color: accentPillBg, borderRadius: BorderRadius.circular(12)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: metaBg,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: theme.borderStroke,
+                    width: isDark ? 0.7 : 0.5,
+                  ),
+                ),
+                child: Row(
                   children: [
-                    Text(_showRamadanMode ? (isTr ? 'İFTARA KALAN' : 'IFTAR') : (isTr ? 'İKİNDİ VAKTİ' : 'ASR'), style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: emerald)),
-                    Text('03:42:18', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()], color: textPrimary)),
+                    Expanded(
+                      child: Text(
+                        metaLine,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.bold,
+                          color: theme.primaryText,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '03:42:18',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                        color: theme.accent,
+                      ),
+                    ),
                   ],
                 ),
               ),
+              const SizedBox(height: 8),
+              TraditionalImsakiyePreviewTable(
+                showRamadan: _showRamadanMode,
+                isDark: isDark,
+                isTr: isTr,
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(10)), child: Column(children: [Text('İMSAK', style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: textSecondary)), Text('05:38', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: emerald))]))),
-              const SizedBox(width: 6),
-              Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(10)), child: Column(children: [Text(_showRamadanMode ? 'İFTAR' : 'AKŞAM', style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: textSecondary)), Text('18:54', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: indigo))]))),
-              const SizedBox(width: 6),
-              Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(10)), child: Column(children: [Text('GÜN', style: TextStyle(fontSize: 7.5, fontWeight: FontWeight.bold, color: textSecondary)), Text(_showRamadanMode ? '15 / 30' : '21 / 29', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: textPrimary))]))),
-            ],
-          ),
-          const SizedBox(height: 8),
-          TraditionalImsakiyePreviewTable(showRamadan: _showRamadanMode, isDark: isDark, isTr: isTr),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(9)), alignment: Alignment.center, child: Text(isTr ? 'Vakitler' : 'Prayers', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textPrimary)))),
-              const SizedBox(width: 6),
-              Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(color: pillBg, borderRadius: BorderRadius.circular(9)), alignment: Alignment.center, child: Text(isTr ? 'Üç Aylar' : '3 Months', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: textPrimary)))),
-              const SizedBox(width: 6),
-              Expanded(child: Container(padding: const EdgeInsets.symmetric(vertical: 5), decoration: BoxDecoration(color: accentPillBg, borderRadius: BorderRadius.circular(9)), alignment: Alignment.center, child: Text(isTr ? 'Tam Takvim' : 'Calendar', style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: emerald)))),
-            ],
-          ),
-          const SizedBox(height: 8),
-          SeasonalMockModeSwitch(showRamadan: _showRamadanMode, isTr: isTr, onChanged: (v) => setState(() => _showRamadanMode = v)),
-        ],
-      ),
+        ),
+        const SizedBox(height: 8),
+        SeasonalMockModeSwitch(
+          showRamadan: _showRamadanMode,
+          isTr: isTr,
+          isDark: isDark,
+          onChanged: (v) => setState(() => _showRamadanMode = v),
+        ),
+      ],
     );
   }
 }

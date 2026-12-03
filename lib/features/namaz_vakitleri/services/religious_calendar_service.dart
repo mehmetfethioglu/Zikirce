@@ -338,9 +338,12 @@ abstract final class ReligiousCalendarService {
         .toList()
       ..sort((a, b) => a.date.compareTo(b.date));
     final nextDay = upcoming.isNotEmpty ? upcoming.first : allNear.last;
+    final coinciding = upcoming.where((e) => e.date == nextDay.date).toList();
     final daysUntilNext = nextDay.date.difference(today).inDays;
     final isTonight = daysUntilNext == 0 ||
-        (daysUntilNext == 1 && nextDay.startsAtMaghrib && now.hour >= 18);
+        (daysUntilNext == 1 &&
+            coinciding.any((e) => e.startsAtMaghrib) &&
+            now.hour >= 18);
 
     final ramadanStatus = _resolveRamadanStatus(today, allNear);
     final window = _resolveThreeMonthsWindow(today, allNear);
@@ -377,6 +380,7 @@ abstract final class ReligiousCalendarService {
       hijriDate: hijri,
       seasonKind: seasonKind,
       nextReligiousDay: nextDay,
+      coincidingNextDays: coinciding.isEmpty ? [nextDay] : coinciding,
       daysUntilNextReligiousDay: daysUntilNext < 0 ? 0 : daysUntilNext,
       isSpecialDayTonight: isTonight,
       threeMonthsStatus: ThreeMonthsStatus(

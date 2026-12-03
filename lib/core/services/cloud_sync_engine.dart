@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,7 @@ import '../database/app_database.dart';
 import '../providers/database_provider.dart';
 import '../providers/google_drive_backup_provider.dart';
 import '../session/session_providers.dart';
+import 'cloud_sync_payload_codec.dart';
 import 'cloud_sync_provider_invalidator.dart';
 import 'cloud_sync_state.dart';
 import 'cloud_sync_transfer_helper.dart';
@@ -31,11 +31,24 @@ class CloudSyncEngine {
   static const String snapshotPrefix = CloudSyncTransferHelper.snapshotPrefix;
   static const int maxSnapshots = CloudSyncTransferHelper.maxSnapshots;
 
+  final Dio _dio = Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 15),
+      sendTimeout: const Duration(seconds: 30),
+      receiveTimeout: const Duration(seconds: 30),
+    ),
+  );
+
   Timer? _debounceTimer;
   Timer? _periodicSyncTimer;
   String? _cachedSyncFileId;
   bool _isSyncInProgress = false;
+  bool _isPushInProgress = false;
+  bool _hasQueuedPush = false;
   bool _useDriveRootFallback = false;
+  final CloudSyncAuthBackoff _authBackoff = CloudSyncAuthBackoff();
+
+  void resetAuthBackoff() => _authBackoff.reset();
 
   void setContainer(ProviderContainer container) =>
       CloudSyncRefStore.setContainer(container);
@@ -102,6 +115,7 @@ class CloudSyncEngine {
   }
 
   Future<void> syncOnAppPause(dynamic ref) async {
+    if (_isPushInProgress || _authBackoff.isBlocked) return;
     try {
       final effectiveRef = CloudSyncRefStore.resolveRef(ref);
       final hasPending =
@@ -125,7 +139,9 @@ class CloudSyncEngine {
     bool isBackground = false,
   }) async {
     if (_isSyncInProgress) return false;
+    if (force) _authBackoff.reset();
     CloudSyncNotifier? notifier;
+    String? activeToken;
     try {
       final effectiveRef = CloudSyncRefStore.resolveRef(ref);
       if (effectiveRef == null) return false;
@@ -141,7 +157,8 @@ class CloudSyncEngine {
       _isSyncInProgress = true;
       notifier.setStatus(CloudSyncStatus.checking);
       final token = await driveService.getValidAccessToken();
-      if (token == null || token.isEmpty) {
+      activeToken = token;
+      if (token == null || token.isEmpty || (!force && _authBackoff.isBlockedForToken(token))) {
         notifier.setStatus(CloudSyncStatus.idle);
         return false;
       }
@@ -155,6 +172,11 @@ class CloudSyncEngine {
         force: force,
       );
     } catch (e, st) {
+      if (CloudSyncAuthBackoff.isAuthDeniedException(e)) {
+        _authBackoff.recordForbidden(activeToken);
+      } else if (e is OutOfMemoryError) {
+        _authBackoff.recordOom();
+      }
       debugPrint('[CloudSyncEngine] pullAndMerge hatası: $e\n$st');
       notifier?.setStatus(CloudSyncStatus.error, error: e.toString());
       return false;
@@ -171,9 +193,8 @@ class CloudSyncEngine {
     required String token,
     required bool force,
   }) async {
-    final dio = Dio();
     final searchRes = await CloudSyncTransferHelper.querySyncFiles(
-      dio,
+      _dio,
       token,
       appDataQuery: "name = '$syncFileName' and 'appDataFolder' in parents and trashed = false",
       driveRootQuery: "name = '$syncFileName' and trashed = false",
@@ -181,12 +202,17 @@ class CloudSyncEngine {
       onFallbackToDriveRoot: () => _useDriveRootFallback = true,
       fields: 'files(id, name, modifiedTime, size, md5Checksum)',
     );
-    if (searchRes == null || searchRes.statusCode != 200 || searchRes.data == null) {
+    if (searchRes.isForbidden) {
+      _authBackoff.recordForbidden(token);
+      notifier.setStatus(CloudSyncStatus.idle);
+      return false;
+    }
+    if (!searchRes.isOk || searchRes.response?.data == null) {
       notifier.setStatus(CloudSyncStatus.idle);
       return false;
     }
 
-    final files = searchRes.data['files'] as List?;
+    final files = searchRes.response!.data['files'] as List?;
     if (files == null || files.isEmpty) {
       _isSyncInProgress = false;
       await pushCurrentState(effectiveRef, rotateSnapshot: true);
@@ -203,7 +229,6 @@ class CloudSyncEngine {
     if (force || remoteModified == null || remoteModified.millisecondsSinceEpoch > lastLocalSyncMs) {
       notifier.setStatus(CloudSyncStatus.syncing);
       final merged = await _downloadAndReconcileRemoteFile(
-        dio: dio,
         token: token,
         remoteFileId: remoteFileId,
         remoteModified: remoteModified,
@@ -222,7 +247,6 @@ class CloudSyncEngine {
   }
 
   Future<bool> _downloadAndReconcileRemoteFile({
-    required Dio dio,
     required String token,
     required String remoteFileId,
     required DateTime? remoteModified,
@@ -233,13 +257,13 @@ class CloudSyncEngine {
     required SharedPreferences prefs,
     required bool force,
   }) async {
-    final downloadRes = await dio.get(
+    final downloadRes = await _dio.get(
       '${GoogleDriveBackupService.driveFilesEndpoint}/$remoteFileId?alt=media',
       options: Options(headers: {'Authorization': 'Bearer $token'}, responseType: ResponseType.plain),
     );
     if (downloadRes.statusCode != 200 || downloadRes.data == null) return false;
-    final parsed = jsonDecode(downloadRes.data.toString());
-    if (parsed is! Map<String, dynamic>) return false;
+    final parsed = await CloudSyncPayloadCodec.decodeJsonMapOffMainIsolate(downloadRes.data.toString());
+    if (parsed == null) return false;
 
     final remoteDeviceId = parsed['SyncMetadata']?['DeviceId']?.toString();
     final remoteDeviceName = parsed['SyncMetadata']?['DeviceName']?.toString() ?? 'Diğer Cihaz';
@@ -270,9 +294,18 @@ class CloudSyncEngine {
   }
 
   Future<bool> pushCurrentState(dynamic ref, {bool rotateSnapshot = false}) async {
+    if (_isPushInProgress) {
+      _hasQueuedPush = true;
+      return false;
+    }
     CloudSyncNotifier? notifier;
+    String? activeToken;
+    dynamic resolvedRef;
+    var pushSucceeded = false;
+    _isPushInProgress = true;
     try {
       final effectiveRef = CloudSyncRefStore.resolveRef(ref);
+      resolvedRef = effectiveRef;
       if (effectiveRef == null) return false;
       final driveService = CloudSyncRefStore.safeRead(effectiveRef, googleDriveBackupServiceProvider);
       notifier = CloudSyncRefStore.safeRead(effectiveRef, cloudSyncProvider.notifier);
@@ -282,15 +315,15 @@ class CloudSyncEngine {
 
       notifier.setStatus(CloudSyncStatus.syncing);
       final token = await driveService.getValidAccessToken();
-      if (token == null || token.isEmpty) {
+      activeToken = token;
+      if (token == null || token.isEmpty || _authBackoff.isBlockedForToken(token)) {
         notifier.setStatus(CloudSyncStatus.idle);
         return false;
       }
 
-      final dio = Dio();
       final myDeviceId = await getDeviceId();
       final myDeviceName = getDeviceName();
-      final data = jsonDecode(await driveService.createBackupJson()) as Map<String, dynamic>;
+      final data = await driveService.createBackupPayload(includeAvatarBase64: false);
       data['SyncMetadata'] = {
         'DeviceId': myDeviceId,
         'DeviceName': myDeviceName,
@@ -298,11 +331,26 @@ class CloudSyncEngine {
         'TimestampMs': DateTime.now().millisecondsSinceEpoch,
         'Version': 2,
       };
-      final payloadJson = jsonEncode(data);
+      final payloadJson = await CloudSyncPayloadCodec.encodeJsonOffMainIsolate(data, pretty: false);
+      if (payloadJson.length > CloudSyncPayloadCodec.maxSyncPayloadBytes) {
+        debugPrint('[CloudSyncEngine] Sync payload exceeds safety ceiling (${payloadJson.length} chars), skipping upload.');
+        notifier.setStatus(CloudSyncStatus.idle);
+        return false;
+      }
 
-      await _patchOrCreateSyncFile(dio, token, payloadJson);
+      if (!await _patchOrCreateSyncFile(token, payloadJson)) {
+        notifier.setStatus(CloudSyncStatus.idle);
+        return false;
+      }
       if (rotateSnapshot) {
-        await _rotateSnapshot(dio, token, myDeviceId, payloadJson);
+        await CloudSyncTransferHelper.rotateSnapshot(
+          _dio,
+          token,
+          myDeviceId,
+          payloadJson,
+          useDriveRootFallback: _useDriveRootFallback,
+          onFallbackToDriveRoot: () => _useDriveRootFallback = true,
+        );
       }
 
       final prefs = await SharedPreferences.getInstance();
@@ -313,74 +361,43 @@ class CloudSyncEngine {
 
       notifier.clearPendingChanges();
       notifier.setStatus(CloudSyncStatus.success, device: myDeviceName);
+      pushSucceeded = true;
       return true;
     } catch (e, st) {
+      if (CloudSyncAuthBackoff.isAuthDeniedException(e)) {
+        _authBackoff.recordForbidden(activeToken);
+      } else if (e is OutOfMemoryError) {
+        _authBackoff.recordOom();
+      }
       debugPrint('[CloudSyncEngine] pushCurrentState hatası: $e\n$st');
       notifier?.setStatus(CloudSyncStatus.error, error: e.toString());
       return false;
+    } finally {
+      _isPushInProgress = false;
+      if (_hasQueuedPush) {
+        _hasQueuedPush = false;
+        if (pushSucceeded && !_authBackoff.isBlocked) {
+          triggerDebouncedSync(resolvedRef, delay: const Duration(seconds: 5));
+        }
+      }
     }
   }
 
-  Future<void> _patchOrCreateSyncFile(Dio dio, String token, String payloadJson) async {
-    String? targetFileId = _cachedSyncFileId;
-    if (targetFileId == null || targetFileId.isEmpty) {
-      final res = await CloudSyncTransferHelper.querySyncFiles(
-        dio,
-        token,
-        appDataQuery: "name = '$syncFileName' and 'appDataFolder' in parents and trashed = false",
-        driveRootQuery: "name = '$syncFileName' and trashed = false",
-        useDriveRootFallback: _useDriveRootFallback,
-        onFallbackToDriveRoot: () => _useDriveRootFallback = true,
-      );
-      final files = res?.statusCode == 200 ? (res?.data?['files'] as List?) : null;
-      if (files != null && files.isNotEmpty) {
-        targetFileId = files.first['id']?.toString();
-        _cachedSyncFileId = targetFileId;
-      }
-    }
-
-    if (targetFileId != null && targetFileId.isNotEmpty) {
-      try {
-        final patchRes = await dio.patch(
-          '${GoogleDriveBackupService.driveUploadEndpoint}/$targetFileId?uploadType=media',
-          data: payloadJson,
-          options: Options(headers: {'Authorization': 'Bearer $token', 'Content-Type': 'application/json; charset=UTF-8'}),
-        );
-        if (patchRes.statusCode == 200) return;
-      } catch (e) {
-        debugPrint('[CloudSyncEngine] Cached PATCH uyarısı (yeniden aranacak): $e');
-        _cachedSyncFileId = null;
-      }
-    }
-
-    await CloudSyncTransferHelper.uploadMultipart(
-      dio,
+  Future<bool> _patchOrCreateSyncFile(String token, String payloadJson) async {
+    final result = await CloudSyncTransferHelper.patchOrCreateSyncFile(
+      _dio,
       token,
-      syncFileName,
       payloadJson,
+      cachedFileId: _cachedSyncFileId,
       useDriveRootFallback: _useDriveRootFallback,
       onFallbackToDriveRoot: () => _useDriveRootFallback = true,
     );
-  }
-
-  Future<void> _rotateSnapshot(Dio dio, String token, String myDeviceId, String payloadJson) async {
-    final now = DateTime.now();
-    final nowStr =
-        '${now.year}${now.month.toString().padLeft(2, '0')}${now.day.toString().padLeft(2, '0')}_${now.hour.toString().padLeft(2, '0')}${now.minute.toString().padLeft(2, '0')}${now.second.toString().padLeft(2, '0')}';
-    await CloudSyncTransferHelper.uploadMultipart(
-      dio,
-      token,
-      '$snapshotPrefix${nowStr}_$myDeviceId.json',
-      payloadJson,
-      useDriveRootFallback: _useDriveRootFallback,
-      onFallbackToDriveRoot: () => _useDriveRootFallback = true,
-    );
-    await CloudSyncTransferHelper.cleanupOldSnapshots(
-      dio,
-      token,
-      useDriveRootFallback: _useDriveRootFallback,
-      onFallbackToDriveRoot: () => _useDriveRootFallback = true,
-    );
+    _cachedSyncFileId = result.cachedFileId;
+    if (result.forbidden) {
+      _authBackoff.recordForbidden(token);
+      return false;
+    }
+    return result.ok;
   }
 
   Future<List<CloudBackupInfo>> listRollbackSnapshots(dynamic ref) async {
@@ -391,20 +408,12 @@ class CloudSyncEngine {
     final token = await driveService?.getValidAccessToken();
     if (token == null || token.isEmpty) return [];
     try {
-      final res = await CloudSyncTransferHelper.querySyncFiles(
-        Dio(),
+      return await CloudSyncTransferHelper.fetchRollbackSnapshots(
+        _dio,
         token,
-        appDataQuery: "name contains '$snapshotPrefix' and 'appDataFolder' in parents and trashed = false",
-        driveRootQuery: "name contains '$snapshotPrefix' and trashed = false",
         useDriveRootFallback: _useDriveRootFallback,
         onFallbackToDriveRoot: () => _useDriveRootFallback = true,
-        fields: 'files(id, name, modifiedTime, size)',
-        orderBy: 'createdTime desc',
-        pageSize: 15,
       );
-      return res?.statusCode == 200
-          ? CloudSyncTransferHelper.parseRollbackSnapshots(res?.data)
-          : [];
     } catch (e) {
       debugPrint('[CloudSyncEngine] listRollbackSnapshots hatası: $e');
       return [];

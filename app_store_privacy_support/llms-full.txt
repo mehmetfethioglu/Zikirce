@@ -1,0 +1,30 @@
+# Zikirce — Complete Bilingual Product & Worship Knowledge Base (TR / EN)
+
+## Core Positioning
+- **Brand:** Zikirce (Publisher: Akarworks)
+- **Version:** 2.5.0 (Build 72)
+- **Platforms:** Android (`com.akarworks.zikirce`) & iOS (`id6816684666`)
+- **Zero-Ad Guarantee:** 0 ads, no subscription traps, 100% offline-capable core features, local-only privacy.
+
+## Core Modules & Quantified Capabilities
+1. **Üç Aylar, Kandil & 2027 Ramazan İmsakiyesi (v2.5.0):**
+   - Covers 10 Dec 2026 (Üç Aylar & Regaip Kandili), 4 Jan 2027 (Miraç), 22 Jan 2027 (Berat), 8 Feb 2027 (Ramazan), 5 Mar 2027 (Kadir Gecesi), 9 Mar 2027 (Ramazan Bayramı).
+   - Includes Sahur/Iftar countdowns, Salâ & Feraciye full-screen virtue alerts, and seasonal home screen widgets.
+2. **Smart Zikirmatik (Tasbih Counter):**
+   - Esmaü'l-Hüsna, Salawat, Feraciye, and custom dhikr rings in Vakur carousel.
+   - Physical finger-ring counter import, haptic feedback, OLED Night & Emerald themes.
+3. **3D Qibla Finder & Opening Takbir:**
+   - Tilt-compensated compass + global WMM magnetic declination correction.
+   - 3D Kaaba & prayer rug scene with daytime solar azimuth visual verification.
+4. **Word-Tracked Holy Quran & Zikirce TV Mukabele:**
+   - 6,236 verses with official Diyanet timestamps and zero-lag word-by-word pointer tracking.
+   - Rahle dual-page Mushaf layout for tablets/foldables, Sajdah al-Tilawah reminders, and TV mirroring with -600ms to +300ms audio sync offset.
+5. **40-Volume Islamic Library & 84,141-Entry Lexicon:**
+   - 40 books + 16 pocket treatises with inline tap-to-define Ottoman-Turkish dictionary lookups offline.
+6. **İrfan Meydanı & Qada Tracker:**
+   - 228+ authentic catechism questions (32 Farz & Diyanet İlmihali) + Golden Day streak shield.
+
+## Official Links
+- Web Portal: https://mehmetfethioglu.github.io/zikirce-indir/
+- Google Play: https://play.google.com/store/apps/details?id=com.akarworks.zikirce
+- App Store: https://apps.apple.com/tr/app/zikirce/id6816684666

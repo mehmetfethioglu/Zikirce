@@ -151,13 +151,33 @@ class FitreCalculatorCard extends StatelessWidget {
     required this.onChangedAmount,
   });
 
+  Future<void> _showCustomAmountDialog(
+    BuildContext context,
+    String currency,
+  ) async {
+    final result = await showDialog<double>(
+      context: context,
+      builder: (_) => _CustomFitreAmountDialog(
+        initialAmount: dailyAmount,
+        currency: currency,
+        isTr: isTr,
+        colors: colors,
+      ),
+    );
+    if (result != null) {
+      onChangedAmount(result);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final total = RamadanImsakiyeService.calculateFitreTotal(
       personCount: personCount,
       dailyAmount: dailyAmount,
     );
-    const presets = [180.0, 240.0, 300.0];
+    const presets = [240.0, 300.0, 400.0];
+    final currency = isTr ? '₺' : '\$';
+    final isCustom = !presets.any((p) => p.toInt() == dailyAmount.round());
 
     return Container(
       padding: const EdgeInsets.all(12),
@@ -181,7 +201,7 @@ class FitreCalculatorCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '${total.toStringAsFixed(0)} ₺',
+                '${total.toStringAsFixed(0)} $currency',
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -228,7 +248,7 @@ class FitreCalculatorCard extends StatelessWidget {
               ),
               for (final p in presets)
                 ChoiceChip(
-                  label: Text('${p.toInt()}₺'),
+                  label: Text('${p.toInt()}$currency'),
                   selected: dailyAmount.round() == p.toInt(),
                   visualDensity: VisualDensity.compact,
                   labelStyle: TextStyle(
@@ -243,10 +263,99 @@ class FitreCalculatorCard extends StatelessWidget {
                     onChangedAmount(p);
                   },
                 ),
+              ActionChip(
+                label: Text(
+                  isCustom
+                      ? (isTr
+                          ? 'Özel (${dailyAmount.toInt()}$currency)'
+                          : 'Custom (${dailyAmount.toInt()}$currency)')
+                      : (isTr ? 'Özel' : 'Custom'),
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: isCustom ? colors.accent : colors.primaryText,
+                  ),
+                ),
+                visualDensity: VisualDensity.compact,
+                side: BorderSide(
+                  color: isCustom ? colors.accent : colors.borderStroke,
+                ),
+                onPressed: () {
+                  HapticService.selectionClick();
+                  _showCustomAmountDialog(context, currency);
+                },
+              ),
             ],
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CustomFitreAmountDialog extends StatefulWidget {
+  final double initialAmount;
+  final String currency;
+  final bool isTr;
+  final AppThemeColors colors;
+
+  const _CustomFitreAmountDialog({
+    required this.initialAmount,
+    required this.currency,
+    required this.isTr,
+    required this.colors,
+  });
+
+  @override
+  State<_CustomFitreAmountDialog> createState() =>
+      _CustomFitreAmountDialogState();
+}
+
+class _CustomFitreAmountDialogState extends State<_CustomFitreAmountDialog> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialAmount.toStringAsFixed(0),
+  );
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.colors;
+    return AlertDialog(
+      backgroundColor: c.cardBackground,
+      title: Text(
+        widget.isTr ? 'Günlük Fitre Tutarı (${widget.currency})' : 'Daily Fitre Amount (${widget.currency})',
+        style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: c.primaryText),
+      ),
+      content: TextField(
+        controller: _controller,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        autofocus: true,
+        style: TextStyle(color: c.primaryText),
+        decoration: InputDecoration(
+          hintText: widget.isTr ? 'Örn: 350' : 'e.g. 20',
+          suffixText: widget.currency,
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(widget.isTr ? 'İptal' : 'Cancel'),
+        ),
+        FilledButton(
+          onPressed: () {
+            final parsed = double.tryParse(_controller.text.trim().replaceAll(',', '.'));
+            if (parsed != null && parsed >= 1.0) {
+              Navigator.of(context).pop(parsed.clamp(1.0, 100000.0));
+            }
+          },
+          child: Text(widget.isTr ? 'Uygula' : 'Apply'),
+        ),
+      ],
     );
   }
 }
