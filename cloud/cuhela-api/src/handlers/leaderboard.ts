@@ -1,3 +1,4 @@
+import { resolveUniqueNickname } from './nickname';
 import {
   errorResponse,
   extractAuthHeaders,
@@ -5,7 +6,6 @@ import {
   isValidPlayerId,
   jsonResponse,
   logInfo,
-  sanitizeNickname,
 } from '../utils';
 
 export type LeaderboardScope = 'daily' | 'weekly' | 'all';
@@ -239,7 +239,7 @@ export async function handleSubmitDailyScore(
     return errorResponse('INVALID_SCORE', 'Invalid dateKey, score (0..100000) or elapsedMs', 400);
   }
 
-  const nickname = sanitizeNickname(body.nickname);
+  const nickname = await resolveUniqueNickname(env.DB, body.nickname, auth.playerId);
   const nowMs = Date.now();
 
   await env.DB.prepare(

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,8 +8,10 @@ import '../../../../core/providers/core_providers.dart';
 import '../../../../core/services/sound_service.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
+import '../../../../data/models/cloud_models.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../stats/presentation/widgets/cloud_recovery_sheets.dart';
+import '../widgets/onboarding_account_step.dart';
 import '../widgets/onboarding_story_pages.dart';
 
 class WelcomeOnboardingScreen extends ConsumerStatefulWidget {
@@ -30,6 +33,9 @@ class _WelcomeOnboardingScreenState
   int _pageIndex = 0;
   String? _validationError;
   bool _submitting = false;
+  bool _authBusy = false;
+  AuthProviderType? _linkedProvider;
+  String? _authError;
 
   int get _storyCount => 3;
   int get _totalPages => widget.isReplay ? _storyCount : _storyCount + 1;
@@ -52,7 +58,7 @@ class _WelcomeOnboardingScreenState
   }
 
   Future<void> _submit() async {
-    if (_submitting) return;
+    if (_submitting || _authBusy) return;
     final trimmed = _nameController.text.trim();
     if (trimmed.length < 2) {
       setState(() {
@@ -64,16 +70,105 @@ class _WelcomeOnboardingScreenState
     setState(() {
       _submitting = true;
       _validationError = null;
+      _authError = null;
     });
 
     final cloudSync = ref.read(cloudSyncServiceProvider);
-    final updated = await cloudSync.updateNickname(trimmed);
-    ref.read(playerNicknameProvider.notifier).state = updated.nickname;
+    final claim = await cloudSync.claimNickname(trimmed);
+    if (!claim.ok && claim.isTaken) {
+      if (!mounted) return;
+      setState(() {
+        _submitting = false;
+        _validationError = claim.message ??
+            'Bu kullanıcı adı başka bir oyuncu tarafından kullanılıyor.';
+      });
+      return;
+    }
+    ref.read(playerNicknameProvider.notifier).state = claim.nickname;
 
     if (ref.read(progressControllerProvider).progress.soundEnabled) {
       unawaited(ref.read(soundServiceProvider).play(GameSound.bonus));
     }
     await ref.read(progressControllerProvider.notifier).completeOnboarding();
+  }
+
+  Future<void> _signInWithProvider(AuthProviderType provider) async {
+    if (_submitting || _authBusy) return;
+    setState(() {
+      _authBusy = true;
+      _authError = null;
+      _validationError = null;
+    });
+
+    try {
+      final accountSvc = ref.read(cloudAccountServiceProvider);
+      final progressCtrl = ref.read(progressControllerProvider.notifier);
+      final local = ref.read(progressControllerProvider).progress;
+      final res = await accountSvc.linkOrRestoreWithOAuth(provider, local);
+      if (!mounted) return;
+
+      if (res.status == CloudAuthActionStatus.cancelled) return;
+
+      if (res.status == CloudAuthActionStatus.restored &&
+          res.restoredProgressJson != null) {
+        final ok = await progressCtrl.importProgressJson(
+          jsonEncode(res.restoredProgressJson!),
+        );
+        if (!mounted) return;
+        if (!ok) {
+          setState(() => _authError = 'Yedek verisi okunamadı.');
+          return;
+        }
+        final safeName = (res.restoredNickname ?? '').trim();
+        if (safeName.isNotEmpty) {
+          ref.read(playerNicknameProvider.notifier).state = safeName;
+        }
+        if (ref.read(progressControllerProvider).progress.soundEnabled) {
+          unawaited(ref.read(soundServiceProvider).play(GameSound.bonus));
+        }
+        await progressCtrl.completeOnboarding();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              safeName.isEmpty
+                  ? 'Yedek başarıyla geri yüklendi.'
+                  : 'Hoş geldin, $safeName! Yedeğin geri yüklendi.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      if (res.status == CloudAuthActionStatus.linked) {
+        setState(() => _linkedProvider = provider);
+        final trimmed = _nameController.text.trim();
+        if (trimmed.length >= 2) {
+          final claim =
+              await ref.read(cloudSyncServiceProvider).claimNickname(trimmed);
+          if (!mounted) return;
+          if (!claim.ok && claim.isTaken) {
+            setState(() {
+              _validationError = claim.message ??
+                  'Bu kullanıcı adı başka bir oyuncu tarafından kullanılıyor.';
+            });
+            return;
+          }
+          ref.read(playerNicknameProvider.notifier).state = claim.nickname;
+          if (ref.read(progressControllerProvider).progress.soundEnabled) {
+            unawaited(ref.read(soundServiceProvider).play(GameSound.bonus));
+          }
+          await progressCtrl.completeOnboarding();
+        }
+        return;
+      }
+
+      setState(() {
+        _authError = res.message ?? 'Hesap bağlantısı tamamlanamadı.';
+      });
+    } finally {
+      if (mounted) setState(() => _authBusy = false);
+    }
   }
 
   void _pickSuggestion(String name) {
@@ -139,20 +234,38 @@ class _WelcomeOnboardingScreenState
                   if (!widget.isReplay)
                     SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
-                      child: _NicknameFormCard(
-                        controller: _nameController,
-                        suggestions: _suggestedNames,
-                        validationError: _validationError,
-                        submitting: _submitting,
-                        onChanged: () {
-                          if (_validationError != null) {
-                            setState(() => _validationError = null);
-                          }
+                      child: Builder(
+                        builder: (context) {
+                          final accountSvc = ref.watch(cloudAccountServiceProvider);
+                          return OnboardingAccountStep(
+                            controller: _nameController,
+                            suggestions: _suggestedNames,
+                            validationError: _validationError,
+                            submitting: _submitting,
+                            authBusy: _authBusy,
+                            supportsGoogle: accountSvc
+                                .supportsOAuthProvider(AuthProviderType.google),
+                            supportsApple: accountSvc
+                                .supportsOAuthProvider(AuthProviderType.apple),
+                            linkedProvider: _linkedProvider,
+                            authError: _authError,
+                            onChanged: () {
+                              if (_validationError != null || _authError != null) {
+                                setState(() {
+                                  _validationError = null;
+                                  _authError = null;
+                                });
+                              }
+                            },
+                            onPickSuggestion: _pickSuggestion,
+                            onSubmit: _submit,
+                            onSignInProvider: _signInWithProvider,
+                            onRestoreTap: () => showRestoreAccountSheet(
+                              context,
+                              isOnboarding: true,
+                            ),
+                          );
                         },
-                        onPickSuggestion: _pickSuggestion,
-                        onSubmit: _submit,
-                        onRestoreTap: () =>
-                            showRestoreAccountSheet(context, isOnboarding: true),
                       ),
                     ),
                 ],
@@ -223,136 +336,6 @@ class _StepDots extends StatelessWidget {
             ),
           ),
       ],
-    );
-  }
-}
-
-class _NicknameFormCard extends StatelessWidget {
-  const _NicknameFormCard({
-    required this.controller,
-    required this.suggestions,
-    required this.validationError,
-    required this.submitting,
-    required this.onChanged,
-    required this.onPickSuggestion,
-    required this.onSubmit,
-    required this.onRestoreTap,
-  });
-
-  final TextEditingController controller;
-  final List<String> suggestions;
-  final String? validationError;
-  final bool submitting;
-  final VoidCallback onChanged;
-  final void Function(String name) onPickSuggestion;
-  final VoidCallback onSubmit;
-  final VoidCallback onRestoreTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final theme = Theme.of(context);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const Center(child: HalilGreetingBadge()),
-        const SizedBox(height: 14),
-        Text('Oyuncu Adını Belirle', style: theme.textTheme.headlineMedium),
-        const SizedBox(height: 6),
-        Text(
-          'Günlük sıralamada ve profilinde bu adla görüneceksin.',
-          style: theme.textTheme.bodyMedium,
-        ),
-        const SizedBox(height: 16),
-        TextField(
-          controller: controller,
-          maxLength: 24,
-          textInputAction: TextInputAction.done,
-          onSubmitted: (_) => onSubmit(),
-          onChanged: (_) => onChanged(),
-          decoration: InputDecoration(
-            hintText: 'Örn. KelamUstası',
-            prefixIcon: Icon(Icons.person_outline_rounded, color: palette.accent),
-            errorText: validationError,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final name in suggestions)
-              _SuggestionPill(
-                label: name,
-                palette: palette,
-                onTap: () => onPickSuggestion(name),
-              ),
-          ],
-        ),
-        const SizedBox(height: 22),
-        TactileGameButton(
-          expanded: true,
-          color: palette.accent,
-          icon: Icons.play_arrow_rounded,
-          label: submitting ? 'Hazırlanıyor...' : 'Oyuna Başla',
-          onPressed: submitting ? null : onSubmit,
-        ),
-        const SizedBox(height: 10),
-        TextButton(
-          onPressed: submitting ? null : onRestoreTap,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.restore_rounded, size: 19),
-              SizedBox(width: 6),
-              Flexible(
-                child: Text(
-                  'Daha önce oynadın mı? Yedeği Geri Yükle',
-                  textAlign: TextAlign.center,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SuggestionPill extends StatelessWidget {
-  const _SuggestionPill({
-    required this.label,
-    required this.palette,
-    required this.onTap,
-  });
-
-  final String label;
-  final AppPalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-        decoration: BoxDecoration(
-          color: palette.surfaceMuted,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: palette.border, width: 1.3),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: palette.ink,
-          ),
-        ),
-      ),
     );
   }
 }

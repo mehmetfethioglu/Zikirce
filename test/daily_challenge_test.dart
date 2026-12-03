@@ -443,4 +443,71 @@ void main() {
     expect(ledger.sessionsCompletedToday(dateKey), 2);
     expect(ledger.totalPoints(), firstPts + zeroCorrectPoints);
   });
+
+  test('DailyChallengeGenerator with preferredKeys selects narrated corpus targets for all 27 letters',
+      () {
+    final dict = _FullAlphabetFakeDict();
+    const gen = DailyChallengeGenerator();
+    final preferred = <String>{
+      for (final letter in kDailyChallengeLetters) '${letter}KELİME4',
+    };
+
+    final qs = gen.generateForDate(
+      DateTime(2026, 12, 3),
+      dict,
+      preferredKeys: preferred,
+    );
+    expect(qs.length, 27);
+    for (var i = 0; i < 27; i++) {
+      expect(qs[i].target.key, '${kDailyChallengeLetters[i]}KELİME4');
+    }
+  });
+
+  test('DailyChallengeController waits for word narration completion on correct answer before advancing',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final dict = _FullAlphabetFakeDict();
+    const gen = DailyChallengeGenerator();
+    final questions = gen.generateForDate(DateTime(2026, 12, 3), dict);
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        levelRepositoryProvider.overrideWithValue(_MinimalLevelRepo()),
+        dictionaryRepositoryProvider.overrideWithValue(dict),
+        soundServiceProvider.overrideWithValue(const NoopSoundService()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(progressControllerProvider.notifier).init();
+
+    final voice = _BlockingVoiceService();
+    final ctrl = DailyChallengeController(
+      parentRef: container.read(Provider((ref) => ref)),
+      dateKey: '2026-12-03',
+      questions: questions,
+      alreadyCompletedToday: false,
+      soundService: const NoopSoundService(),
+      voiceService: voice,
+      enableTimers: true,
+    );
+    addTearDown(ctrl.dispose);
+
+    voice.pendingMeaning!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ctrl.state.activeIndex, 0);
+
+    ctrl.selectOption(ctrl.state.activeQuestion.target);
+    expect(voice.played.last.$2, VoiceClipKind.word);
+    expect(voice.played.last.$3, isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 950));
+    // Must still wait on word narration before advancing to index 1
+    expect(ctrl.state.activeIndex, 0);
+
+    voice.pendingMeaning!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ctrl.state.activeIndex, 1);
+  });
 }

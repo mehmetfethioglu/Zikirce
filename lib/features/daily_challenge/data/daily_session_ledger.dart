@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/utils/streak_calculator.dart';
 import '../../../data/models/player_progress.dart';
+import '../../../data/models/puzzle_level.dart';
 
 /// Teşvik edici 27 Soru puanlama formülü.
 ///
@@ -36,6 +37,17 @@ abstract final class DailyChallengeScoring {
         (correctCount * perCorrectPoints) +
         (bestCombo * perBestComboPoints) +
         completionBonusPoints;
+  }
+
+  /// Seslendirilmiş külliyat kelimelerinin kümesini toplar.
+  static Set<String> collectCorpusKeys(Iterable<PuzzleLevel> levels) {
+    final keys = <String>{};
+    for (final level in levels) {
+      for (final w in level.words) {
+        if (w.word.isNotEmpty) keys.add(w.word);
+      }
+    }
+    return keys;
   }
 
   /// Tamamlanan oturumun akçe, seri ve kelime ustalığı güncellemesini üretir.

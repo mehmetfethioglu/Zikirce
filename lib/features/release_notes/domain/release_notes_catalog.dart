@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.6.0';
-const int kCurrentBuildNumber = 15;
+const String kCurrentAppVersion = '4.6.1';
+const int kCurrentBuildNumber = 16;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,31 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.6.1',
+      dateLabel: 'Aralık 2026',
+      headline: 'Kusursuz Seslendirme & Hızlı Hesap Girişi',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.volume_up_rounded,
+          title: '27 Soru’da Kesintisiz Seslendirme',
+          detail:
+              'Her soruda anlam ve doğru seçilen kelimeler eksiksiz seslendirilir; kelime bitmeden sıradaki soruya geçmez.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.login_rounded,
+          title: 'İlk Açılışta Google ve Apple Girişi',
+          detail:
+              'Oyunu ilk açtığınızda Google veya Apple hesabınızla hemen giriş yapabilir, varsa kayıtlı ilerlemenizi tek dokunuşla geri yükleyebilirsiniz.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.badge_rounded,
+          title: 'Kişiye Özel Oyuncu Adı',
+          detail:
+              'Sıralamada her oyuncu adı artık tek kişiye aittir; aynı adla birden fazla hesap oluşması engellendi.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.6.0',
       dateLabel: 'Aralık 2026',

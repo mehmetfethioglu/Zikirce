@@ -14,6 +14,7 @@ import {
   handleGetDailyLeaderboard,
   handleSubmitDailyScore,
 } from './handlers/leaderboard';
+import { handleClaimNickname } from './handlers/nickname';
 import { handleGetSync, handlePutSync } from './handlers/sync';
 import { CORS_HEADERS, errorResponse, jsonResponse, logError } from './utils';
 
@@ -86,6 +87,10 @@ export default {
 
       if (path === '/v1/auth/restore-code' && request.method === 'POST') {
         return await handleRestoreWithRecoveryCode(request, env);
+      }
+
+      if (path === '/v1/profile/nickname' && request.method === 'POST') {
+        return await handleClaimNickname(request, env);
       }
 
       if (path === '/v1/daily/score' && request.method === 'POST') {

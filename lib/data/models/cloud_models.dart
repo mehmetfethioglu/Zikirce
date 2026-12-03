@@ -266,3 +266,18 @@ class RecoveryCodeResult {
   final int? createdAtMs;
   final String? message;
 }
+
+@immutable
+class NicknameClaimResult {
+  const NicknameClaimResult({
+    required this.ok,
+    required this.nickname,
+    this.isTaken = false,
+    this.message,
+  });
+
+  final bool ok;
+  final String nickname;
+  final bool isTaken;
+  final String? message;
+}

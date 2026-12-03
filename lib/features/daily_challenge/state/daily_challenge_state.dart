@@ -31,6 +31,37 @@ class DailyChallengeState {
     this.todayTotalPoints = 0,
   });
 
+  factory DailyChallengeState.initial({
+    required String dateKey,
+    required List<DailyQuestionItem> questions,
+    required double maxSeconds,
+    required bool alreadyCompletedToday,
+    int sessionNumber = 1,
+  }) {
+    return DailyChallengeState(
+      dateKey: dateKey,
+      questions: questions,
+      statuses: List<LetterNodeStatus>.unmodifiable([
+        LetterNodeStatus.active,
+        for (var i = 1; i < questions.length; i++) LetterNodeStatus.upcoming,
+      ]),
+      activeIndex: 0,
+      lap: 1,
+      remainingSeconds: maxSeconds,
+      maxSeconds: maxSeconds,
+      isRevealing: false,
+      revealedAnswerDisplay: null,
+      revealedMeaning: null,
+      revealedWasCorrect: null,
+      combo: 0,
+      bestCombo: 0,
+      isFinished: false,
+      earnedCoins: 0,
+      alreadyCompletedToday: alreadyCompletedToday,
+      sessionNumber: sessionNumber,
+    );
+  }
+
   final String dateKey;
   final List<DailyQuestionItem> questions;
   final List<LetterNodeStatus> statuses;

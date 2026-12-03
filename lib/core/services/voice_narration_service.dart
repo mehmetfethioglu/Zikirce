@@ -118,8 +118,15 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
 
   AudioPlayer? _player;
   Completer<void>? _activeWaiter;
+  Future<void> _playerOp = Future<void>.value();
   int _playEpoch = 0;
   bool _disposed = false;
+
+  Future<T> _serializedPlayerOp<T>(Future<T> Function() action) {
+    final next = _playerOp.then((_) => action(), onError: (_) => action());
+    _playerOp = next.then((_) {}, onError: (_) {});
+    return next;
+  }
 
   AudioPlayer _ensurePlayer() {
     final existing = _player;
@@ -234,42 +241,70 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
       return;
     }
 
-    final player = _ensurePlayer();
-    final completer = waitComplete ? Completer<void>() : null;
-    _activeWaiter = completer;
+    Completer<void>? completer;
     StreamSubscription<void>? sub;
-    if (completer != null) {
-      sub = player.onPlayerComplete.listen((_) {
-        if (!completer.isCompleted) completer.complete();
-      });
-    }
-    try {
-      await player.stop();
+
+    await _serializedPlayerOp(() async {
       if (_disposed || epoch != _playEpoch) return;
-      await player.play(source, volume: 0.92);
-      if (completer != null) {
-        await completer.future.timeout(
-          const Duration(seconds: 15),
-          onTimeout: () {},
-        );
+      final player = _ensurePlayer();
+      try {
+        await player.stop();
+        if (_disposed || epoch != _playEpoch) return;
+        if (waitComplete) {
+          final c = Completer<void>();
+          completer = c;
+          _activeWaiter = c;
+          sub = player.onPlayerComplete.listen((_) {
+            if (epoch == _playEpoch && !c.isCompleted) {
+              c.complete();
+            }
+          });
+        }
+        await player.play(source, volume: 0.92);
+        if (_disposed || epoch != _playEpoch) {
+          await player.stop();
+          final c = completer;
+          if (c != null && !c.isCompleted) c.complete();
+        }
+      } catch (error) {
+        debugPrint('Voice clip playback skipped: $error');
+        final c = completer;
+        if (c != null && !c.isCompleted) c.complete();
       }
-    } catch (error) {
-      debugPrint('Voice clip playback skipped: $error');
+    });
+
+    if (completer == null) return;
+    try {
+      await completer!.future.timeout(
+        const Duration(seconds: 12),
+        onTimeout: () {},
+      );
     } finally {
       await sub?.cancel();
       if (_activeWaiter == completer) _activeWaiter = null;
     }
   }
 
-  Future<void> _interruptPlayback() async {
+  int _beginNewEpoch() {
     _playEpoch += 1;
     final waiter = _activeWaiter;
     if (waiter != null && !waiter.isCompleted) waiter.complete();
-    if (_customPlayer == null && _player != null) {
+    _activeWaiter = null;
+    return _playEpoch;
+  }
+
+  Future<void> _stopPlayerOnly() async {
+    if (_customPlayer != null || _player == null) return;
+    await _serializedPlayerOp(() async {
       try {
-        await _player!.stop();
+        await _player?.stop();
       } catch (_) {}
-    }
+    });
+  }
+
+  Future<void> _interruptPlayback() async {
+    _beginNewEpoch();
+    await _stopPlayerOnly();
   }
 
   @override
@@ -283,9 +318,9 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
       tasks.add((trimmed, VoiceClipKind.meaning));
       tasks.add((trimmed, VoiceClipKind.word));
     }
-    for (var i = 0; i < tasks.length; i += 4) {
+    for (var i = 0; i < tasks.length; i += 2) {
       if (_disposed) return;
-      final chunk = tasks.skip(i).take(4);
+      final chunk = tasks.skip(i).take(2);
       await Future.wait(
         chunk.map((item) => _resolveCachedFile(item.$1, item.$2)),
       );
@@ -299,8 +334,9 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
     bool waitComplete = false,
   }) async {
     if (_disposed) return;
-    await _interruptPlayback();
-    final epoch = _playEpoch;
+    final epoch = _beginNewEpoch();
+    await _stopPlayerOnly();
+    if (_disposed || epoch != _playEpoch) return;
     final source = await _sourceFor(wordKey, kind);
     if (source == null || _disposed || epoch != _playEpoch) return;
     await _playSource(source, epoch: epoch, waitComplete: waitComplete);
@@ -312,8 +348,8 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
     Duration gap = const Duration(milliseconds: 350),
   }) async {
     if (_disposed || clips.isEmpty) return;
-    await _interruptPlayback();
-    final epoch = _playEpoch;
+    final epoch = _beginNewEpoch();
+    await _stopPlayerOnly();
     for (var i = 0; i < clips.length; i++) {
       if (_disposed || epoch != _playEpoch) return;
       final (key, kind) = clips[i];

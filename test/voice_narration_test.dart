@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -342,5 +343,41 @@ void main() {
     final prevCount = voice.playedClips.length;
     controller.cycleSpotlightWord(1);
     expect(voice.playedClips.length, prevCount);
+  });
+
+  test('CloudVoiceNarrationService cancels slow stale playClip when newer playClip starts', () async {
+    final tmpDir = await Directory.systemTemp.createTemp('cuhela_voice_race_');
+    addTearDown(() async {
+      if (await tmpDir.exists()) await tmpDir.delete(recursive: true);
+    });
+
+    final slowGate = Completer<void>();
+    final slowId = computeCuhelaAudioId('SLOW');
+    final client = MockClient((req) async {
+      if (req.url.path.contains(slowId)) {
+        await slowGate.future;
+      }
+      return http.Response.bytes([1, 2, 3, 4], 200);
+    });
+
+    final played = <String>[];
+    final service = CloudVoiceNarrationService(
+      httpClient: client,
+      cloudConfig: const CloudConfig(apiBaseUrl: 'https://cuhela-api.example'),
+      cacheDirResolver: () async => tmpDir,
+      customPlayer: (Source src, {required bool waitComplete}) async {
+        played.add((src as DeviceFileSource).path);
+      },
+    );
+    addTearDown(service.dispose);
+
+    final slowFuture = service.playClip('SLOW', VoiceClipKind.meaning);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    await service.playClip('FAST', VoiceClipKind.meaning);
+    slowGate.complete();
+    await slowFuture;
+
+    expect(played.length, 1);
+    expect(played.single.contains('fast_'), isTrue);
   });
 }

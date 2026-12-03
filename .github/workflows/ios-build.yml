@@ -289,20 +289,18 @@ jobs:
                   "docs/play_store_whats_new/whatsnew-tr-TR",
                   (
                       f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                      "• Sesli anlatım eklendi: Kelime anlamlarını ve bulduğunuz kelimeleri sesli dinleyebilir, istediğinizde tekrar çalabilirsiniz.\n"
-                      "• 27 Soru’da geri sayım anlam seslendirildikten sonra başlar; artık günde birden fazla kez yeni kelimelerle oynanabilir.\n"
-                      "• Sıralama yenilendi: Bugün, Bu Hafta ve Genel puan tablolarıyla her oturum puanınızı büyütür.\n"
-                      "• Kelime oturumlarında 2. ek süreden sonra tüm kelimeleri bulana kadar süresiz devam edebilirsiniz."
+                      "• 27 Soru’da seslendirme iyileştirildi: Artık her soruda anlam ve seçtiğiniz kelimeler eksiksiz seslendirilir, kelime bitmeden yeni soruya geçilmez.\n"
+                      "• İlk açılışta Google veya Apple hesabınızla hızlı giriş yapabilir, varsa önceki ilerlemenizi anında geri yükleyebilirsiniz.\n"
+                      "• Sıralamada her oyuncu adı artık tek kişiye özeldir; aynı isimle karışıklık oluşması önlendi."
                   ),
               ),
               "en-US": load_whatsnew(
                   "docs/play_store_whats_new/whatsnew-en-US",
                   (
                       f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                      "• Voice narration added: Listen to word meanings and discovered words aloud, and replay them anytime.\n"
-                      "• In the 27-Question challenge, the countdown now starts after the clue is read aloud, and you can play multiple fresh sessions each day.\n"
-                      "• Upgraded points leaderboard: Climb Daily, Weekly, and All-Time rankings as every completed session grows your score.\n"
-                      "• In word sessions, after two time extensions you can keep playing without a timer until all words are found."
+                      "• Improved 27-Question narration: Every question and correct word is now read aloud cleanly without cutting off before the next question.\n"
+                      "• Sign in with Google or Apple right on first launch to automatically restore your saved progress if you have one.\n"
+                      "• Player names on the leaderboard are now unique to each player to prevent duplicate entries."
                   ),
               ),
           }

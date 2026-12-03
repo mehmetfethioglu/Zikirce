@@ -280,6 +280,50 @@ void main() {
       );
       expect(fallback, isNull);
     });
+
+    test('claimNickname accepts available name on 200 and rejects duplicate on 409 without mutating local identity',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final mockClient = MockClient((req) async {
+        expect(req.url.path, '/v1/profile/nickname');
+        final body = jsonDecode(req.body) as Map<String, dynamic>;
+        if (body['nickname'] == 'mehmetfethioglu') {
+          return http.Response(
+            jsonEncode({
+              'error': {
+                'code': 'NICKNAME_TAKEN',
+                'message': 'Bu kullanıcı adı başka bir oyuncu tarafından kullanılıyor.',
+              },
+            }),
+            409,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({'status': 'ok', 'nickname': body['nickname']}),
+          200,
+        );
+      });
+      addTearDown(mockClient.close);
+
+      final service = HttpCloudSyncService(
+        sharedPreferences: prefs,
+        httpClient: mockClient,
+        cloudConfig: testConfig,
+      );
+      final okClaim = await service.claimNickname('Fethullah');
+      expect(okClaim.ok, isTrue);
+      expect(okClaim.isTaken, isFalse);
+      expect(service.identity.nickname, 'Fethullah');
+
+      final dupClaim = await service.claimNickname('mehmetfethioglu');
+      expect(dupClaim.ok, isFalse);
+      expect(dupClaim.isTaken, isTrue);
+      expect(dupClaim.message, contains('kullanılıyor'));
+      expect(service.identity.nickname, 'Fethullah');
+    });
   });
 
   group('HttpCloudAccountService (Recovery Code & OAuth)', () {

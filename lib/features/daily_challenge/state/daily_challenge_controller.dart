@@ -19,15 +19,11 @@ final dailyChallengeControllerProvider = StateNotifierProvider.autoDispose<
   final dict = ref.watch(dictionaryRepositoryProvider);
   final gen = ref.watch(dailyChallengeGeneratorProvider);
   final ledger = ref.watch(dailySessionLedgerProvider);
+  final corpusKeys = DailyChallengeScoring.collectCorpusKeys(ref.watch(levelRepositoryProvider).levels);
   final progress = ref.read(progressControllerProvider).progress;
   final dateKey = TurkishText.dateKey(now);
   final sessionIndex = ledger.sessionsCompletedToday(dateKey);
-  final questions = gen.generateForDate(
-    now,
-    dict,
-    sessionIndex: sessionIndex,
-    excludeKeys: ledger.seenWordKeysToday(dateKey),
-  );
+  final questions = gen.generateForDate(now, dict, sessionIndex: sessionIndex, excludeKeys: ledger.seenWordKeysToday(dateKey), preferredKeys: corpusKeys);
 
   return DailyChallengeController(
     parentRef: ref,
@@ -57,26 +53,10 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
         _sound = soundService,
         _voice = voiceService,
         super(
-          DailyChallengeState(
+          DailyChallengeState.initial(
             dateKey: dateKey,
             questions: questions,
-            statuses: List<LetterNodeStatus>.unmodifiable([
-              LetterNodeStatus.active,
-              for (var i = 1; i < questions.length; i++)
-                LetterNodeStatus.upcoming,
-            ]),
-            activeIndex: 0,
-            lap: 1,
-            remainingSeconds: lapOneSeconds,
             maxSeconds: lapOneSeconds,
-            isRevealing: false,
-            revealedAnswerDisplay: null,
-            revealedMeaning: null,
-            revealedWasCorrect: null,
-            combo: 0,
-            bestCombo: 0,
-            isFinished: false,
-            earnedCoins: 0,
             alreadyCompletedToday: alreadyCompletedToday,
             sessionNumber: sessionNumber,
           ),
@@ -190,9 +170,10 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
 
     final nextCombo = isCorrect ? state.combo + 1 : 0;
     _playSound(isCorrect ? (nextCombo >= 3 ? GameSound.bonus : GameSound.found) : GameSound.invalid);
-    if (isCorrect && _voiceAutoOn) {
+    final waitWordAudio = isCorrect && _voiceAutoOn && _voice is! NoopVoiceNarrationService && enableTimers;
+    if (isCorrect && _voiceAutoOn && !waitWordAudio) {
       unawaited(_voice.playClip(current.target.key, VoiceClipKind.word));
-    } else {
+    } else if (!waitWordAudio) {
       unawaited(_voice.stop());
     }
 
@@ -206,7 +187,20 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
       combo: nextCombo,
       bestCombo: max(state.bestCombo, nextCombo),
     );
-    _scheduleAdvance();
+    if (waitWordAudio) {
+      unawaited(_advanceAfterWordNarration(epoch: _questionEpoch, wordKey: current.target.key));
+    } else {
+      _scheduleAdvance();
+    }
+  }
+
+  Future<void> _advanceAfterWordNarration({required int epoch, required String wordKey}) async {
+    await Future.wait([
+      Future<void>.delayed(const Duration(milliseconds: 700)),
+      _voice.playClip(wordKey, VoiceClipKind.word, waitComplete: true).timeout(const Duration(milliseconds: 3500), onTimeout: () {}),
+    ]);
+    if (!mounted || state.isFinished || epoch != _questionEpoch) return;
+    _advanceFrom(List<LetterNodeStatus>.from(state.statuses), currentIndex: state.activeIndex);
   }
 
   void passQuestion() {
@@ -233,6 +227,8 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
 
   void _handleTimeout() {
     if (state.isFinished || state.isRevealing) return;
+    _questionEpoch += 1;
+    unawaited(_voice.stop());
     final current = state.activeQuestion;
     final updatedStatuses = List<LetterNodeStatus>.from(state.statuses);
     updatedStatuses[state.activeIndex] = LetterNodeStatus.wrong;
@@ -241,6 +237,7 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
     state = state.copyWith(
       statuses: List<LetterNodeStatus>.unmodifiable(updatedStatuses),
       isRevealing: true,
+      isNarratingClue: false,
       revealedAnswerDisplay: current.target.display,
       revealedMeaning: current.target.clue,
       revealedWasCorrect: false,

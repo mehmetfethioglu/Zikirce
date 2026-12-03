@@ -4,12 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:lugat/core/providers/core_providers.dart';
 import 'package:lugat/core/services/sound_service.dart';
 import 'package:lugat/core/theme/app_theme.dart';
+import 'package:lugat/data/models/cloud_models.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
 import 'package:lugat/data/models/player_progress.dart';
 import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/data/repositories/progress_repository.dart';
+import 'package:lugat/data/services/cloud_account_service.dart';
 import 'package:lugat/data/services/cloud_sync_service.dart';
 import 'package:lugat/features/lobby/presentation/screens/home_lobby_screen.dart';
 import 'package:lugat/features/monetization/services/cuhela_monetization_service.dart';
@@ -75,6 +77,41 @@ class _TestLevelRepo implements LevelRepository {
   PuzzleLevel getLevel(int id) => _levels.first;
   @override
   List<PuzzleLevel> get levels => _levels;
+}
+
+class _FakeOnboardingAccountService implements CloudAccountService {
+  _FakeOnboardingAccountService(this.nextResult);
+
+  final CloudAuthResult nextResult;
+
+  @override
+  CloudAccountStatus get cachedStatus => const CloudAccountStatus();
+
+  @override
+  Future<CloudAccountStatus> fetchAccountStatus() async => cachedStatus;
+
+  @override
+  Future<RecoveryCodeResult> generateRecoveryCode(
+    PlayerProgress localProgress,
+  ) async =>
+      const RecoveryCodeResult();
+
+  @override
+  Future<CloudAuthResult> linkOrRestoreWithOAuth(
+    AuthProviderType provider,
+    PlayerProgress localProgress,
+  ) async =>
+      nextResult;
+
+  @override
+  Future<CloudAuthResult> restoreWithRecoveryCode(String rawCode) async =>
+      nextResult;
+
+  @override
+  bool supportsOAuthProvider(AuthProviderType provider) => true;
+
+  @override
+  Future<bool> unlinkProvider(AuthProviderType provider) async => true;
 }
 
 class _TestDictRepo implements DictionaryRepository {
@@ -265,6 +302,130 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Ayarlar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Onboarding offers Google & Apple sign-in and auto-restores existing cloud backup cleanly on 360x640',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(() {
+        tester.view.resetPhysicalSize();
+        tester.view.resetDevicePixelRatio();
+      });
+
+      final restoredJson = PlayerProgress.initial()
+          .copyWith(coins: 890, streakDays: 5)
+          .toJson();
+      final accountSvc = _FakeOnboardingAccountService(
+        CloudAuthResult(
+          status: CloudAuthActionStatus.restored,
+          provider: AuthProviderType.google,
+          restoredNickname: 'mehmetfethioglu',
+          restoredProgressJson: restoredJson,
+        ),
+      );
+
+      late ProviderContainer container;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            soundServiceProvider.overrideWithValue(const NoopSoundService()),
+            cloudSyncServiceProvider.overrideWithValue(const NoopCloudSyncService()),
+            cloudAccountServiceProvider.overrideWithValue(accountSvc),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              container = ProviderScope.containerOf(context);
+              return MaterialApp(
+                theme: AppTheme.light(),
+                home: const WelcomeOnboardingScreen(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('onboarding_skip_button')));
+      await tester.pumpAndSettle();
+
+      final googleBtn = find.byKey(const Key('onboarding_google_signin_button'));
+      final appleBtn = find.byKey(const Key('onboarding_apple_signin_button'));
+      expect(googleBtn, findsOneWidget);
+      expect(appleBtn, findsOneWidget);
+
+      await tester.ensureVisible(googleBtn);
+      await tester.tap(googleBtn);
+      await tester.pumpAndSettle();
+
+      final progress = container.read(progressControllerProvider).progress;
+      expect(progress.hasSeenOnboarding, isTrue);
+      expect(progress.coins, 890);
+      expect(progress.streakDays, 5);
+      expect(container.read(playerNicknameProvider), 'mehmetfethioglu');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'Onboarding links Apple account when no backup exists and lets new user finish with nickname',
+    (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+
+      final accountSvc = _FakeOnboardingAccountService(
+        const CloudAuthResult(
+          status: CloudAuthActionStatus.linked,
+          provider: AuthProviderType.apple,
+        ),
+      );
+
+      late ProviderContainer container;
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            sharedPreferencesProvider.overrideWithValue(prefs),
+            soundServiceProvider.overrideWithValue(const NoopSoundService()),
+            cloudSyncServiceProvider.overrideWithValue(const NoopCloudSyncService()),
+            cloudAccountServiceProvider.overrideWithValue(accountSvc),
+          ],
+          child: Consumer(
+            builder: (context, ref, _) {
+              container = ProviderScope.containerOf(context);
+              return MaterialApp(
+                theme: AppTheme.light(),
+                home: const WelcomeOnboardingScreen(),
+              );
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('onboarding_skip_button')));
+      await tester.pumpAndSettle();
+
+      final appleBtn = find.byKey(const Key('onboarding_apple_signin_button'));
+      await tester.ensureVisible(appleBtn);
+      await tester.tap(appleBtn);
+      await tester.pumpAndSettle();
+
+      expect(find.text('Apple hesabı bağlandı ✓'), findsOneWidget);
+      expect(container.read(progressControllerProvider).progress.hasSeenOnboarding, isFalse);
+
+      await tester.enterText(find.byType(TextField), 'YeniOkur');
+      await tester.tap(find.text('Oyuna Başla'));
+      await tester.pumpAndSettle();
+
+      expect(container.read(progressControllerProvider).progress.hasSeenOnboarding, isTrue);
+      expect(container.read(playerNicknameProvider), 'YeniOkur');
       expect(tester.takeException(), isNull);
     },
   );

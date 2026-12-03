@@ -199,6 +199,10 @@ class _FakeRemoteLeaderboardCloud implements CloudSyncService {
 
   @override
   Future<CloudIdentity> updateNickname(String nickname) async => identity;
+
+  @override
+  Future<NicknameClaimResult> claimNickname(String nickname) async =>
+      NicknameClaimResult(ok: true, nickname: nickname.trim());
 }
 
 void main() {

@@ -14,6 +14,7 @@ class DailyChallengeGenerator {
     DictionaryRepository dictionary, {
     int sessionIndex = 0,
     Set<String> excludeKeys = const <String>{},
+    Set<String> preferredKeys = const <String>{},
   }) {
     final daySeed = date.year * 10000 + date.month * 100 + date.day;
     final seed = sessionIndex <= 0
@@ -37,12 +38,19 @@ class DailyChallengeGenerator {
         throw StateError('No dictionary entries available for letter $letter');
       }
 
-      final unseenPool = excludeKeys.isEmpty
+      final preferredPool = preferredKeys.isEmpty
           ? targetPool
           : targetPool
+              .where((e) => preferredKeys.contains(e.key))
+              .toList(growable: false);
+      final basePool = preferredPool.isNotEmpty ? preferredPool : targetPool;
+
+      final unseenPool = excludeKeys.isEmpty
+          ? basePool
+          : basePool
               .where((e) => !excludeKeys.contains(e.key))
               .toList(growable: false);
-      final selectionPool = unseenPool.isNotEmpty ? unseenPool : targetPool;
+      final selectionPool = unseenPool.isNotEmpty ? unseenPool : basePool;
 
       final target = selectionPool[rng.nextInt(selectionPool.length)];
       final distractors = _pickSameLetterDistractors(

@@ -16,6 +16,7 @@ abstract interface class CloudSyncService {
   Map<String, String> buildAuthHeaders();
   Future<void> replaceIdentity(CloudIdentity next, {int? syncedUpdatedAtMs});
   Future<CloudIdentity> updateNickname(String nickname);
+  Future<NicknameClaimResult> claimNickname(String nickname);
   Future<CloudSyncResult> syncProgress(PlayerProgress localProgress);
   Future<DailyLeaderboardSummary?> submitAndFetchDailyLeaderboard({
     required String dateKey,
@@ -61,6 +62,12 @@ class NoopCloudSyncService implements CloudSyncService {
         secretToken: _stubIdentity.secretToken,
         nickname: nickname.trim().isEmpty ? 'Okur' : nickname.trim(),
       );
+
+  @override
+  Future<NicknameClaimResult> claimNickname(String nickname) async {
+    final safe = nickname.trim().isEmpty ? 'Okur' : nickname.trim();
+    return NicknameClaimResult(ok: true, nickname: safe);
+  }
 
   @override
   Future<CloudSyncResult> syncProgress(PlayerProgress localProgress) async {
@@ -184,6 +191,67 @@ class HttpCloudSyncService implements CloudSyncService {
       nickname: safe,
     );
     return _cachedIdentity!;
+  }
+
+  @override
+  Future<NicknameClaimResult> claimNickname(String nickname) async {
+    final cleaned = nickname.trim();
+    final safe = cleaned.isEmpty
+        ? 'Okur'
+        : (cleaned.length > 24 ? cleaned.substring(0, 24) : cleaned);
+
+    if (!_config.isEnabled) {
+      final updated = await updateNickname(safe);
+      return NicknameClaimResult(ok: true, nickname: updated.nickname);
+    }
+
+    try {
+      final uri = Uri.parse('${_config.apiBaseUrl}/v1/profile/nickname');
+      final resp = await _client
+          .post(
+            uri,
+            headers: buildAuthHeaders(),
+            body: jsonEncode({'nickname': safe}),
+          )
+          .timeout(_config.requestTimeout);
+
+      if (resp.statusCode == 409) {
+        String? serverMsg;
+        try {
+          final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
+          final errObj = parsed['error'];
+          serverMsg = (errObj is Map<String, dynamic>
+                  ? errObj['message'] as String?
+                  : null) ??
+              parsed['message'] as String?;
+        } catch (_) {}
+        return NicknameClaimResult(
+          ok: false,
+          nickname: identity.nickname,
+          isTaken: true,
+          message: serverMsg ??
+              'Bu kullanıcı adı başka bir oyuncu tarafından kullanılıyor.',
+        );
+      }
+
+      if (resp.statusCode == 200) {
+        String accepted = safe;
+        try {
+          final parsed = jsonDecode(resp.body) as Map<String, dynamic>;
+          final serverNick = parsed['nickname'] as String?;
+          if (serverNick != null && serverNick.trim().isNotEmpty) {
+            accepted = serverNick.trim();
+          }
+        } catch (_) {}
+        final updated = await updateNickname(accepted);
+        return NicknameClaimResult(ok: true, nickname: updated.nickname);
+      }
+    } on Exception catch (error) {
+      debugPrint('Nickname claim offline fallback: $error');
+    }
+
+    final updated = await updateNickname(safe);
+    return NicknameClaimResult(ok: true, nickname: updated.nickname);
   }
 
   @override

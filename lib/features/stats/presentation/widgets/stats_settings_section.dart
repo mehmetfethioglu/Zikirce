@@ -101,12 +101,23 @@ class StatsSettingsSection extends ConsumerWidget {
     if (nextName == null || nextName.trim().length < 2 || !context.mounted) {
       return;
     }
-    final updated =
-        await ref.read(cloudSyncServiceProvider).updateNickname(nextName);
-    ref.read(playerNicknameProvider.notifier).state = updated.nickname;
+    final claim =
+        await ref.read(cloudSyncServiceProvider).claimNickname(nextName);
     if (!context.mounted) return;
+    if (!claim.ok && claim.isTaken) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            claim.message ??
+                'Bu kullanıcı adı başka bir oyuncu tarafından kullanılıyor.',
+          ),
+        ),
+      );
+      return;
+    }
+    ref.read(playerNicknameProvider.notifier).state = claim.nickname;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Oyuncu adı güncellendi: ${updated.nickname}')),
+      SnackBar(content: Text('Oyuncu adı güncellendi: ${claim.nickname}')),
     );
   }
 }

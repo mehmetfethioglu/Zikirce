@@ -1,10 +1,10 @@
 import { verifyPlayerSession } from '../auth/session';
+import { resolveUniqueNickname } from './nickname';
 import {
   errorResponse,
   extractAuthHeaders,
   jsonResponse,
   logInfo,
-  sanitizeNickname,
   sha256Hex,
 } from '../utils';
 
@@ -83,7 +83,7 @@ export async function handlePutSync(
     });
   }
 
-  const nickname = sanitizeNickname(parsed.nickname);
+  const nickname = await resolveUniqueNickname(env.DB, parsed.nickname, auth.playerId);
   const progressJson = JSON.stringify(parsed.progress);
   const nowMs = Date.now();
 
