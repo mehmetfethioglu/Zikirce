@@ -65,7 +65,7 @@ class LeaderboardRankRow extends StatelessWidget {
           const SizedBox(width: 8),
           _RowScoreColumn(
             scoreText: '${entry.score}$scoreSuffix',
-            elapsedMs: entry.elapsedMs,
+            totalScore: entry.totalScore,
             isCurrent: entry.isCurrentPlayer,
             palette: palette,
           ),
@@ -135,13 +135,13 @@ class _RowIdentityColumn extends StatelessWidget {
 class _RowScoreColumn extends StatelessWidget {
   const _RowScoreColumn({
     required this.scoreText,
-    required this.elapsedMs,
+    required this.totalScore,
     required this.isCurrent,
     required this.palette,
   });
 
   final String scoreText;
-  final int? elapsedMs;
+  final int? totalScore;
   final bool isCurrent;
   final AppPalette palette;
 
@@ -158,9 +158,9 @@ class _RowScoreColumn extends StatelessWidget {
             color: isCurrent ? palette.accent : palette.ink,
           ),
         ),
-        if (elapsedMs != null)
+        if (totalScore != null)
           Text(
-            '${(elapsedMs! / 1000).round()}sn',
+            '$totalScore Puan',
             style: TextStyle(fontSize: 10, color: palette.inkMuted),
           ),
       ],

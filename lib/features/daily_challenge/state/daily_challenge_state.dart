@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models/daily_challenge_models.dart';
+import '../data/daily_session_ledger.dart';
 
 enum LetterNodeStatus { upcoming, active, correct, passed, wrong }
 
@@ -23,7 +24,11 @@ class DailyChallengeState {
     required this.isFinished,
     required this.earnedCoins,
     required this.alreadyCompletedToday,
+    this.isNarratingClue = false,
     this.elapsedMs = 0,
+    this.sessionNumber = 1,
+    this.earnedPoints = 0,
+    this.todayTotalPoints = 0,
   });
 
   final String dateKey;
@@ -42,7 +47,11 @@ class DailyChallengeState {
   final bool isFinished;
   final int earnedCoins;
   final bool alreadyCompletedToday;
+  final bool isNarratingClue;
   final int elapsedMs;
+  final int sessionNumber;
+  final int earnedPoints;
+  final int todayTotalPoints;
 
   DailyQuestionItem get activeQuestion => questions[activeIndex];
 
@@ -54,6 +63,18 @@ class DailyChallengeState {
 
   int get wrongCount =>
       statuses.where((s) => s == LetterNodeStatus.wrong).length;
+
+  int get resolvedCount => statuses
+      .where(
+        (s) => s == LetterNodeStatus.correct || s == LetterNodeStatus.wrong,
+      )
+      .length;
+
+  int get livePoints => DailyChallengeScoring.livePoints(
+        resolvedCount: resolvedCount,
+        correctCount: correctCount,
+        bestCombo: bestCombo,
+      );
 
   String get rankTitle {
     final score = correctCount;
@@ -78,7 +99,10 @@ class DailyChallengeState {
     int? bestCombo,
     bool? isFinished,
     int? earnedCoins,
+    bool? isNarratingClue,
     int? elapsedMs,
+    int? earnedPoints,
+    int? todayTotalPoints,
   }) {
     return DailyChallengeState(
       dateKey: dateKey,
@@ -101,7 +125,11 @@ class DailyChallengeState {
       isFinished: isFinished ?? this.isFinished,
       earnedCoins: earnedCoins ?? this.earnedCoins,
       alreadyCompletedToday: alreadyCompletedToday,
+      isNarratingClue: isNarratingClue ?? this.isNarratingClue,
       elapsedMs: elapsedMs ?? this.elapsedMs,
+      sessionNumber: sessionNumber,
+      earnedPoints: earnedPoints ?? this.earnedPoints,
+      todayTotalPoints: todayTotalPoints ?? this.todayTotalPoints,
     );
   }
 }

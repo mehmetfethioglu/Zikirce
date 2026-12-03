@@ -5,11 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/sound_service.dart';
-import '../../../core/utils/streak_calculator.dart';
+import '../../../core/services/voice_narration_service.dart';
 import '../../../core/utils/turkish_text.dart';
 import '../../../data/models/daily_challenge_models.dart';
 import '../../../data/models/dictionary_entry.dart';
 import '../../progress/state/progress_controller.dart';
+import '../data/daily_session_ledger.dart';
 import 'daily_challenge_state.dart';
 
 final dailyChallengeControllerProvider = StateNotifierProvider.autoDispose<
@@ -17,20 +18,29 @@ final dailyChallengeControllerProvider = StateNotifierProvider.autoDispose<
   final now = DateTime.now();
   final dict = ref.watch(dictionaryRepositoryProvider);
   final gen = ref.watch(dailyChallengeGeneratorProvider);
-  final sound = ref.watch(soundServiceProvider);
+  final ledger = ref.watch(dailySessionLedgerProvider);
   final progress = ref.read(progressControllerProvider).progress;
   final dateKey = TurkishText.dateKey(now);
-  final questions = gen.generateForDate(now, dict);
+  final sessionIndex = ledger.sessionsCompletedToday(dateKey);
+  final questions = gen.generateForDate(
+    now,
+    dict,
+    sessionIndex: sessionIndex,
+    excludeKeys: ledger.seenWordKeysToday(dateKey),
+  );
 
-    return DailyChallengeController(
-      parentRef: ref,
-      dateKey: dateKey,
-      questions: questions,
-      alreadyCompletedToday: progress.completedDailyDates.contains(dateKey),
-      soundService: sound,
-      enableTimers: true,
-    );
-  });
+  return DailyChallengeController(
+    parentRef: ref,
+    dateKey: dateKey,
+    questions: questions,
+    alreadyCompletedToday: progress.completedDailyDates.contains(dateKey),
+    sessionNumber: sessionIndex + 1,
+    ledger: ledger,
+    soundService: ref.watch(soundServiceProvider),
+    voiceService: ref.watch(voiceNarrationServiceProvider),
+    enableTimers: true,
+  );
+});
 
 class DailyChallengeController extends StateNotifier<DailyChallengeState> {
   DailyChallengeController({
@@ -38,10 +48,14 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
     required String dateKey,
     required List<DailyQuestionItem> questions,
     required bool alreadyCompletedToday,
+    int sessionNumber = 1,
+    this.ledger,
     SoundService soundService = const NoopSoundService(),
+    VoiceNarrationService voiceService = const NoopVoiceNarrationService(),
     this.enableTimers = true,
   })  : _ref = parentRef,
         _sound = soundService,
+        _voice = voiceService,
         super(
           DailyChallengeState(
             dateKey: dateKey,
@@ -64,29 +78,60 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
             isFinished: false,
             earnedCoins: 0,
             alreadyCompletedToday: alreadyCompletedToday,
+            sessionNumber: sessionNumber,
           ),
         ) {
     _startedAtMs = DateTime.now().millisecondsSinceEpoch;
     _startTickTimer();
     _syncBgm();
+    unawaited(_voice.prefetchWords(questions.map((q) => q.target.key)));
+    _beginQuestionNarration();
   }
 
   static const double lapOneSeconds = 12.0;
   static const double lapTwoSeconds = 8.0;
 
   final Ref _ref;
+  final DailySessionLedger? ledger;
   final SoundService _sound;
+  final VoiceNarrationService _voice;
   final bool enableTimers;
 
   late final int _startedAtMs;
   Timer? _tickTimer;
   Timer? _revealTimer;
   int? _lastTickSecond;
+  int _questionEpoch = 0;
+
+  bool get _voiceAutoOn {
+    final p = _ref.read(progressControllerProvider).progress;
+    return p.soundEnabled && p.voiceNarrationEnabled;
+  }
+
+  void _beginQuestionNarration() {
+    _questionEpoch += 1;
+    if (!_voiceAutoOn || _voice is NoopVoiceNarrationService || state.isFinished) {
+      if (state.isNarratingClue) state = state.copyWith(isNarratingClue: false);
+      return;
+    }
+    final epoch = _questionEpoch;
+    final key = state.activeQuestion.target.key;
+    state = state.copyWith(isNarratingClue: true);
+    unawaited(
+      _voice.playClip(key, VoiceClipKind.meaning, waitComplete: true).whenComplete(() {
+        if (mounted && epoch == _questionEpoch && !state.isFinished && !state.isRevealing && state.isNarratingClue) {
+          state = state.copyWith(isNarratingClue: false);
+        }
+      }),
+    );
+  }
 
   @override
   void dispose() {
+    _questionEpoch += 1;
     _cancelTimers();
     unawaited(_sound.setBgmMood(BgmMood.none));
+    unawaited(_voice.stop());
     super.dispose();
   }
 
@@ -117,7 +162,7 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
     if (!enableTimers) return;
     _tickTimer?.cancel();
     _tickTimer = Timer.periodic(const Duration(milliseconds: 100), (_) {
-      if (!mounted || state.isFinished || state.isRevealing) return;
+      if (!mounted || state.isFinished || state.isRevealing || state.isNarratingClue) return;
       final next = max(0.0, state.remainingSeconds - 0.1);
       if (next <= 3.0 && next > 0.0) {
         final sec = next.ceil();
@@ -135,6 +180,7 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
 
   void selectOption(DictionaryEntry chosen) {
     if (state.isFinished || state.isRevealing) return;
+    _questionEpoch += 1;
     final current = state.activeQuestion;
     final isCorrect = chosen.key == current.target.key;
 
@@ -143,15 +189,17 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
         isCorrect ? LetterNodeStatus.correct : LetterNodeStatus.wrong;
 
     final nextCombo = isCorrect ? state.combo + 1 : 0;
-    _playSound(
-      isCorrect
-          ? (nextCombo >= 3 ? GameSound.bonus : GameSound.found)
-          : GameSound.invalid,
-    );
+    _playSound(isCorrect ? (nextCombo >= 3 ? GameSound.bonus : GameSound.found) : GameSound.invalid);
+    if (isCorrect && _voiceAutoOn) {
+      unawaited(_voice.playClip(current.target.key, VoiceClipKind.word));
+    } else {
+      unawaited(_voice.stop());
+    }
 
     state = state.copyWith(
       statuses: List<LetterNodeStatus>.unmodifiable(updatedStatuses),
       isRevealing: true,
+      isNarratingClue: false,
       revealedAnswerDisplay: current.target.display,
       revealedMeaning: current.target.clue,
       revealedWasCorrect: isCorrect,
@@ -163,6 +211,8 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
 
   void passQuestion() {
     if (state.isFinished || state.isRevealing) return;
+    _questionEpoch += 1;
+    unawaited(_voice.stop());
     final updatedStatuses = List<LetterNodeStatus>.from(state.statuses);
 
     // On lap 2, if no other passed question remains, passing closes it as wrong
@@ -233,9 +283,11 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
             remainingSeconds: lapOneSeconds,
             maxSeconds: lapOneSeconds,
             isRevealing: false,
+            isNarratingClue: false,
             clearReveal: true,
           );
           _syncBgm();
+          _beginQuestionNarration();
           return;
         }
       }
@@ -250,9 +302,11 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
           remainingSeconds: lapTwoSeconds,
           maxSeconds: lapTwoSeconds,
           isRevealing: false,
+          isNarratingClue: false,
           clearReveal: true,
         );
         _syncBgm();
+        _beginQuestionNarration();
         return;
       }
       unawaited(_finishChallenge(statuses));
@@ -270,9 +324,11 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
           remainingSeconds: lapTwoSeconds,
           maxSeconds: lapTwoSeconds,
           isRevealing: false,
+          isNarratingClue: false,
           clearReveal: true,
         );
         _syncBgm();
+        _beginQuestionNarration();
         return;
       }
     }
@@ -281,13 +337,29 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
   }
 
   Future<void> _finishChallenge(List<LetterNodeStatus> finalStatuses) async {
+    _questionEpoch += 1;
     _cancelTimers();
     unawaited(_sound.setBgmMood(BgmMood.none));
+    unawaited(_voice.stop());
     final correctCount =
         finalStatuses.where((s) => s == LetterNodeStatus.correct).length;
     final earnedCoins = (correctCount * 4) +
         (state.alreadyCompletedToday ? 5 : 30) +
         (correctCount == 27 ? 60 : 0);
+    final earnedPoints = DailyChallengeScoring.finalPoints(
+      correctCount: correctCount,
+      totalQuestions: state.questions.length,
+      bestCombo: state.bestCombo,
+    );
+    var todayTotalPoints = earnedPoints;
+    if (ledger != null) {
+      final recorded = await ledger!.recordCompletedSession(
+        dateKey: state.dateKey,
+        earnedPoints: earnedPoints,
+        questionKeys: state.questions.map((q) => q.target.key),
+      );
+      todayTotalPoints = recorded.todayPoints;
+    }
 
     final elapsedMs =
         (DateTime.now().millisecondsSinceEpoch - _startedAtMs).clamp(0, 3600000);
@@ -299,49 +371,23 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
       isFinished: true,
       earnedCoins: earnedCoins,
       elapsedMs: elapsedMs,
+      earnedPoints: earnedPoints,
+      todayTotalPoints: todayTotalPoints,
     );
 
     final progress = _ref.read(progressControllerProvider).progress;
-    final alreadyDone = progress.completedDailyDates.contains(state.dateKey);
-    var streak = progress.streakDays;
-    var freezes = progress.streakFreezeCount;
-    var lastDate = progress.lastDailyDate;
-    if (!alreadyDone) {
-      final next = StreakCalculator.computeNext(
-        lastDateStr: progress.lastDailyDate,
-        todayStr: state.dateKey,
-        currentStreak: progress.streakDays,
-        freezeCount: progress.streakFreezeCount,
-      );
-      streak = next.$1;
-      freezes = next.$2;
-      lastDate = state.dateKey;
-    }
-
     final correctKeys = <String>{
       for (var i = 0; i < finalStatuses.length; i++)
         if (finalStatuses[i] == LetterNodeStatus.correct)
           state.questions[i].target.key,
     };
-    final prevScore = progress.dailyChallengeScores[state.dateKey] ?? 0;
-    final updatedScores = Map<String, int>.from(progress.dailyChallengeScores)
-      ..[state.dateKey] = max(prevScore, correctCount);
-
-    final nextMastery = Map<String, int>.from(progress.wordMastery);
-    for (final k in correctKeys) {
-      nextMastery[k] = min(3, max(nextMastery[k] ?? 0, 2));
-    }
-
-    final updated = progress.copyWith(
-      coins: progress.coins + earnedCoins,
-      completedDailyDates: {...progress.completedDailyDates, state.dateKey},
-      streakDays: streak,
-      streakFreezeCount: freezes,
-      lastDailyDate: lastDate,
-      discoveredWords: {...progress.discoveredWords, ...correctKeys},
-      wordMastery: Map<String, int>.unmodifiable(nextMastery),
-      bestCombo: max(progress.bestCombo, state.bestCombo),
-      dailyChallengeScores: Map<String, int>.unmodifiable(updatedScores),
+    final updated = DailyChallengeScoring.applyCompletionToProgress(
+      progress: progress,
+      dateKey: state.dateKey,
+      earnedCoins: earnedCoins,
+      correctCount: correctCount,
+      bestCombo: state.bestCombo,
+      correctKeys: correctKeys,
     );
     await _ref.read(progressControllerProvider.notifier).applyExternalProgress(updated);
   }

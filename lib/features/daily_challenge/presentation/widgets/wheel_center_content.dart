@@ -50,18 +50,18 @@ class _FinishedCenter extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         Text(
-          '${state.correctCount} / 27',
+          '+${state.earnedPoints} P',
           style: TextStyle(
             fontFamily: AppTheme.serifFamily,
-            fontSize: compact ? 24 : 28,
+            fontSize: compact ? 22 : 26,
             fontWeight: FontWeight.w800,
             color: palette.ink,
           ),
         ),
         Text(
-          state.rankTitle,
+          'Puan • ${state.rankTitle}',
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             fontWeight: FontWeight.w700,
             color: palette.accent,
           ),
@@ -188,7 +188,9 @@ class _QuestionCenter extends StatelessWidget {
           ),
         ),
         Text(
-          '${state.activeIndex + 1} / 27  •  ${state.remainingSeconds.ceil()}s',
+          state.isNarratingClue
+              ? '${state.activeIndex + 1} / 27  •  Dinle...'
+              : '${state.activeIndex + 1} / 27  •  ${state.remainingSeconds.ceil()}s',
           style: TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w700,

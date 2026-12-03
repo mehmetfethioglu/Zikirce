@@ -46,6 +46,7 @@ class DailyChallengeSummaryView extends ConsumerWidget {
               ),
               const SizedBox(height: 14),
               _RewardRow(
+                earnedPoints: state.earnedPoints,
                 earnedCoins: state.earnedCoins,
                 streakDays: progress.streakDays,
                 onShare: () => _shareResult(state),
@@ -53,14 +54,16 @@ class DailyChallengeSummaryView extends ConsumerWidget {
               const SizedBox(height: 12),
               DailyLeaderboardCard(
                 dateKey: state.dateKey,
-                score: state.correctCount,
+                score: state.todayTotalPoints > 0
+                    ? state.todayTotalPoints
+                    : state.earnedPoints,
                 elapsedMs: state.elapsedMs,
               ),
               const SizedBox(height: 18),
               Text(
                 missed.isEmpty
-                    ? 'Tebrikler! 27 sorunun tamamını doğru bildin.'
-                    : 'Gözden Geçir (${missed.length} kelime)',
+                    ? 'Harika! Bu oturumdaki tüm kelimeleri bildin.'
+                    : 'Yeni Öğrendiğin Kelimeler (${missed.length})',
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.w800,
@@ -93,18 +96,20 @@ class DailyChallengeSummaryView extends ConsumerWidget {
       };
     }).join();
     final msg =
-        'Cühela • 27 Harf, 27 Soru (${s.dateKey})\nSkor: ${s.correctCount}/27 (${s.rankTitle})\n$emojis';
+        'Cühela • 27 Harf, 27 Soru (${s.dateKey})\n+${s.earnedPoints} Puan • ${s.rankTitle} (Oturum #${s.sessionNumber})\n$emojis';
     await SharePlus.instance.share(ShareParams(text: msg));
   }
 }
 
 class _RewardRow extends StatelessWidget {
   const _RewardRow({
+    required this.earnedPoints,
     required this.earnedCoins,
     required this.streakDays,
     required this.onShare,
   });
 
+  final int earnedPoints;
   final int earnedCoins;
   final int streakDays;
   final VoidCallback onShare;
@@ -116,31 +121,7 @@ class _RewardRow extends StatelessWidget {
       children: [
         Expanded(
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: palette.warmSoft,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(Icons.toll_rounded, size: 17, color: palette.warm),
-                const SizedBox(width: 5),
-                Text(
-                  '+$earnedCoins Akçe',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: palette.warm,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
             decoration: BoxDecoration(
               color: palette.accentSoft,
               borderRadius: BorderRadius.circular(14),
@@ -148,21 +129,78 @@ class _RewardRow extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.local_fire_department_rounded,
-                    size: 17, color: palette.accent),
-                const SizedBox(width: 5),
-                Text(
-                  '$streakDays Gün Seri',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: palette.accent,
+                Icon(Icons.stars_rounded, size: 16, color: palette.accent),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    '+$earnedPoints P',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: palette.accent,
+                    ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+            decoration: BoxDecoration(
+              color: palette.warmSoft,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(Icons.toll_rounded, size: 16, color: palette.warm),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    '+$earnedCoins',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: palette.warm,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(width: 6),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          decoration: BoxDecoration(
+            color: palette.surfaceMuted,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.local_fire_department_rounded,
+                  size: 16, color: palette.coral),
+              const SizedBox(width: 3),
+              Text(
+                '${streakDays}g',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: palette.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 6),
         IconButton.filledTonal(
           onPressed: onShare,
           icon: const Icon(Icons.share_rounded),
@@ -265,8 +303,8 @@ class _SummaryFooterBar extends StatelessWidget {
         children: [
           OutlinedButton.icon(
             onPressed: onReplay,
-            icon: const Icon(Icons.replay_rounded, size: 17),
-            label: const Text('Tekrar Oyna'),
+            icon: const Icon(Icons.add_circle_outline_rounded, size: 17),
+            label: const Text('Yeni Oturum'),
           ),
           const SizedBox(width: 12),
           Expanded(

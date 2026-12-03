@@ -78,7 +78,8 @@ class _WordHuntStageViewState extends ConsumerState<WordHuntStageView>
         ref.watch(progressControllerProvider.select((st) => st.progress));
     final progressCtrl = ref.read(progressControllerProvider.notifier);
 
-    final isUrgent = s.remainingSeconds <= 15 && !s.isTimerPaused;
+    final isUrgent =
+        !s.isUnlimitedTime && s.remainingSeconds <= 15 && !s.isTimerPaused;
     final isComboHot = s.comboCount >= 2 && s.comboSecondsLeft > 0;
 
     return SessionArenaBackdrop(
@@ -100,6 +101,7 @@ class _WordHuntStageViewState extends ConsumerState<WordHuntStageView>
                     remainingSeconds: s.remainingSeconds,
                     isUrgent: isUrgent,
                     isPaused: s.isTimerPaused,
+                    isUnlimitedTime: s.isUnlimitedTime,
                     onTogglePause: widget.controller.togglePause,
                     onExit: widget.onExitRequested,
                   ),
@@ -111,6 +113,14 @@ class _WordHuntStageViewState extends ConsumerState<WordHuntStageView>
                   onPrev: () => widget.controller.cycleSpotlightWord(-1),
                   onNext: () => widget.controller.cycleSpotlightWord(1),
                   onToggleSave: progressCtrl.toggleSavedWord,
+                  onSpeakClue: s.spotlightWord == null
+                      ? null
+                      : () => widget.controller
+                          .speakMeaning(s.spotlightWord!.word),
+                  onSpeakEcho: s.meaningEcho == null
+                      ? null
+                      : () =>
+                          widget.controller.speakWord(s.meaningEcho!.wordKey),
                 ),
                 _PreviewAndPopRow(
                   state: s,
@@ -136,6 +146,7 @@ class _WordHuntStageViewState extends ConsumerState<WordHuntStageView>
                 ),
                 HuntActionDock(
                   quoteCount: s.session.quotes.length,
+                  isUnlimitedTime: s.isUnlimitedTime,
                   onHint: widget.controller.useHintJoker,
                   onTimeBoost: widget.controller.useTimeBoostJoker,
                   onFinishEarly: widget.controller.finishWordHuntEarly,
@@ -145,7 +156,9 @@ class _WordHuntStageViewState extends ConsumerState<WordHuntStageView>
             Positioned.fill(
               child: TensionVignetteOverlay(
                 isUrgent: isUrgent,
-                isCritical: s.remainingSeconds <= 8 && !s.isTimerPaused,
+                isCritical: !s.isUnlimitedTime &&
+                    s.remainingSeconds <= 8 &&
+                    !s.isTimerPaused,
               ),
             ),
             Positioned.fill(
@@ -166,6 +179,8 @@ class _SpotlightClueRow extends StatelessWidget {
     required this.onPrev,
     required this.onNext,
     required this.onToggleSave,
+    this.onSpeakClue,
+    this.onSpeakEcho,
   });
 
   final MultiQuoteSessionState state;
@@ -174,6 +189,8 @@ class _SpotlightClueRow extends StatelessWidget {
   final VoidCallback onPrev;
   final VoidCallback onNext;
   final void Function(String key) onToggleSave;
+  final VoidCallback? onSpeakClue;
+  final VoidCallback? onSpeakEcho;
 
   @override
   Widget build(BuildContext context) {
@@ -200,6 +217,8 @@ class _SpotlightClueRow extends StatelessWidget {
               meaningEcho: autoMeaningEcho ? state.meaningEcho : null,
               savedWords: savedWords,
               onToggleSave: onToggleSave,
+              onSpeakClue: onSpeakClue,
+              onSpeakEcho: onSpeakEcho,
             ),
           ),
           IconButton(

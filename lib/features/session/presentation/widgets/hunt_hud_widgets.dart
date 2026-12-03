@@ -15,6 +15,7 @@ class HuntHudBar extends StatelessWidget {
     required this.remainingSeconds,
     required this.isUrgent,
     required this.isPaused,
+    this.isUnlimitedTime = false,
     required this.onTogglePause,
     required this.onExit,
   });
@@ -27,6 +28,7 @@ class HuntHudBar extends StatelessWidget {
   final int remainingSeconds;
   final bool isUrgent;
   final bool isPaused;
+  final bool isUnlimitedTime;
   final VoidCallback onTogglePause;
   final VoidCallback onExit;
 
@@ -89,7 +91,10 @@ class HuntHudBar extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 6),
-        _TimerGlassPill(label: '$mins:$secs', isUrgent: isUrgent),
+        _TimerGlassPill(
+          label: isUnlimitedTime ? '∞ Süresiz' : '$mins:$secs',
+          isUrgent: !isUnlimitedTime && isUrgent,
+        ),
         const SizedBox(width: 6),
         SessionHeaderOrb(
           onPressed: onTogglePause,
@@ -177,12 +182,14 @@ class HuntActionDock extends StatelessWidget {
   const HuntActionDock({
     super.key,
     required this.quoteCount,
+    this.isUnlimitedTime = false,
     required this.onHint,
     required this.onTimeBoost,
     required this.onFinishEarly,
   });
 
   final int quoteCount;
+  final bool isUnlimitedTime;
   final VoidCallback onHint;
   final VoidCallback onTimeBoost;
   final VoidCallback onFinishEarly;
@@ -213,15 +220,17 @@ class HuntActionDock extends StatelessWidget {
               onPressed: onFinishEarly,
             ),
           ),
-          const SizedBox(width: 10),
-          SessionPowerOrb(
-            onPressed: onTimeBoost,
-            icon: Icons.more_time_rounded,
-            badgeText: '+20s',
-            tooltip: '+20s Süre (25 Akçe)',
-            gradientColors: const [Color(0xFFE7A84E), Color(0xFFD96C2C)],
-            bevelColor: const Color(0xFF8C3B10),
-          ),
+          if (!isUnlimitedTime) ...[
+            const SizedBox(width: 10),
+            SessionPowerOrb(
+              onPressed: onTimeBoost,
+              icon: Icons.more_time_rounded,
+              badgeText: '+20s',
+              tooltip: '+20s Süre (25 Akçe)',
+              gradientColors: const [Color(0xFFE7A84E), Color(0xFFD96C2C)],
+              bevelColor: const Color(0xFF8C3B10),
+            ),
+          ],
         ],
       ),
     );

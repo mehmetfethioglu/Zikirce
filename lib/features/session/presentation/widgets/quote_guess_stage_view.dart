@@ -52,6 +52,8 @@ class QuoteGuessStageView extends StatelessWidget {
                       blank: activeBlank,
                       showClue: state.showCluePeek,
                       onToggleClue: controller.toggleCluePeek,
+                      onSpeakClue: () =>
+                          controller.speakMeaning(activeBlank.wordKey),
                       onSubmitGuess: controller.submitBlankGuess,
                     )
                   else
@@ -172,12 +174,14 @@ class _BlankQuestionSection extends StatelessWidget {
     required this.showClue,
     required this.onToggleClue,
     required this.onSubmitGuess,
+    this.onSpeakClue,
   });
 
   final QuoteBlankQuestion blank;
   final bool showClue;
   final VoidCallback onToggleClue;
   final void Function(String key) onSubmitGuess;
+  final VoidCallback? onSpeakClue;
 
   @override
   Widget build(BuildContext context) {
@@ -188,6 +192,7 @@ class _BlankQuestionSection extends StatelessWidget {
           blank: blank,
           showClue: showClue,
           onToggleClue: onToggleClue,
+          onSpeakClue: onSpeakClue,
         ),
         const SizedBox(height: 14),
         Text(
@@ -227,11 +232,13 @@ class _BlankHintStrip extends StatelessWidget {
     required this.blank,
     required this.showClue,
     required this.onToggleClue,
+    this.onSpeakClue,
   });
 
   final QuoteBlankQuestion blank;
   final bool showClue;
   final VoidCallback onToggleClue;
+  final VoidCallback? onSpeakClue;
 
   @override
   Widget build(BuildContext context) {
@@ -284,13 +291,27 @@ class _BlankHintStrip extends StatelessWidget {
           ),
           if (showClue) ...[
             const SizedBox(height: 6),
-            Text(
-              blank.clue,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontStyle: FontStyle.italic,
-                color: const Color(0xFFF6E2B3).withValues(alpha: 0.88),
-              ),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    blank.clue,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontStyle: FontStyle.italic,
+                      color: const Color(0xFFF6E2B3).withValues(alpha: 0.88),
+                    ),
+                  ),
+                ),
+                if (onSpeakClue != null)
+                  IconButton(
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                    padding: EdgeInsets.zero,
+                    tooltip: 'Anlamı dinle',
+                    onPressed: onSpeakClue,
+                    icon: const Icon(Icons.volume_up_rounded, size: 18, color: Color(0xFFF6E2B3)),
+                  ),
+              ],
             ),
           ],
         ],

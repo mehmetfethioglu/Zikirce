@@ -178,6 +178,7 @@ class _FakeRemoteLeaderboardCloud implements CloudSyncService {
   @override
   Future<DailyLeaderboardSummary?> fetchDailyLeaderboard({
     required String dateKey,
+    String scope = 'daily',
   }) async =>
       summary;
 
@@ -331,11 +332,12 @@ void main() {
       dateKey: '2026-12-01',
       totalPlayers: 4,
       playerRank: 2,
+      playerTotalScore: 880,
       topEntries: [
-        LeaderboardEntry(playerId: 'u1', nickname: 'Zeynep', score: 26, elapsedMs: 39000, rank: 1, isCurrentPlayer: false),
-        LeaderboardEntry(playerId: 'me_1', nickname: 'Mektepli', score: 22, elapsedMs: 45000, rank: 2, isCurrentPlayer: true),
-        LeaderboardEntry(playerId: 'u3', nickname: 'Kerem', score: 20, elapsedMs: 51000, rank: 3, isCurrentPlayer: false),
-        LeaderboardEntry(playerId: 'u4', nickname: 'Salih', score: 17, elapsedMs: 60000, rank: 4, isCurrentPlayer: false),
+        LeaderboardEntry(playerId: 'u1', nickname: 'Zeynep', score: 380, elapsedMs: 39000, rank: 1, isCurrentPlayer: false, totalScore: 1050),
+        LeaderboardEntry(playerId: 'me_1', nickname: 'Mektepli', score: 340, elapsedMs: 45000, rank: 2, isCurrentPlayer: true, totalScore: 880),
+        LeaderboardEntry(playerId: 'u3', nickname: 'Kerem', score: 260, elapsedMs: 51000, rank: 3, isCurrentPlayer: false, totalScore: 700),
+        LeaderboardEntry(playerId: 'u4', nickname: 'Salih', score: 185, elapsedMs: 60000, rank: 4, isCurrentPlayer: false, totalScore: 540),
       ],
     );
 
@@ -359,10 +361,19 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Günün Sıralaması'), findsOneWidget);
+    expect(find.text('Bugün'), findsOneWidget);
+    expect(find.text('Bu Hafta'), findsOneWidget);
+    expect(find.text('Genel'), findsOneWidget);
     expect(find.byType(LeaderboardPodium), findsOneWidget);
     expect(find.text('Zeynep'), findsOneWidget);
     expect(find.text('Salih'), findsOneWidget);
     expect(find.text('#2 / 4'), findsOneWidget);
+    expect(find.text('380 P'), findsOneWidget);
+    expect(find.text('1050 Puan'), findsOneWidget);
+    expect(find.text('540 Puan'), findsOneWidget);
+    expect(find.textContaining('Bir üst sıraya +41 Puan kaldı!'), findsOneWidget);
+    expect(find.textContaining('/27'), findsNothing);
+    expect(find.textContaining('sn'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

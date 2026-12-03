@@ -24,6 +24,7 @@ abstract interface class CloudSyncService {
   });
   Future<DailyLeaderboardSummary?> fetchDailyLeaderboard({
     required String dateKey,
+    String scope = 'daily',
   });
 }
 
@@ -80,6 +81,7 @@ class NoopCloudSyncService implements CloudSyncService {
   @override
   Future<DailyLeaderboardSummary?> fetchDailyLeaderboard({
     required String dateKey,
+    String scope = 'daily',
   }) async =>
       null;
 }
@@ -268,7 +270,7 @@ class HttpCloudSyncService implements CloudSyncService {
       final uri = Uri.parse('${_config.apiBaseUrl}/v1/daily/score');
       final body = jsonEncode({
         'dateKey': dateKey,
-        'score': score.clamp(0, 27),
+        'score': score.clamp(0, 100000),
         'elapsedMs': elapsedMs.clamp(0, 3600000),
         'nickname': id.nickname,
       });
@@ -287,14 +289,18 @@ class HttpCloudSyncService implements CloudSyncService {
   @override
   Future<DailyLeaderboardSummary?> fetchDailyLeaderboard({
     required String dateKey,
+    String scope = 'daily',
   }) async {
     if (!_config.isEnabled) return null;
     try {
       final id = identity;
+      final scopeParam =
+          scope == 'daily' ? '' : '&scope=${Uri.encodeQueryComponent(scope)}';
       final uri = Uri.parse(
         '${_config.apiBaseUrl}/v1/daily/leaderboard'
         '?date=${Uri.encodeQueryComponent(dateKey)}'
-        '&playerId=${Uri.encodeQueryComponent(id.playerId)}',
+        '&playerId=${Uri.encodeQueryComponent(id.playerId)}'
+        '$scopeParam',
       );
       final resp = await _client.get(uri).timeout(_config.requestTimeout);
       if (resp.statusCode != 200) return null;

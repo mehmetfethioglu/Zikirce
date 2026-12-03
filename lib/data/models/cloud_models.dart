@@ -89,6 +89,7 @@ class LeaderboardEntry {
     required this.elapsedMs,
     required this.rank,
     required this.isCurrentPlayer,
+    this.totalScore,
   });
 
   factory LeaderboardEntry.fromJson(Map<String, dynamic> json) {
@@ -99,6 +100,7 @@ class LeaderboardEntry {
       elapsedMs: (json['elapsedMs'] as num?)?.toInt() ?? 0,
       rank: (json['rank'] as num?)?.toInt() ?? 0,
       isCurrentPlayer: (json['isCurrentPlayer'] as bool?) ?? false,
+      totalScore: (json['totalScore'] as num?)?.toInt(),
     );
   }
 
@@ -108,6 +110,7 @@ class LeaderboardEntry {
   final int elapsedMs;
   final int rank;
   final bool isCurrentPlayer;
+  final int? totalScore;
 }
 
 @immutable
@@ -119,6 +122,7 @@ class DailyLeaderboardSummary {
     this.playerRank,
     this.percentile,
     this.playerScore,
+    this.playerTotalScore,
   });
 
   factory DailyLeaderboardSummary.fromJson(Map<String, dynamic> json) {
@@ -129,6 +133,7 @@ class DailyLeaderboardSummary {
       playerRank: (json['playerRank'] as num?)?.toInt(),
       percentile: (json['percentile'] as num?)?.toInt(),
       playerScore: (json['playerScore'] as num?)?.toInt(),
+      playerTotalScore: (json['playerTotalScore'] as num?)?.toInt(),
       topEntries: List<LeaderboardEntry>.unmodifiable(
         rawTop.map((e) => LeaderboardEntry.fromJson(e as Map<String, dynamic>)),
       ),
@@ -140,6 +145,7 @@ class DailyLeaderboardSummary {
   final int? playerRank;
   final int? percentile;
   final int? playerScore;
+  final int? playerTotalScore;
   final List<LeaderboardEntry> topEntries;
 }
 

@@ -201,19 +201,35 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
 
       final okClient = MockClient((req) async {
+        if (req.url.path == '/v1/daily/leaderboard') {
+          expect(req.url.queryParameters['scope'], 'weekly');
+          return http.Response(
+            jsonEncode({
+              'dateKey': '2026-11-29',
+              'totalPlayers': 10,
+              'playerRank': 2,
+              'playerScore': 320,
+              'playerTotalScore': 640,
+              'topEntries': const [],
+            }),
+            200,
+          );
+        }
         expect(req.url.path, '/v1/daily/score');
+        final sent = jsonDecode(req.body) as Map<String, dynamic>;
+        expect(sent['score'], 320);
         return http.Response(
           jsonEncode({
             'dateKey': '2026-11-29',
             'totalPlayers': 42,
             'playerRank': 3,
             'percentile': 7,
-            'playerScore': 25,
+            'playerScore': 320,
             'topEntries': [
               {
                 'playerId': 'lg_top1',
                 'nickname': 'Allame',
-                'score': 27,
+                'score': 410,
                 'elapsedMs': 61000,
                 'rank': 1,
                 'isCurrentPlayer': false,
@@ -232,13 +248,20 @@ void main() {
       );
       final summary = await okService.submitAndFetchDailyLeaderboard(
         dateKey: '2026-11-29',
-        score: 25,
+        score: 320,
         elapsedMs: 95000,
       );
       expect(summary, isNotNull);
       expect(summary!.playerRank, 3);
       expect(summary.totalPlayers, 42);
       expect(summary.topEntries.first.nickname, 'Allame');
+
+      final weekly = await okService.fetchDailyLeaderboard(
+        dateKey: '2026-11-29',
+        scope: 'weekly',
+      );
+      expect(weekly, isNotNull);
+      expect(weekly!.playerScore, 320);
 
       final errClient = MockClient((_) async {
         throw const SocketException('No internet');

@@ -186,4 +186,19 @@ abstract final class SessionQuizBuilder {
         RetentionEngine.addBonusWordsToJar(baseUpdated, bonusWordsCount);
     return withJar;
   }
+
+  static List<List<QuoteBlankQuestion>> freezeMatrix(
+    List<List<QuoteBlankQuestion>> rows,
+  ) {
+    return List<List<QuoteBlankQuestion>>.unmodifiable(
+      rows.map((l) => List<QuoteBlankQuestion>.unmodifiable(l)),
+    );
+  }
+
+  static int? nextUnsolvedBlank(List<QuoteBlankQuestion> blanks) {
+    for (var i = 0; i < blanks.length; i++) {
+      if (!blanks[i].solved) return i;
+    }
+    return null;
+  }
 }

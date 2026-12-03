@@ -36,6 +36,7 @@ class PlayerProgress {
     this.selectedPackId = ShopCatalog.defaultPackId,
     this.streakFreezeCount = 0,
     this.soundEnabled = true,
+    this.voiceNarrationEnabled = true,
     this.musicEnabled = true,
     this.hapticsEnabled = true,
     this.hasSeenOnboarding = false,
@@ -92,6 +93,7 @@ class PlayerProgress {
       selectedPackId: ShopCatalog.defaultPackId,
       streakFreezeCount: 0,
       soundEnabled: true,
+      voiceNarrationEnabled: true,
       musicEnabled: true,
       hapticsEnabled: true,
       hasSeenOnboarding: false,
@@ -208,6 +210,7 @@ class PlayerProgress {
       selectedPackId: selectedPack,
       streakFreezeCount: (json['streakFreezeCount'] as int?) ?? 0,
       soundEnabled: (json['soundEnabled'] as bool?) ?? true,
+      voiceNarrationEnabled: (json['voiceNarrationEnabled'] as bool?) ?? true,
       musicEnabled: (json['musicEnabled'] as bool?) ?? true,
       hapticsEnabled: (json['hapticsEnabled'] as bool?) ?? true,
       hasSeenOnboarding: (json['hasSeenOnboarding'] as bool?) ?? false,
@@ -272,6 +275,7 @@ class PlayerProgress {
   final String selectedPackId;
   final int streakFreezeCount;
   final bool soundEnabled;
+  final bool voiceNarrationEnabled;
   final bool musicEnabled;
   final bool hapticsEnabled;
   final bool hasSeenOnboarding;
@@ -339,6 +343,7 @@ class PlayerProgress {
     String? selectedPackId,
     int? streakFreezeCount,
     bool? soundEnabled,
+    bool? voiceNarrationEnabled,
     bool? musicEnabled,
     bool? hapticsEnabled,
     bool? hasSeenOnboarding,
@@ -396,6 +401,8 @@ class PlayerProgress {
       selectedPackId: selectedPackId ?? this.selectedPackId,
       streakFreezeCount: streakFreezeCount ?? this.streakFreezeCount,
       soundEnabled: soundEnabled ?? this.soundEnabled,
+      voiceNarrationEnabled:
+          voiceNarrationEnabled ?? this.voiceNarrationEnabled,
       musicEnabled: musicEnabled ?? this.musicEnabled,
       hapticsEnabled: hapticsEnabled ?? this.hapticsEnabled,
       hasSeenOnboarding: hasSeenOnboarding ?? this.hasSeenOnboarding,
@@ -461,6 +468,7 @@ class PlayerProgress {
       'selectedPackId': selectedPackId,
       'streakFreezeCount': streakFreezeCount,
       'soundEnabled': soundEnabled,
+      'voiceNarrationEnabled': voiceNarrationEnabled,
       'musicEnabled': musicEnabled,
       'hapticsEnabled': hapticsEnabled,
       'hasSeenOnboarding': hasSeenOnboarding,

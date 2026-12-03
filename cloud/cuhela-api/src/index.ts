@@ -5,7 +5,11 @@ import {
   handleRestoreWithRecoveryCode,
   handleUnlinkProvider,
 } from './handlers/auth';
-import { handleCorpusFile, handleManifest } from './handlers/content';
+import {
+  handleAudioClip,
+  handleCorpusFile,
+  handleManifest,
+} from './handlers/content';
 import {
   handleGetDailyLeaderboard,
   handleSubmitDailyScore,
@@ -43,6 +47,17 @@ export default {
       if (request.method === 'GET' && path.startsWith('/v1/content/corpus/')) {
         const fileName = path.slice('/v1/content/corpus/'.length);
         return await handleCorpusFile(request, env, ctx, fileName);
+      }
+
+      if (request.method === 'GET' && path.startsWith('/v1/content/audio/')) {
+        const rest = path.slice('/v1/content/audio/'.length);
+        const slashIdx = rest.indexOf('/');
+        if (slashIdx > 0) {
+          const kind = rest.slice(0, slashIdx);
+          const fileName = rest.slice(slashIdx + 1);
+          return await handleAudioClip(request, env, ctx, kind, fileName);
+        }
+        return errorResponse('INVALID_FILE', 'Invalid audio clip path', 400);
       }
 
       if (path === '/v1/sync' && request.method === 'PUT') {

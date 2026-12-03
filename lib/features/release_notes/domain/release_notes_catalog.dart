@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.5.0';
-const int kCurrentBuildNumber = 14;
+const String kCurrentAppVersion = '4.6.0';
+const int kCurrentBuildNumber = 15;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,37 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.6.0',
+      dateLabel: 'Aralık 2026',
+      headline: 'Sesli Anlatım, Çoklu 27 Soru & Puan Sıralaması',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.record_voice_over_rounded,
+          title: 'Sesli Kelime ve Anlam Dinleme',
+          detail:
+              'Oturumlarda kelimelerin anlamlarını ve bulduğunuz kelimeleri sesli dinleyebilir, dilediğinizde hoparlör tuşuyla tekrar çalabilirsiniz.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.autorenew_rounded,
+          title: 'Günde Birden Fazla 27 Soru',
+          detail:
+              '27 Soru yarışmasını artık gün içinde yeni kelimelerle dilediğiniz kadar oynayabilir, geri sayım başlamadan önce ipucunu rahatça dinleyebilirsiniz.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.emoji_events_rounded,
+          title: 'Teşvik Edici Puan Sıralaması',
+          detail:
+              'Sıralamalar artık kazanılan puana göre hesaplanıyor. Bugün, Bu Hafta ve Genel sekmeleriyle tamamladığınız her oturum puanınızı büyütür.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.all_inclusive_rounded,
+          title: 'Kelime Oturumunda Süresiz Devam',
+          detail:
+              'Kelime avı oturumlarında iki kez ek süre aldıktan sonra tüm kelimeleri bulana kadar zaman baskısı olmadan devam edebilirsiniz.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.5.0',
       dateLabel: 'Aralık 2026',

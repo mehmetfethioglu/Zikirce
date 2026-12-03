@@ -130,7 +130,7 @@ class _PodiumColumn extends StatelessWidget {
         const SizedBox(height: 5),
         _PodiumBlock(
           rank: entry.rank,
-          elapsedMs: entry.elapsedMs,
+          totalScore: entry.totalScore,
           height: height,
           medalColor: medalColor,
           palette: palette,
@@ -216,14 +216,14 @@ class _PodiumScorePill extends StatelessWidget {
 class _PodiumBlock extends StatelessWidget {
   const _PodiumBlock({
     required this.rank,
-    required this.elapsedMs,
+    required this.totalScore,
     required this.height,
     required this.medalColor,
     required this.palette,
   });
 
   final int rank;
-  final int? elapsedMs;
+  final int? totalScore;
   final double height;
   final Color medalColor;
   final AppPalette palette;
@@ -256,9 +256,9 @@ class _PodiumBlock extends StatelessWidget {
               color: Colors.white,
             ),
           ),
-          if (elapsedMs != null)
+          if (totalScore != null)
             Text(
-              '${(elapsedMs! / 1000).round()}sn',
+              '$totalScore Puan',
               style: const TextStyle(
                 fontSize: 10,
                 fontWeight: FontWeight.w800,

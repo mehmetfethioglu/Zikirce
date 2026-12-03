@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lugat/core/providers/core_providers.dart';
 import 'package:lugat/core/services/sound_service.dart';
+import 'package:lugat/core/services/voice_narration_service.dart';
 import 'package:lugat/core/utils/turkish_text.dart';
 import 'package:lugat/data/models/daily_challenge_models.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
@@ -9,6 +12,7 @@ import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/data/services/daily_challenge_generator.dart';
+import 'package:lugat/features/daily_challenge/data/daily_session_ledger.dart';
 import 'package:lugat/features/daily_challenge/state/daily_challenge_controller.dart';
 import 'package:lugat/features/daily_challenge/state/daily_challenge_state.dart';
 import 'package:lugat/features/progress/state/progress_controller.dart';
@@ -161,6 +165,42 @@ class _SpySoundService implements SoundService {
   void dispose() {}
 }
 
+class _BlockingVoiceService implements VoiceNarrationService {
+  Completer<void>? pendingMeaning;
+  final List<(String, VoiceClipKind, bool)> played = [];
+
+  @override
+  Future<void> prefetchWords(Iterable<String> wordKeys) async {}
+
+  @override
+  Future<void> playClip(
+    String wordKey,
+    VoiceClipKind kind, {
+    bool waitComplete = false,
+  }) async {
+    played.add((wordKey, kind, waitComplete));
+    if (waitComplete) {
+      pendingMeaning = Completer<void>();
+      await pendingMeaning!.future;
+    }
+  }
+
+  @override
+  Future<void> playSequence(
+    List<(String wordKey, VoiceClipKind kind)> clips, {
+    Duration gap = const Duration(milliseconds: 350),
+  }) async {}
+
+  @override
+  Future<void> stop() async {
+    final p = pendingMeaning;
+    if (p != null && !p.isCompleted) p.complete();
+  }
+
+  @override
+  void dispose() {}
+}
+
 void main() {
   test('DailyChallengeGenerator generates exact 27-letter deterministic challenge', () {
     final dict = _FullAlphabetFakeDict();
@@ -252,5 +292,155 @@ void main() {
     expect(progress.completedDailyDates, contains('2026-11-29'));
     expect(progress.dailyChallengeScores['2026-11-29'], 26);
     expect(progress.streakDays, 1);
+  });
+
+  test('DailyChallengeController pauses countdown while clue narration plays', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final dict = _FullAlphabetFakeDict();
+    const gen = DailyChallengeGenerator();
+    final questions = gen.generateForDate(DateTime(2026, 11, 29), dict);
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        levelRepositoryProvider.overrideWithValue(_MinimalLevelRepo()),
+        dictionaryRepositoryProvider.overrideWithValue(dict),
+        soundServiceProvider.overrideWithValue(const NoopSoundService()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(progressControllerProvider.notifier).init();
+
+    final voice = _BlockingVoiceService();
+    final ctrl = DailyChallengeController(
+      parentRef: container.read(Provider((ref) => ref)),
+      dateKey: '2026-11-29',
+      questions: questions,
+      alreadyCompletedToday: false,
+      soundService: const NoopSoundService(),
+      voiceService: voice,
+      enableTimers: true,
+    );
+    addTearDown(ctrl.dispose);
+
+    expect(ctrl.state.isNarratingClue, isTrue);
+    expect(voice.played.single.$2, VoiceClipKind.meaning);
+    expect(voice.played.single.$3, isTrue);
+
+    await Future<void>.delayed(const Duration(milliseconds: 280));
+    expect(ctrl.state.remainingSeconds, DailyChallengeController.lapOneSeconds);
+
+    voice.pendingMeaning!.complete();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ctrl.state.isNarratingClue, isFalse);
+
+    await Future<void>.delayed(const Duration(milliseconds: 260));
+    expect(ctrl.state.remainingSeconds, lessThan(DailyChallengeController.lapOneSeconds));
+  });
+
+  test('DailyChallengeGenerator produces fresh non-overlapping word sets across same-day sessions',
+      () {
+    final dict = _FullAlphabetFakeDict();
+    const gen = DailyChallengeGenerator();
+    final date = DateTime(2026, 12, 3);
+
+    final run0 = gen.generateForDate(date, dict, sessionIndex: 0);
+    final seen0 = run0.map((q) => q.target.key).toSet();
+    final run1 = gen.generateForDate(
+      date,
+      dict,
+      sessionIndex: 1,
+      excludeKeys: seen0,
+    );
+
+    expect(run1.length, 27);
+    for (var i = 0; i < 27; i++) {
+      expect(run1[i].target.key, isNot(equals(run0[i].target.key)));
+    }
+  });
+
+  test('DailySessionLedger & scoring reward completion without mistake phobia and accumulate todayPoints',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final ledger = DailySessionLedger(prefs);
+    final dict = _FullAlphabetFakeDict();
+    const gen = DailyChallengeGenerator();
+
+    // Zero correct answers still earns encouraging completion + participation points
+    final zeroCorrectPoints = DailyChallengeScoring.finalPoints(
+      correctCount: 0,
+      totalQuestions: 27,
+      bestCombo: 0,
+    );
+    expect(zeroCorrectPoints, greaterThanOrEqualTo(81));
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        levelRepositoryProvider.overrideWithValue(_MinimalLevelRepo()),
+        dictionaryRepositoryProvider.overrideWithValue(dict),
+        soundServiceProvider.overrideWithValue(const NoopSoundService()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(progressControllerProvider.notifier).init();
+
+    const dateKey = '2026-12-03';
+    final q1 = gen.generateForDate(DateTime(2026, 12, 3), dict, sessionIndex: 0);
+    final ctrl1 = DailyChallengeController(
+      parentRef: container.read(Provider((ref) => ref)),
+      dateKey: dateKey,
+      questions: q1,
+      alreadyCompletedToday: false,
+      sessionNumber: 1,
+      ledger: ledger,
+      enableTimers: false,
+    );
+    addTearDown(ctrl1.dispose);
+    for (var i = 0; i < 27; i++) {
+      ctrl1.selectOption(ctrl1.state.activeQuestion.target);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ctrl1.state.isFinished, isTrue);
+    expect(ctrl1.state.sessionNumber, 1);
+    expect(ctrl1.state.earnedPoints, greaterThan(300));
+    expect(ctrl1.state.todayTotalPoints, ctrl1.state.earnedPoints);
+    expect(ledger.sessionsCompletedToday(dateKey), 1);
+
+    final firstPts = ctrl1.state.earnedPoints;
+    final seen1 = ledger.seenWordKeysToday(dateKey);
+    expect(seen1.length, 27);
+
+    final q2 = gen.generateForDate(
+      DateTime(2026, 12, 3),
+      dict,
+      sessionIndex: 1,
+      excludeKeys: seen1,
+    );
+    final ctrl2 = DailyChallengeController(
+      parentRef: container.read(Provider((ref) => ref)),
+      dateKey: dateKey,
+      questions: q2,
+      alreadyCompletedToday: true,
+      sessionNumber: 2,
+      ledger: ledger,
+      enableTimers: false,
+    );
+    addTearDown(ctrl2.dispose);
+    for (var i = 0; i < 27; i++) {
+      final wrong = ctrl2.state.activeQuestion.options.firstWhere(
+        (o) => o.key != ctrl2.state.activeQuestion.target.key,
+      );
+      ctrl2.selectOption(wrong);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(ctrl2.state.isFinished, isTrue);
+    expect(ctrl2.state.sessionNumber, 2);
+    expect(ctrl2.state.earnedPoints, zeroCorrectPoints);
+    expect(ctrl2.state.todayTotalPoints, firstPts + zeroCorrectPoints);
+    expect(ledger.sessionsCompletedToday(dateKey), 2);
+    expect(ledger.totalPoints(), firstPts + zeroCorrectPoints);
   });
 }

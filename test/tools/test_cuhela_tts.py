@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import gzip
 import json
 import math
@@ -35,6 +36,11 @@ from tts.cuhela_tts_config import (  # noqa: E402
     compute_max_output_tokens,
     load_pronunciation_overrides,
     sanitize_meaning_for_tts,
+)
+from tts.cloud_gemini_tts_client import (  # noqa: E402
+    CloudGeminiTtsClient,
+    _split_style_and_text,
+    _strip_wav_header_if_present,
 )
 from tts.gemini_tts_client import GeminiTtsClient, _is_transient_error  # noqa: E402
 
@@ -307,6 +313,79 @@ class CuhelaTtsTests(unittest.TestCase):
         chunks = split_batch_pcm(batch_pcm, ["A", "B", "C", "D", "E"], kind="word")
         self.assertIsNotNone(chunks)
         self.assertEqual(len(chunks or []), 5)
+
+    def test_cloud_split_style_and_text(self) -> None:
+        style, body = _split_style_and_text("Yönerge başlığı:\n\nZülcelâl.")
+        self.assertEqual(style, "Yönerge başlığı")
+        self.assertEqual(body, "Zülcelâl.")
+        no_style, plain = _split_style_and_text("Yalnızca metin.")
+        self.assertIsNone(no_style)
+        self.assertEqual(plain, "Yalnızca metin.")
+
+    def test_cloud_strip_wav_header_preserves_pcm(self) -> None:
+        pcm = _make_sine_pcm(0.25)
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "sample.wav"
+            pcm_to_wav(pcm, wav_path)
+            wav_bytes = wav_path.read_bytes()
+        self.assertTrue(wav_bytes.startswith(b"RIFF"))
+        self.assertEqual(_strip_wav_header_if_present(wav_bytes), pcm)
+        self.assertEqual(_strip_wav_header_if_present(pcm), pcm)
+
+    def test_cloud_gemini_tts_client_args_and_transient_retry(self) -> None:
+        pcm = _make_sine_pcm(0.25)
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_path = Path(tmp) / "resp.wav"
+            pcm_to_wav(pcm, wav_path)
+            wav_bytes = wav_path.read_bytes()
+
+        calls: list[dict[str, object]] = []
+
+        class FakeResponse:
+            def __init__(self, status_code: int, body: dict[str, object] | None = None, text: str = "") -> None:
+                self.status_code = status_code
+                self._body = body or {}
+                self.text = text
+
+            def json(self) -> dict[str, object]:
+                return self._body
+
+        class FakeSession:
+            def __init__(self) -> None:
+                self.attempts = 0
+
+            def post(self, url: str, headers: dict[str, str], json: dict[str, object], timeout: float) -> FakeResponse:
+                self.attempts += 1
+                calls.append({"url": url, "headers": headers, "json": json, "timeout": timeout})
+                if self.attempts == 1:
+                    return FakeResponse(429, text="RESOURCE_EXHAUSTED")
+                return FakeResponse(200, body={"audioContent": base64.b64encode(wav_bytes).decode("ascii")})
+
+        class FakeCreds:
+            valid = True
+            token = "fake-token"
+
+            def refresh(self, request: object) -> None:
+                del request
+
+        with mock.patch("time.sleep") as sleep_mock:
+            client = CloudGeminiTtsClient(
+                project_id="cuhela",
+                model="gemini-2.5-flash-tts",
+                session=FakeSession(),
+                credentials=FakeCreds(),
+            )
+            out_pcm = client.synthesize_pcm("Sakin oku:\n\nZülcelâl.", voice_name="Charon")
+
+        self.assertEqual(out_pcm, pcm)
+        self.assertEqual(len(calls), 2)
+        sleep_mock.assert_called_once()
+        self.assertEqual(calls[0]["headers"]["x-goog-user-project"], "cuhela")
+        self.assertEqual(calls[0]["json"]["input"], {"text": "Zülcelâl.", "prompt": "Sakin oku"})
+        self.assertEqual(
+            calls[0]["json"]["voice"],
+            {"languageCode": "tr-TR", "name": "Charon", "modelName": "gemini-2.5-flash-tts"},
+        )
 
 
 if __name__ == "__main__":

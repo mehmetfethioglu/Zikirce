@@ -27,6 +27,7 @@ class TimeoutChoiceView extends ConsumerWidget {
     final total = state.session.targetWordCount;
     final remaining = (total - found).clamp(0, total);
     final cost = state.nextExtensionCost;
+    final grantsUnlimited = state.nextExtensionGrantsUnlimited;
     final canAfford = coins >= cost;
 
     return ColoredBox(
@@ -47,7 +48,9 @@ class TimeoutChoiceView extends ConsumerWidget {
             ),
             const SizedBox(height: 8),
             Text(
-              '$total kelimeden $found tanesini yakaladın.\nTahtada hâlâ $remaining kelime bekliyor!',
+              grantsUnlimited
+                  ? '$total kelimeden $found tanesini yakaladın.\n2. ek süreyle tüm kelimeleri bulana kadar süre sınırı kalkar.'
+                  : '$total kelimeden $found tanesini yakaladın.\nTahtada hâlâ $remaining kelime bekliyor!',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 15, height: 1.45, color: palette.inkMuted),
             ),
@@ -57,8 +60,12 @@ class TimeoutChoiceView extends ConsumerWidget {
             TactileGameButton(
               expanded: true,
               color: canAfford ? palette.warm : palette.inkMuted,
-              icon: Icons.more_time_rounded,
-              label: '+${SessionController.extensionSeconds} sn Süre Al ($cost Akçe)',
+              icon: grantsUnlimited
+                  ? Icons.all_inclusive_rounded
+                  : Icons.more_time_rounded,
+              label: grantsUnlimited
+                  ? 'Süresiz Devam Et ($cost Akçe)'
+                  : '+${SessionController.extensionSeconds} sn Süre Al ($cost Akçe)',
               onPressed: () => _onExtendPressed(context, cost),
             ),
             const SizedBox(height: 12),

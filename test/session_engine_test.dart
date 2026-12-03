@@ -491,4 +491,70 @@ void main() {
     ctrl.enterQuoteGuessPhase();
     expect(ctrl.state.phase, SessionPhase.quoteGuess);
   });
+
+  test('2nd time extension unlocks unlimited time until all words are found',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final dict = _TestDictRepo();
+    final lvlRepo = _TestLevelRepo();
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        levelRepositoryProvider.overrideWithValue(lvlRepo),
+        dictionaryRepositoryProvider.overrideWithValue(dict),
+        soundServiceProvider.overrideWithValue(const NoopSoundService()),
+      ],
+    );
+    addTearDown(container.dispose);
+    await container.read(progressControllerProvider.notifier).init();
+
+    final session = const SessionBoardGenerator().generate(
+      pack: _TestLevelRepo.pack,
+      bookQuotes: lvlRepo.levels,
+      completedQuoteIds: const {},
+      quoteCount: 3,
+      seed: 654,
+    );
+
+    final ctrl = SessionController(
+      parentRef: container.read(Provider((ref) => ref)),
+      session: session,
+      dictionary: dict,
+      enableTicker: false,
+    );
+    addTearDown(ctrl.dispose);
+
+    // 1st timeout & extension (35 coins)
+    final initialSec = ctrl.state.remainingSeconds;
+    for (var i = 0; i < initialSec; i++) {
+      ctrl.tickOneSecond();
+    }
+    expect(await ctrl.buyTimeExtension(), isTrue);
+    expect(ctrl.state.isUnlimitedTime, isFalse);
+
+    // 2nd timeout & extension (60 coins) -> unlimited time
+    for (var i = 0; i < SessionController.extensionSeconds; i++) {
+      ctrl.tickOneSecond();
+    }
+    expect(ctrl.state.phase, SessionPhase.timeOutChoice);
+    expect(ctrl.state.nextExtensionGrantsUnlimited, isTrue);
+    expect(await ctrl.buyTimeExtension(), isTrue);
+    expect(ctrl.state.isUnlimitedTime, isTrue);
+    expect(ctrl.state.timeExtensionsUsed, 2);
+
+    // 200 ticks never expire unlimited session
+    for (var i = 0; i < 200; i++) {
+      ctrl.tickOneSecond();
+    }
+    expect(ctrl.state.phase, SessionPhase.wordHunt);
+
+    // Finding all target words still advances to QuoteGuess
+    for (final w in List.of(ctrl.state.session.boardLevel.words)) {
+      ctrl.updateActivePath(w.cells);
+      ctrl.commitPath();
+    }
+    expect(ctrl.state.phase, SessionPhase.quoteGuess);
+  });
 }

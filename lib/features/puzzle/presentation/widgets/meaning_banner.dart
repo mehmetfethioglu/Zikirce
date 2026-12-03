@@ -18,6 +18,8 @@ class MeaningBanner extends StatefulWidget {
     required this.savedWords,
     required this.onToggleSave,
     this.onOpenMeaning,
+    this.onSpeakClue,
+    this.onSpeakEcho,
     this.darkArena = false,
   });
 
@@ -28,6 +30,8 @@ class MeaningBanner extends StatefulWidget {
   final Set<String> savedWords;
   final void Function(String wordKey) onToggleSave;
   final VoidCallback? onOpenMeaning;
+  final VoidCallback? onSpeakClue;
+  final VoidCallback? onSpeakEcho;
   final bool darkArena;
 
   @override
@@ -76,6 +80,7 @@ class _MeaningBannerState extends State<MeaningBanner> {
               palette: palette,
               darkArena: widget.darkArena,
               onToggleSave: () => widget.onToggleSave(echo.wordKey),
+              onSpeakEcho: widget.onSpeakEcho,
             )
           : _ClueCard(
               key: ValueKey('clue_${widget.selectedWord?.word ?? "none"}'),
@@ -85,6 +90,7 @@ class _MeaningBannerState extends State<MeaningBanner> {
               palette: palette,
               darkArena: widget.darkArena,
               onTap: widget.isSolved ? widget.onOpenMeaning : null,
+              onSpeakClue: widget.onSpeakClue,
             ),
     );
   }
@@ -98,6 +104,7 @@ class _EchoCard extends StatelessWidget {
     required this.palette,
     required this.darkArena,
     required this.onToggleSave,
+    this.onSpeakEcho,
   });
 
   final MeaningEcho echo;
@@ -105,6 +112,7 @@ class _EchoCard extends StatelessWidget {
   final AppPalette palette;
   final bool darkArena;
   final VoidCallback onToggleSave;
+  final VoidCallback? onSpeakEcho;
 
   @override
   Widget build(BuildContext context) {
@@ -172,6 +180,14 @@ class _EchoCard extends StatelessWidget {
               ),
             ),
           ],
+          if (onSpeakEcho != null)
+            IconButton(
+              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+              padding: EdgeInsets.zero,
+              tooltip: 'Kelimeyi dinle',
+              onPressed: onSpeakEcho,
+              icon: Icon(Icons.volume_up_rounded, size: 18, color: leadColor),
+            ),
           IconButton(
             constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
             padding: EdgeInsets.zero,
@@ -198,6 +214,7 @@ class _ClueCard extends StatelessWidget {
     required this.palette,
     required this.darkArena,
     this.onTap,
+    this.onSpeakClue,
   });
 
   final PlacedWord? selectedWord;
@@ -206,6 +223,7 @@ class _ClueCard extends StatelessWidget {
   final AppPalette palette;
   final bool darkArena;
   final VoidCallback? onTap;
+  final VoidCallback? onSpeakClue;
 
   @override
   Widget build(BuildContext context) {
@@ -289,6 +307,20 @@ class _ClueCard extends StatelessWidget {
                 Icons.menu_book_rounded,
                 size: 16,
                 color: darkArena ? const Color(0xFF7BE0C3) : palette.accent,
+              ),
+            ],
+            if (onSpeakClue != null && selectedWord != null) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                padding: EdgeInsets.zero,
+                tooltip: 'Anlamı dinle',
+                onPressed: onSpeakClue,
+                icon: Icon(
+                  Icons.volume_up_rounded,
+                  size: 18,
+                  color: iconColor,
+                ),
               ),
             ],
           ],

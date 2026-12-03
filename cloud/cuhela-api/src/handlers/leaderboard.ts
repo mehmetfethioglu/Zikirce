@@ -8,11 +8,14 @@ import {
   sanitizeNickname,
 } from '../utils';
 
+export type LeaderboardScope = 'daily' | 'weekly' | 'all';
+
 interface LeaderboardRow {
   player_id: string;
   nickname: string;
   score: number;
   elapsed_ms: number;
+  total_score: number;
 }
 
 interface SubmitScoreBody {
@@ -22,71 +25,184 @@ interface SubmitScoreBody {
   nickname?: unknown;
 }
 
+function shiftDateKey(dateKey: string, deltaDays: number): string {
+  const [y, m, d] = dateKey.split('-').map((n) => Number(n));
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  const yy = dt.getUTCFullYear().toString().padStart(4, '0');
+  const mm = (dt.getUTCMonth() + 1).toString().padStart(2, '0');
+  const dd = dt.getUTCDate().toString().padStart(2, '0');
+  return `${yy}-${mm}-${dd}`;
+}
+
+function parseScope(raw: string | null): LeaderboardScope {
+  if (raw === 'weekly' || raw === 'all') return raw;
+  return 'daily';
+}
+
 export async function fetchLeaderboardSummary(
   env: Env,
   dateKey: string,
   playerId: string | null,
+  scope: LeaderboardScope = 'daily',
 ): Promise<Record<string, unknown>> {
-  const topRes = await env.DB.prepare(
-    `SELECT player_id, nickname, score, elapsed_ms
-     FROM daily_leaderboard
-     WHERE date_key = ?
-     ORDER BY score DESC, elapsed_ms ASC
-     LIMIT 10`,
-  )
-    .bind(dateKey)
-    .all<LeaderboardRow>();
-
-  const totalRow = await env.DB.prepare(
-    'SELECT COUNT(*) AS total FROM daily_leaderboard WHERE date_key = ?',
-  )
-    .bind(dateKey)
-    .first<{ total: number }>();
-
-  const totalPlayers = Number(totalRow?.total ?? 0);
+  let topResults: LeaderboardRow[] = [];
+  let totalPlayers = 0;
   let playerRank: number | null = null;
   let percentile: number | null = null;
   let playerScore: number | null = null;
+  let playerTotalScore: number | null = null;
 
   if (playerId && isValidPlayerId(playerId)) {
-    const me = await env.DB.prepare(
-      'SELECT score, elapsed_ms FROM daily_leaderboard WHERE date_key = ? AND player_id = ?',
+    const totalScoreRow = await env.DB.prepare(
+      'SELECT COALESCE(SUM(score), 0) AS total_score FROM daily_leaderboard WHERE player_id = ?',
     )
-      .bind(dateKey, playerId)
-      .first<{ score: number; elapsed_ms: number }>();
-
-    if (me && totalPlayers > 0) {
-      playerScore = me.score;
-      const aheadRow = await env.DB.prepare(
-        `SELECT COUNT(*) AS ahead
-         FROM daily_leaderboard
-         WHERE date_key = ?
-           AND (score > ? OR (score = ? AND elapsed_ms < ?))`,
-      )
-        .bind(dateKey, me.score, me.score, me.elapsed_ms)
-        .first<{ ahead: number }>();
-
-      const rank = Number(aheadRow?.ahead ?? 0) + 1;
-      playerRank = rank;
-      percentile = Math.max(1, Math.min(100, Math.round((rank / totalPlayers) * 100)));
+      .bind(playerId)
+      .first<{ total_score: number }>();
+    if (totalScoreRow && Number(totalScoreRow.total_score) > 0) {
+      playerTotalScore = Number(totalScoreRow.total_score);
     }
   }
 
-  const topEntries = (topRes.results ?? []).map((row, index) => ({
+  if (scope === 'daily') {
+    const topRes = await env.DB.prepare(
+      `SELECT
+         d.player_id,
+         d.nickname,
+         d.score,
+         d.elapsed_ms,
+         COALESCE(
+           (SELECT SUM(d2.score) FROM daily_leaderboard d2 WHERE d2.player_id = d.player_id),
+           d.score
+         ) AS total_score
+       FROM daily_leaderboard d
+       WHERE d.date_key = ?
+       ORDER BY d.score DESC, d.updated_at ASC
+       LIMIT 10`,
+    )
+      .bind(dateKey)
+      .all<LeaderboardRow>();
+    topResults = topRes.results ?? [];
+
+    const totalRow = await env.DB.prepare(
+      'SELECT COUNT(*) AS total FROM daily_leaderboard WHERE date_key = ?',
+    )
+      .bind(dateKey)
+      .first<{ total: number }>();
+    totalPlayers = Number(totalRow?.total ?? 0);
+
+    if (playerId && isValidPlayerId(playerId)) {
+      const me = await env.DB.prepare(
+        'SELECT score, updated_at FROM daily_leaderboard WHERE date_key = ? AND player_id = ?',
+      )
+        .bind(dateKey, playerId)
+        .first<{ score: number; updated_at: number }>();
+
+      if (me && totalPlayers > 0) {
+        playerScore = me.score;
+        const aheadRow = await env.DB.prepare(
+          `SELECT COUNT(*) AS ahead
+           FROM daily_leaderboard
+           WHERE date_key = ?
+             AND (score > ? OR (score = ? AND updated_at < ?))`,
+        )
+          .bind(dateKey, me.score, me.score, me.updated_at)
+          .first<{ ahead: number }>();
+
+        const rank = Number(aheadRow?.ahead ?? 0) + 1;
+        playerRank = rank;
+        percentile = Math.max(1, Math.min(100, Math.round((rank / totalPlayers) * 100)));
+      }
+    }
+  } else {
+    const whereClause = scope === 'weekly' ? 'WHERE d.date_key >= ? AND d.date_key <= ?' : '';
+    const startKey = shiftDateKey(dateKey, -6);
+    const rangeBinds = scope === 'weekly' ? [startKey, dateKey] : [];
+
+    const topRes = await env.DB.prepare(
+      `SELECT
+         d.player_id,
+         COALESCE(
+           (SELECT d2.nickname FROM daily_leaderboard d2
+            WHERE d2.player_id = d.player_id
+            ORDER BY d2.updated_at DESC LIMIT 1),
+           MAX(d.nickname)
+         ) AS nickname,
+         SUM(d.score) AS score,
+         0 AS elapsed_ms,
+         COALESCE(
+           (SELECT SUM(d3.score) FROM daily_leaderboard d3 WHERE d3.player_id = d.player_id),
+           SUM(d.score)
+         ) AS total_score,
+         MIN(d.updated_at) AS first_ts
+       FROM daily_leaderboard d
+       ${whereClause}
+       GROUP BY d.player_id
+       ORDER BY score DESC, first_ts ASC
+       LIMIT 10`,
+    )
+      .bind(...rangeBinds)
+      .all<LeaderboardRow>();
+    topResults = topRes.results ?? [];
+
+    const totalRow = await env.DB.prepare(
+      `SELECT COUNT(DISTINCT d.player_id) AS total FROM daily_leaderboard d ${whereClause}`,
+    )
+      .bind(...rangeBinds)
+      .first<{ total: number }>();
+    totalPlayers = Number(totalRow?.total ?? 0);
+
+    if (playerId && isValidPlayerId(playerId)) {
+      const meWhere =
+        scope === 'weekly'
+          ? 'WHERE d.player_id = ? AND d.date_key >= ? AND d.date_key <= ?'
+          : 'WHERE d.player_id = ?';
+      const meBinds = scope === 'weekly' ? [playerId, startKey, dateKey] : [playerId];
+      const me = await env.DB.prepare(
+        `SELECT SUM(d.score) AS score, MIN(d.updated_at) AS first_ts
+         FROM daily_leaderboard d ${meWhere}`,
+      )
+        .bind(...meBinds)
+        .first<{ score: number | null; first_ts: number | null }>();
+
+      if (me && me.score !== null && me.first_ts !== null && totalPlayers > 0) {
+        playerScore = Number(me.score);
+        const aheadRow = await env.DB.prepare(
+          `SELECT COUNT(*) AS ahead FROM (
+             SELECT d.player_id, SUM(d.score) AS s, MIN(d.updated_at) AS ts
+             FROM daily_leaderboard d
+             ${whereClause}
+             GROUP BY d.player_id
+             HAVING SUM(d.score) > ? OR (SUM(d.score) = ? AND MIN(d.updated_at) < ?)
+           )`,
+        )
+          .bind(...rangeBinds, playerScore, playerScore, Number(me.first_ts))
+          .first<{ ahead: number }>();
+
+        const rank = Number(aheadRow?.ahead ?? 0) + 1;
+        playerRank = rank;
+        percentile = Math.max(1, Math.min(100, Math.round((rank / totalPlayers) * 100)));
+      }
+    }
+  }
+
+  const topEntries = topResults.map((row, index) => ({
     playerId: row.player_id,
     nickname: row.nickname,
-    score: row.score,
-    elapsedMs: row.elapsed_ms,
+    score: Number(row.score),
+    elapsedMs: Number(row.elapsed_ms ?? 0),
+    totalScore: Number(row.total_score ?? row.score),
     rank: index + 1,
     isCurrentPlayer: playerId !== null && row.player_id === playerId,
   }));
 
   return {
     dateKey,
+    scope,
     totalPlayers,
     playerRank,
     percentile,
     playerScore,
+    playerTotalScore,
     topEntries,
   };
 }
@@ -115,12 +231,12 @@ export async function handleSubmitDailyScore(
     !isValidDateKey(dateKey) ||
     !Number.isInteger(score) ||
     score < 0 ||
-    score > 27 ||
+    score > 100000 ||
     !Number.isInteger(elapsedMs) ||
     elapsedMs < 0 ||
     elapsedMs > 3600000
   ) {
-    return errorResponse('INVALID_SCORE', 'Invalid dateKey, score (0..27) or elapsedMs', 400);
+    return errorResponse('INVALID_SCORE', 'Invalid dateKey, score (0..100000) or elapsedMs', 400);
   }
 
   const nickname = sanitizeNickname(body.nickname);
@@ -148,7 +264,7 @@ export async function handleSubmitDailyScore(
     .run();
 
   logInfo('daily_score_submitted', { dateKey, playerId: auth.playerId, score });
-  const summary = await fetchLeaderboardSummary(env, dateKey, auth.playerId);
+  const summary = await fetchLeaderboardSummary(env, dateKey, auth.playerId, 'daily');
   return jsonResponse(summary);
 }
 
@@ -163,7 +279,8 @@ export async function handleGetDailyLeaderboard(
   }
   const playerIdParam = url.searchParams.get('playerId')?.trim() ?? null;
   const playerId = playerIdParam && isValidPlayerId(playerIdParam) ? playerIdParam : null;
-  const summary = await fetchLeaderboardSummary(env, dateKey, playerId);
+  const scope = parseScope(url.searchParams.get('scope')?.trim() ?? null);
+  const summary = await fetchLeaderboardSummary(env, dateKey, playerId, scope);
   const maxAge = playerId ? 15 : 30;
   return jsonResponse(summary, 200, { 'Cache-Control': `public, max-age=${maxAge}` });
 }

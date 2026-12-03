@@ -143,6 +143,7 @@ class MultiQuoteSessionState {
     required this.earnedStars,
     required this.isCompleted,
     this.timeExtensionsUsed = 0,
+    this.isUnlimitedTime = false,
     this.celebrationNonce = 0,
   });
 
@@ -173,12 +174,15 @@ class MultiQuoteSessionState {
   final int earnedStars;
   final bool isCompleted;
   final int timeExtensionsUsed;
+  final bool isUnlimitedTime;
   final int celebrationNonce;
+
+  bool get nextExtensionGrantsUnlimited => timeExtensionsUsed >= 1;
 
   int get nextExtensionCost => switch (timeExtensionsUsed) {
         0 => 35,
         1 => 60,
-        _ => 90,
+        _ => 0,
       };
 
   PlacedWord? get spotlightWord {
@@ -245,6 +249,7 @@ class MultiQuoteSessionState {
     int? earnedStars,
     bool? isCompleted,
     int? timeExtensionsUsed,
+    bool? isUnlimitedTime,
     int? celebrationNonce,
   }) {
     return MultiQuoteSessionState(
@@ -277,6 +282,7 @@ class MultiQuoteSessionState {
       earnedStars: earnedStars ?? this.earnedStars,
       isCompleted: isCompleted ?? this.isCompleted,
       timeExtensionsUsed: timeExtensionsUsed ?? this.timeExtensionsUsed,
+      isUnlimitedTime: isUnlimitedTime ?? this.isUnlimitedTime,
       celebrationNonce: celebrationNonce ?? this.celebrationNonce,
     );
   }

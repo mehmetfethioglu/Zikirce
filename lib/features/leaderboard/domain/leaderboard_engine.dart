@@ -48,12 +48,17 @@ abstract final class LeaderboardEngine {
     return base + streakBonus;
   }
 
+  static int totalDailyScoreFor(PlayerProgress progress) {
+    return progress.dailyChallengeScores.values.fold<int>(0, (s, v) => s + v);
+  }
+
   /// Maps real server entries or the player's own local score when offline.
   /// Returns an empty list if neither remote entries nor a local score exist.
   static List<DivanCompetitor> buildRealDailyEntries({
     required DailyLeaderboardSummary? remoteSummary,
     required String playerNickname,
     required int? localTodayScore,
+    int? localTotalScore,
   }) {
     if (remoteSummary != null && remoteSummary.topEntries.isNotEmpty) {
       final sorted = List<LeaderboardEntry>.from(remoteSummary.topEntries)
@@ -66,7 +71,10 @@ abstract final class LeaderboardEngine {
               score: e.score,
               rank: e.rank,
               isCurrentPlayer: e.isCurrentPlayer,
-              subtitle: e.isCurrentPlayer ? 'Bugünkü sıran' : '27 Soruluk Yarış',
+              totalScore: e.totalScore ??
+                  (e.isCurrentPlayer ? localTotalScore : null) ??
+                  e.score,
+              subtitle: e.isCurrentPlayer ? 'Bugünkü sıran' : '27 Soru Puanı',
               elapsedMs: e.elapsedMs,
             ),
           )
@@ -81,7 +89,8 @@ abstract final class LeaderboardEngine {
           score: localTodayScore,
           rank: 1,
           isCurrentPlayer: true,
-          subtitle: 'Bugünkü yerel skorun',
+          totalScore: localTotalScore ?? localTodayScore,
+          subtitle: 'Bugünkü puanın',
         ),
       ];
     }

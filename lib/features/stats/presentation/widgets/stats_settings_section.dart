@@ -298,6 +298,15 @@ class _AudioHapticsCard extends StatelessWidget {
           ),
           Divider(color: palette.border),
           SwitchListTile.adaptive(
+            title: const Text('Sesli Anlatım (Charon)'),
+            subtitle: const Text(
+              'Oturumlarda anlam ipucu ve bulunan kelime seslendirmesi',
+            ),
+            value: progress.voiceNarrationEnabled,
+            onChanged: controller.setVoiceNarrationEnabled,
+          ),
+          Divider(color: palette.border),
+          SwitchListTile.adaptive(
             title: const Text('Dokunsal Geri Bildirim'),
             subtitle: const Text('Harf kaydırırken hafif titreşim'),
             value: progress.hapticsEnabled,

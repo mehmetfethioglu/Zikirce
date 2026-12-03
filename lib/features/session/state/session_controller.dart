@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/sound_service.dart';
+import '../../../core/services/voice_narration_service.dart';
 import '../../../data/models/multi_quote_session.dart';
 import '../../../data/repositories/dictionary_repository.dart';
 import '../../progress/state/progress_controller.dart';
@@ -20,6 +21,7 @@ final sessionControllerProvider = StateNotifierProvider.autoDispose
     final dictRepo = ref.watch(dictionaryRepositoryProvider);
     final generator = ref.watch(sessionBoardGeneratorProvider);
     final sound = ref.watch(soundServiceProvider);
+    final voice = ref.watch(voiceNarrationServiceProvider);
     final progress = ref.read(progressControllerProvider).progress;
     final pack = levelRepo.packById(args.packId) ?? levelRepo.packs.first;
     final session = generator.generate(
@@ -32,12 +34,8 @@ final sessionControllerProvider = StateNotifierProvider.autoDispose
     );
 
     return SessionController(
-      parentRef: ref,
-      session: session,
-      dictionary: dictRepo,
-      soundService: sound,
-      enableTicker: true,
-      sessionKey: args.sessionKey,
+      parentRef: ref, session: session, dictionary: dictRepo,
+      soundService: sound, voiceService: voice, enableTicker: true, sessionKey: args.sessionKey,
     );
   },
 );
@@ -48,16 +46,22 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     required MultiQuoteSession session,
     required DictionaryRepository dictionary,
     SoundService soundService = const NoopSoundService(),
+    VoiceNarrationService voiceService = const NoopVoiceNarrationService(),
     this.enableTicker = true,
     int? quizSeed,
     this.sessionKey,
   })  : _ref = parentRef,
         _dict = dictionary,
         _sound = soundService,
+        _voice = voiceService,
         _rng = Random(quizSeed ?? session.boardLevel.id),
         super(_initialState(session)) {
     _startTimer();
     _syncBgm();
+    unawaited(_voice.prefetchWords(session.boardLevel.words.map((w) => w.word)));
+    if (_voiceAutoOn && state.spotlightWordKey != null) {
+      unawaited(_voice.playClip(state.spotlightWordKey!, VoiceClipKind.meaning));
+    }
   }
 
   static MultiQuoteSessionState _initialState(MultiQuoteSession session) {
@@ -102,6 +106,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
   final Ref _ref;
   final DictionaryRepository _dict;
   final SoundService _sound;
+  final VoiceNarrationService _voice;
   final Random _rng;
   final String? sessionKey;
   final bool enableTicker;
@@ -109,10 +114,28 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
   Timer? _ticker;
   int _nonce = 0;
 
+  bool get _voiceAutoOn {
+    final p = _ref.read(progressControllerProvider).progress;
+    return p.soundEnabled && p.voiceNarrationEnabled;
+  }
+
+  void speakWord(String wordKey) {
+    if (_ref.read(progressControllerProvider).progress.soundEnabled) {
+      unawaited(_voice.playClip(wordKey, VoiceClipKind.word));
+    }
+  }
+
+  void speakMeaning(String wordKey) {
+    if (_ref.read(progressControllerProvider).progress.soundEnabled) {
+      unawaited(_voice.playClip(wordKey, VoiceClipKind.meaning));
+    }
+  }
+
   @override
   void dispose() {
     _stopTimer();
     unawaited(_sound.setBgmMood(BgmMood.none));
+    unawaited(_voice.stop());
     super.dispose();
   }
 
@@ -129,9 +152,9 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
       return;
     }
     final sec = state.remainingSeconds;
-    final mood = sec <= 10
-        ? BgmMood.urgent
-        : (sec <= 20 ? BgmMood.tension : BgmMood.calm);
+    final mood = state.isUnlimitedTime
+        ? BgmMood.calm
+        : (sec <= 10 ? BgmMood.urgent : (sec <= 20 ? BgmMood.tension : BgmMood.calm));
     unawaited(_sound.setBgmMood(mood));
   }
 
@@ -148,11 +171,13 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
 
   /// Advances the Phase-1 countdown timer by 1 second (exposed for deterministic tests).
   void tickOneSecond() {
-    if (!mounted || state.phase != SessionPhase.wordHunt || state.isTimerPaused) {
+    if (!mounted || state.phase != SessionPhase.wordHunt || state.isTimerPaused) return;
+    final nextComboLeft = max(0, state.comboSecondsLeft - 1);
+    if (state.isUnlimitedTime) {
+      state = state.copyWith(comboSecondsLeft: nextComboLeft, comboCount: nextComboLeft == 0 ? 0 : state.comboCount);
       return;
     }
     final nextSec = max(0, state.remainingSeconds - 1);
-    final nextComboLeft = max(0, state.comboSecondsLeft - 1);
     if (nextSec <= 7 && nextSec > 0) _playSound(GameSound.tick);
     state = state.copyWith(
       remainingSeconds: nextSec,
@@ -160,23 +185,25 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
       comboCount: nextComboLeft == 0 ? 0 : state.comboCount,
     );
     _syncBgm();
-    if (nextSec == 0) {
-      _handleTimerExpired();
-    }
+    if (nextSec == 0) _handleTimerExpired();
   }
 
   void _handleTimerExpired() {
     _stopTimer();
     unawaited(_sound.setBgmMood(BgmMood.none));
+    unawaited(_voice.stop());
     if (state.foundWords.length >= state.session.targetWordCount) {
       enterQuoteGuessPhase();
       return;
     }
+    if (state.timeExtensionsUsed >= 2) {
+      state = state.copyWith(isUnlimitedTime: true);
+      _startTimer();
+      _syncBgm();
+      return;
+    }
     _playSound(GameSound.invalid);
-    state = state.copyWith(
-      phase: SessionPhase.timeOutChoice,
-      activePath: const [],
-    );
+    state = state.copyWith(phase: SessionPhase.timeOutChoice, activePath: const []);
   }
 
   Future<bool> buyTimeExtension() async {
@@ -184,18 +211,17 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     final progress = _ref.read(progressControllerProvider).progress;
     final cost = state.nextExtensionCost;
     if (progress.coins < cost) return false;
-
-    await _ref.read(progressControllerProvider.notifier).applyExternalProgress(
-          progress.copyWith(coins: progress.coins - cost),
-        );
+    final grantsUnlimited = state.nextExtensionGrantsUnlimited;
+    await _ref.read(progressControllerProvider.notifier).applyExternalProgress(progress.copyWith(coins: progress.coins - cost));
     _playSound(GameSound.bonus);
     _nonce += 1;
     state = state.copyWith(
       phase: SessionPhase.wordHunt,
       remainingSeconds: extensionSeconds,
       timeExtensionsUsed: state.timeExtensionsUsed + 1,
+      isUnlimitedTime: grantsUnlimited,
       floatingPop: FloatingScorePop(
-        label: '+$extensionSeconds sn',
+        label: grantsUnlimited ? '∞ Süresiz!' : '+$extensionSeconds sn',
         isBonus: true,
         nonce: _nonce,
       ),
@@ -207,21 +233,30 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
 
   void togglePause() {
     if (state.phase != SessionPhase.wordHunt) return;
-    state = state.copyWith(isTimerPaused: !state.isTimerPaused);
+    final nextPaused = !state.isTimerPaused;
+    state = state.copyWith(isTimerPaused: nextPaused);
     _syncBgm();
+    if (nextPaused) unawaited(_voice.stop());
   }
 
   void updateActivePath(List<(int, int)> path) {
     if (state.phase != SessionPhase.wordHunt) return;
-    if (path.length > state.activePath.length &&
-        _ref.read(progressControllerProvider).progress.soundEnabled) {
+    if (path.length > state.activePath.length && _ref.read(progressControllerProvider).progress.soundEnabled) {
       unawaited(_sound.playTileNote(path.length - 1));
     }
     state = state.copyWith(activePath: List<(int, int)>.unmodifiable(path));
   }
 
-  void selectSpotlightWord(String wordKey) =>
-      state = state.copyWith(spotlightWordKey: wordKey);
+  void _speakSpotlight(String wordKey) {
+    if (!_voiceAutoOn) return;
+    final kind = state.foundWords.contains(wordKey) ? VoiceClipKind.word : VoiceClipKind.meaning;
+    unawaited(_voice.playClip(wordKey, kind));
+  }
+
+  void selectSpotlightWord(String wordKey) {
+    state = state.copyWith(spotlightWordKey: wordKey);
+    _speakSpotlight(wordKey);
+  }
 
   void cycleSpotlightWord(int delta) {
     final words = state.session.boardLevel.words;
@@ -229,8 +264,20 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     final rem = words.where((w) => !state.foundWords.contains(w.word)).toList();
     final pool = rem.isNotEmpty ? rem : words;
     final curIdx = pool.indexWhere((w) => w.word == state.spotlightWordKey);
-    final nextIdx = curIdx < 0 ? 0 : (curIdx + delta) % pool.length;
-    state = state.copyWith(spotlightWordKey: pool[nextIdx].word);
+    final nextKey = pool[curIdx < 0 ? 0 : (curIdx + delta) % pool.length].word;
+    state = state.copyWith(spotlightWordKey: nextKey);
+    _speakSpotlight(nextKey);
+  }
+
+  void _speakFoundOutcome(HuntCommitOutcome outcome, MultiQuoteSessionState next) {
+    final echoKey = next.meaningEcho?.wordKey;
+    if (!_voiceAutoOn || echoKey == null) return;
+    final nextSpot = next.spotlightWordKey;
+    if (outcome == HuntCommitOutcome.foundTarget && nextSpot != null) {
+      unawaited(_voice.playSequence([(echoKey, VoiceClipKind.word), (nextSpot, VoiceClipKind.meaning)]));
+    } else {
+      unawaited(_voice.playClip(echoKey, VoiceClipKind.word));
+    }
   }
 
   void commitPath() {
@@ -242,17 +289,19 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
       nonce: _nonce,
     );
     state = nextState;
-
     switch (outcome) {
       case HuntCommitOutcome.foundTarget:
         _playSound(GameSound.found);
         _syncBgm();
+        _speakFoundOutcome(outcome, nextState);
       case HuntCommitOutcome.finishedAllTargets:
         _playSound(GameSound.victory);
+        _speakFoundOutcome(outcome, nextState);
         enterQuoteGuessPhase();
       case HuntCommitOutcome.bonusWord:
         _playSound(GameSound.bonus);
         _syncBgm();
+        _speakFoundOutcome(outcome, nextState);
       case HuntCommitOutcome.invalid:
         _playSound(GameSound.invalid);
       case HuntCommitOutcome.ignored:
@@ -288,7 +337,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
   }
 
   Future<bool> useTimeBoostJoker() async {
-    if (state.phase != SessionPhase.wordHunt) return false;
+    if (state.phase != SessionPhase.wordHunt || state.isUnlimitedTime) return false;
     final progress = _ref.read(progressControllerProvider).progress;
     if (progress.coins < timeBoostCost) {
       _emitInvalid('Yetersiz Akçe ($timeBoostCost gerekir)');
@@ -353,8 +402,14 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     state = state.copyWith(currentBlankIndex: blankIdx, showCluePeek: false);
   }
 
-  void toggleCluePeek() =>
-      state = state.copyWith(showCluePeek: !state.showCluePeek);
+  void toggleCluePeek() {
+    final nextShow = !state.showCluePeek;
+    state = state.copyWith(showCluePeek: nextShow);
+    final blank = state.currentBlankQuestion;
+    if (nextShow && blank != null && _voiceAutoOn) {
+      unawaited(_voice.playClip(blank.wordKey, VoiceClipKind.meaning));
+    }
+  }
 
   void submitBlankGuess(String chosenKey) {
     if (state.phase != SessionPhase.quoteGuess) return;
@@ -369,10 +424,11 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
 
     if (chosenKey == blank.wordKey) {
       _playSound(GameSound.found);
+      if (_voiceAutoOn) unawaited(_voice.playClip(blank.wordKey, VoiceClipKind.word));
       updated[qIdx][bIdx] = blank.copyWith(solved: true);
       state = state.copyWith(
-        guessQuestions: _freezeMatrix(updated),
-        currentBlankIndex: _nextUnsolvedBlank(updated[qIdx]) ?? bIdx,
+        guessQuestions: SessionQuizBuilder.freezeMatrix(updated),
+        currentBlankIndex: SessionQuizBuilder.nextUnsolvedBlank(updated[qIdx]) ?? bIdx,
         showCluePeek: false,
         totalCorrectGuesses: state.totalCorrectGuesses + 1,
       );
@@ -382,6 +438,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     _playSound(GameSound.invalid);
     final nextWrong = {...blank.wrongTriedKeys, chosenKey};
     final autoReveal = nextWrong.length >= 2;
+    if (autoReveal && _voiceAutoOn) unawaited(_voice.playClip(blank.wordKey, VoiceClipKind.word));
     updated[qIdx][bIdx] = blank.copyWith(
       wrongTriedKeys: nextWrong,
       solved: autoReveal,
@@ -389,26 +446,11 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     );
     state = state.copyWith(
       invalidShakeNonce: state.invalidShakeNonce + 1,
-      guessQuestions: _freezeMatrix(updated),
+      guessQuestions: SessionQuizBuilder.freezeMatrix(updated),
       currentBlankIndex:
-          autoReveal ? (_nextUnsolvedBlank(updated[qIdx]) ?? bIdx) : bIdx,
+          autoReveal ? (SessionQuizBuilder.nextUnsolvedBlank(updated[qIdx]) ?? bIdx) : bIdx,
       showCluePeek: false,
     );
-  }
-
-  List<List<QuoteBlankQuestion>> _freezeMatrix(
-    List<List<QuoteBlankQuestion>> rows,
-  ) {
-    return List<List<QuoteBlankQuestion>>.unmodifiable(
-      rows.map((l) => List<QuoteBlankQuestion>.unmodifiable(l)),
-    );
-  }
-
-  int? _nextUnsolvedBlank(List<QuoteBlankQuestion> blanks) {
-    for (var i = 0; i < blanks.length; i++) {
-      if (!blanks[i].solved) return i;
-    }
-    return null;
   }
 
   Future<void> nextQuoteOrSummary() async {

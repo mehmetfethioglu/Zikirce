@@ -235,6 +235,12 @@ class ProgressController extends StateNotifier<ProgressState> {
     await _progressRepo.saveProgress(updated);
   }
 
+  Future<void> setVoiceNarrationEnabled(bool enabled) async {
+    final updated = state.progress.copyWith(voiceNarrationEnabled: enabled);
+    state = state.copyWith(progress: updated);
+    await _progressRepo.saveProgress(updated);
+  }
+
   Future<void> setMusicEnabled(bool enabled) async {
     final updated = state.progress.copyWith(musicEnabled: enabled);
     state = state.copyWith(progress: updated);

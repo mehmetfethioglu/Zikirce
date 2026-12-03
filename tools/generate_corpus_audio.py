@@ -30,6 +30,7 @@ from tts.cuhela_tts_config import (
     compute_max_output_tokens,
     load_pronunciation_overrides,
 )
+from tts.cloud_gemini_tts_client import CloudGeminiTtsClient
 from tts.gemini_tts_client import GeminiTtsClient, TtsSynthesizer
 
 DEFAULT_CORPUS = Path("assets/data/risale_corpus.json.gz")
@@ -82,7 +83,10 @@ def _is_daily_quota_error(exc: Exception) -> bool:
 
 def _is_fatal_api_error(exc: Exception) -> bool:
     msg = str(exc).upper()
-    return any(tok in msg for tok in ("400", "401", "403", "404", "API_KEY_INVALID", "PERMISSION_DENIED"))
+    return any(
+        tok in msg
+        for tok in ("400", "401", "403", "404", "API_KEY_INVALID", "PERMISSION_DENIED", "UNAUTHENTICATED", "SERVICE_DISABLED")
+    )
 
 
 def _encode_pcm_clip(pcm: bytes, m4a_path: Path, bitrate: str) -> int:
@@ -334,12 +338,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--pack", default=None)
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--limit", type=int, default=0)
+    parser.add_argument("--backend", default="cloud", choices=("cloud", "aistudio"))
+    parser.add_argument("--project", default="cuhela")
     parser.add_argument("--voice", default=DEFAULT_VOICE)
-    parser.add_argument("--model", default="gemini-2.5-flash-preview-tts")
+    parser.add_argument("--model", default=None)
     parser.add_argument("--bitrate", default="32k", choices=("24k", "32k", "48k"))
-    parser.add_argument("--word-batch-size", type=int, default=12)
-    parser.add_argument("--meaning-batch-size", type=int, default=10)
-    parser.add_argument("--pacing", type=float, default=6.5)
+    parser.add_argument("--word-batch-size", type=int, default=8)
+    parser.add_argument("--meaning-batch-size", type=int, default=6)
+    parser.add_argument("--pacing", type=float, default=None)
     parser.add_argument("--max-usd", type=float, default=4.50, help="Sert maliyet tavanı (USD)")
     parser.add_argument("--single-mode", action="store_true", help="Batch yerine tek tek üret")
     parser.add_argument("--probe", action="store_true", help="1 kelime + 1 anlam ile 5 sn canlı doğrulama")
@@ -349,6 +355,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args(argv)
 
+    if args.model is None:
+        args.model = "gemini-2.5-flash-tts" if args.backend == "cloud" else "gemini-2.5-flash-preview-tts"
+    if args.pacing is None:
+        args.pacing = 0.4 if args.backend == "cloud" else 6.5
     if args.probe:
         args.limit, args.word_batch_size, args.meaning_batch_size, args.pacing = 1, 1, 1, 0.0
     elif args.single_mode:
@@ -361,7 +371,11 @@ def main(argv: list[str] | None = None) -> int:
         return _run_dry_run(entries, args)
 
     require_ffmpeg()
-    client = GeminiTtsClient(model=args.model)
+    client: TtsSynthesizer = (
+        CloudGeminiTtsClient(project_id=args.project, model=args.model)
+        if args.backend == "cloud"
+        else GeminiTtsClient(model=args.model)
+    )
     out_dir = Path(args.out)
     manifest = run_batch(
         entries, client, out_dir, voice=args.voice, bitrate=args.bitrate,

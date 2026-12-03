@@ -140,7 +140,7 @@ class _LeaderboardLoadedCard extends StatelessWidget {
               const SizedBox(width: 7),
               Expanded(
                 child: Text(
-                  'Bugünkü Sıralama',
+                  'Bugünkü Puan Sıralaması',
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.w900,
@@ -207,7 +207,7 @@ class _LeaderboardRowTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final sec = (entry.elapsedMs / 1000).toStringAsFixed(0);
+    final total = entry.totalScore ?? entry.score;
     return Container(
       margin: const EdgeInsets.only(bottom: 6),
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
@@ -270,7 +270,7 @@ class _LeaderboardRowTile extends StatelessWidget {
             ),
           ),
           Text(
-            '${entry.score}/27',
+            '${entry.score} P',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w900,
@@ -279,7 +279,7 @@ class _LeaderboardRowTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            '${sec}sn',
+            'Toplam $total',
             style: TextStyle(fontSize: 11.5, color: palette.inkMuted),
           ),
         ],

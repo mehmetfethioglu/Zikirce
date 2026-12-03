@@ -289,18 +289,20 @@ jobs:
                   "docs/play_store_whats_new/whatsnew-tr-TR",
                   (
                       f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                      "• Yenilenen dikey 2.5B Şanlıurfa-Harran haritası ve kıvrımlı taş yollar.\n"
-                      "• Yeni etkileşimli karşılama turu ve uygulama içi Sürüm Notları ekranı.\n"
-                      "• Kelime avı harf matrisi taşma düzeltmesi ve arayüz iyileştirmeleri."
+                      "• Sesli anlatım eklendi: Kelime anlamlarını ve bulduğunuz kelimeleri sesli dinleyebilir, istediğinizde tekrar çalabilirsiniz.\n"
+                      "• 27 Soru’da geri sayım anlam seslendirildikten sonra başlar; artık günde birden fazla kez yeni kelimelerle oynanabilir.\n"
+                      "• Sıralama yenilendi: Bugün, Bu Hafta ve Genel puan tablolarıyla her oturum puanınızı büyütür.\n"
+                      "• Kelime oturumlarında 2. ek süreden sonra tüm kelimeleri bulana kadar süresiz devam edebilirsiniz."
                   ),
               ),
               "en-US": load_whatsnew(
                   "docs/play_store_whats_new/whatsnew-en-US",
                   (
                       f"Cühela v{TARGET_VERSION} (Build {TARGET_BUILD}) TestFlight:\n"
-                      "• Redesigned full-portrait 2.5D Şanlıurfa-Harran world with winding stone paths.\n"
-                      "• New interactive welcome onboarding tour and in-app Release Notes modal.\n"
-                      "• Word hunt letter matrix clipping fix and UI polish."
+                      "• Voice narration added: Listen to word meanings and discovered words aloud, and replay them anytime.\n"
+                      "• In the 27-Question challenge, the countdown now starts after the clue is read aloud, and you can play multiple fresh sessions each day.\n"
+                      "• Upgraded points leaderboard: Climb Daily, Weekly, and All-Time rankings as every completed session grows your score.\n"
+                      "• In word sessions, after two time extensions you can keep playing without a timer until all words are found."
                   ),
               ),
           }

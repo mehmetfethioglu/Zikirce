@@ -60,8 +60,12 @@ class _ActiveChallengeBody extends StatelessWidget {
           padding: const EdgeInsets.fromLTRB(12, 8, 14, 20),
           curveHeight: 16,
           seamOverlay: FloatingSeamPill(
-            label: '${state.activeIndex + 1} / 27  •  ${secs}s',
-            accentColor: state.remainingSeconds <= 3.5 ? palette.coral : palette.ink,
+            label: state.isNarratingClue
+                ? '${state.activeIndex + 1} / 27  •  Dinle...'
+                : '${state.activeIndex + 1} / 27  •  ${secs}s',
+            accentColor: !state.isNarratingClue && state.remainingSeconds <= 3.5
+                ? palette.coral
+                : palette.ink,
           ),
           child: _ChallengeTopBar(state: state, onExit: onExit),
         ),
@@ -188,7 +192,7 @@ class _ChallengeTopBar extends StatelessWidget {
                 ),
               ),
               Text(
-                'Günün Meydan Okuması',
+                'Oturum #${state.sessionNumber} • Günlük Çark',
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -199,21 +203,15 @@ class _ChallengeTopBar extends StatelessWidget {
           ),
         ),
         _CountChip(
-          label: '${state.correctCount}',
-          icon: Icons.check_rounded,
-          color: palette.accent,
+          label: '+${state.livePoints} P',
+          icon: Icons.stars_rounded,
+          color: palette.warm,
         ),
         const SizedBox(width: 5),
         _CountChip(
           label: '${state.passedCount}',
           icon: Icons.refresh_rounded,
-          color: palette.warm,
-        ),
-        const SizedBox(width: 5),
-        _CountChip(
-          label: '${state.wrongCount}',
-          icon: Icons.close_rounded,
-          color: palette.coral,
+          color: palette.accent,
         ),
       ],
     );

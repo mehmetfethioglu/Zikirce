@@ -9,6 +9,7 @@ class DivanCompetitor {
     required this.score,
     required this.rank,
     required this.isCurrentPlayer,
+    this.totalScore,
     required this.subtitle,
     this.elapsedMs,
   });
@@ -18,6 +19,7 @@ class DivanCompetitor {
   final int score;
   final int rank;
   final bool isCurrentPlayer;
+  final int? totalScore;
   final String subtitle;
   final int? elapsedMs;
 

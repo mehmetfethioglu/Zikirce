@@ -11,10 +11,16 @@ class DailyChallengeGenerator {
 
   List<DailyQuestionItem> generateForDate(
     DateTime date,
-    DictionaryRepository dictionary,
-  ) {
+    DictionaryRepository dictionary, {
+    int sessionIndex = 0,
+    Set<String> excludeKeys = const <String>{},
+  }) {
     final daySeed = date.year * 10000 + date.month * 100 + date.day;
-    final rng = Random(daySeed ^ 0x5EED27);
+    final seed = sessionIndex <= 0
+        ? (daySeed ^ 0x5EED27)
+        : ((daySeed ^ 0x5EED27 ^ ((sessionIndex + 1) * 0x9E3779B1)) &
+            0x7FFFFFFF);
+    final rng = Random(seed);
     final questions = <DailyQuestionItem>[];
 
     for (var i = 0; i < kDailyChallengeLetters.length; i++) {
@@ -31,7 +37,14 @@ class DailyChallengeGenerator {
         throw StateError('No dictionary entries available for letter $letter');
       }
 
-      final target = targetPool[rng.nextInt(targetPool.length)];
+      final unseenPool = excludeKeys.isEmpty
+          ? targetPool
+          : targetPool
+              .where((e) => !excludeKeys.contains(e.key))
+              .toList(growable: false);
+      final selectionPool = unseenPool.isNotEmpty ? unseenPool : targetPool;
+
+      final target = selectionPool[rng.nextInt(selectionPool.length)];
       final distractors = _pickSameLetterDistractors(
         target: target,
         sameLetterPool: rawPool,
