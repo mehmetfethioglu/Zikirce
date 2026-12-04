@@ -137,7 +137,8 @@ List<_ShowcaseChapter> _resolveActiveChapters() {
 }
 
 void main() {
-  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.fullyLive;
 
   testWidgets(
     'Zikirce Full Feature Showcase Tour',
@@ -152,7 +153,13 @@ void main() {
       );
 
       app.main(<String>[]);
-      await _pumpFrames(tester, 18);
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 250));
+        if (tester.any(find.byType(MaterialApp))) {
+          break;
+        }
+      }
+      await _pumpFrames(tester, 16);
 
       _emit('SHOWCASE_TOUR_START');
       await _pumpFrames(tester, 8);

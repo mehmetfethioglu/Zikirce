@@ -28,11 +28,31 @@ done_flag = out_dir / "tour_done.flag"
 
 rec_proc = None
 started_rec = False
+granted_late = False
 captured = set()
+
+def _ensure_android_permissions_clear():
+    for perm in (
+        "android.permission.POST_NOTIFICATIONS",
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+    ):
+        subprocess.run(["adb", "shell", "pm", "grant", "com.akarworks.zikirce", perm], capture_output=True, check=False)
+    win = subprocess.run(["adb", "shell", "dumpsys", "window", "windows"], capture_output=True, text=True, check=False).stdout
+    if "GrantPermissionsActivity" in win or "PermissionController" in win:
+        subprocess.run(["adb", "shell", "input", "tap", "540", "1300"], capture_output=True, check=False)
+        time.sleep(0.6)
+        subprocess.run(["adb", "shell", "input", "keyevent", "66"], capture_output=True, check=False)
 
 while True:
     text = log_file.read_text(encoding="utf-8", errors="ignore") if log_file.exists() else ""
+    if platform == "android" and not granted_late and "Zikirce Full Feature Showcase Tour" in text:
+        granted_late = True
+        _ensure_android_permissions_clear()
+
     if not started_rec and "SHOWCASE_TOUR_START" in text:
+        if platform == "android":
+            _ensure_android_permissions_clear()
         started_rec = True
         (out_dir / "rec_start_ms.txt").write_text(str(int(time.time() * 1000)), encoding="utf-8")
         if platform == "android":
@@ -63,20 +83,29 @@ while True:
 
 if rec_proc is not None and rec_proc.poll() is None:
     if platform == "android":
-        subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], capture_output=True, check=False)
+        subprocess.run(["adb", "shell", "pkill", "-SIGINT", "screenrecord"], capture_output=True, check=False)
+        subprocess.run(["adb", "shell", "killall", "-INT", "screenrecord"], capture_output=True, check=False)
     else:
         rec_proc.send_signal(signal.SIGINT)
     try:
-        rec_proc.wait(timeout=10)
+        rec_proc.wait(timeout=15)
     except subprocess.TimeoutExpired:
         rec_proc.terminate()
 PY
 
 if [ "$PLATFORM" = "android" ]; then
+  adb shell svc power stayon true || true
+  adb shell wm dismiss-keyguard || true
   adb shell settings put global sysui_demo_allowed 1 || true
   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941 || true
   adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false || true
   adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 || true
+
+  flutter build apk --debug --target=integration_test/showcase_tour_test.dart
+  adb install -r -g build/app/outputs/flutter-apk/app-debug.apk || true
+  adb shell pm grant com.akarworks.zikirce android.permission.POST_NOTIFICATIONS || true
+  adb shell pm grant com.akarworks.zikirce android.permission.ACCESS_FINE_LOCATION || true
+  adb shell pm grant com.akarworks.zikirce android.permission.ACCESS_COARSE_LOCATION || true
 
   python3 -u "$OUT_DIR/_watcher.py" android "" &
   WATCHER_PID=$!
@@ -88,8 +117,8 @@ if [ "$PLATFORM" = "android" ]; then
   touch "$OUT_DIR/tour_done.flag"
   wait "$WATCHER_PID" || true
 
-  adb shell pkill -2 screenrecord || true
-  sleep 4
+  adb shell pkill -SIGINT screenrecord || true
+  sleep 3
   adb pull /sdcard/zikirce_showcase_android.mp4 "$OUT_DIR/master_showcase.mp4" || true
 
 elif [ "$PLATFORM" = "ios" ]; then
@@ -110,7 +139,7 @@ elif [ "$PLATFORM" = "ios" ]; then
 fi
 
 python3 - "$PLATFORM" << 'PY'
-import json, re, sys, time
+import hashlib, json, re, sys, time
 from pathlib import Path
 
 platform = sys.argv[1]
@@ -145,15 +174,22 @@ manifest = {
     "chapters": chapters,
 }
 (out_dir / "showcase_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-print(f"Generated {platform} manifest with {len(chapters)} chapters")
-if not chapters:
+
+hashes = set()
+for shot in sorted((out_dir / "screenshots").glob("*.png")):
+    hashes.add(hashlib.sha256(shot.read_bytes()).hexdigest())
+
+master = out_dir / "master_showcase.mp4"
+mp4_size = master.stat().st_size if master.exists() else 0
+print(f"Manifest chapters={len(chapters)}, unique_screenshots={len(hashes)}, master_mp4_bytes={mp4_size}")
+if not chapters or len(hashes) < 6 or mp4_size < 150000:
     sys.exit(1)
 PY
-MANIFEST_EXIT=$?
+VERIFY_EXIT=$?
 
 rm -f "$OUT_DIR/_watcher.py"
 ls -la "$OUT_DIR" "$OUT_DIR/screenshots" || true
-if [ ! -s "$OUT_DIR/master_showcase.mp4" ] || [ "$MANIFEST_EXIT" -ne 0 ]; then
+if [ "$VERIFY_EXIT" -ne 0 ]; then
   exit 1
 fi
 exit "${DRIVE_EXIT:-0}"
