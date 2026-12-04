@@ -113,6 +113,25 @@ void _emit(String line) {
   print(line);
 }
 
+Future<void> _dismissOverlayPrompts(WidgetTester tester) async {
+  for (var pass = 0; pass < 3; pass++) {
+    var tapped = false;
+    for (final label in const [
+      'Daha Sonra Hatırlat',
+      'Daha sonra hatırlat',
+      'Harika, Keşfet!',
+    ]) {
+      final finder = find.text(label);
+      if (finder.evaluate().isNotEmpty) {
+        await tester.tap(finder.first);
+        await _pumpFrames(tester, 4);
+        tapped = true;
+      }
+    }
+    if (!tapped) break;
+  }
+}
+
 Future<void> _pumpFrames(
   WidgetTester tester,
   int count, {
@@ -169,6 +188,7 @@ void main() {
           }
         }
         await _pumpFrames(tester, 16);
+        await _dismissOverlayPrompts(tester);
 
         _emit('SHOWCASE_TOUR_START');
         await _pumpFrames(tester, 8);
@@ -180,6 +200,9 @@ void main() {
           try {
             appRouter.go(chapter.route);
             await _pumpFrames(tester, 8);
+            if (!chapter.closeSheetAfter) {
+              await _dismissOverlayPrompts(tester);
+            }
 
             _emit('SHOWCASE_SHOT:${chapter.id}');
             await _pumpFrames(tester, 6);

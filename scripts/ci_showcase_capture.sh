@@ -86,14 +86,23 @@ while True:
 
 if rec_proc is not None and rec_proc.poll() is None:
     if platform == "android":
-        subprocess.run(["adb", "shell", "pkill", "-SIGINT", "screenrecord"], capture_output=True, check=False)
-        subprocess.run(["adb", "shell", "killall", "-INT", "screenrecord"], capture_output=True, check=False)
+        subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], capture_output=True, check=False)
+        subprocess.run(["adb", "shell", "for p in $(pidof screenrecord); do kill -2 $p; done"], capture_output=True, check=False)
+        for _ in range(30):
+            pid_check = subprocess.run(["adb", "shell", "pidof", "screenrecord"], capture_output=True, text=True, check=False)
+            if not pid_check.stdout.strip():
+                break
+            time.sleep(0.5)
+        try:
+            rec_proc.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            rec_proc.terminate()
     else:
         rec_proc.send_signal(signal.SIGINT)
-    try:
-        rec_proc.wait(timeout=15)
-    except subprocess.TimeoutExpired:
-        rec_proc.terminate()
+        try:
+            rec_proc.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            rec_proc.terminate()
 PY
 
 if [ "$PLATFORM" = "android" ]; then
@@ -123,8 +132,14 @@ if [ "$PLATFORM" = "android" ]; then
   touch "$OUT_DIR/tour_done.flag"
   wait "$WATCHER_PID" || true
 
-  adb shell pkill -SIGINT screenrecord || true
-  sleep 3
+  adb shell pkill -2 screenrecord || true
+  for _ in $(seq 1 20); do
+    if [ -z "$(adb shell pidof screenrecord 2>/dev/null || true)" ]; then
+      break
+    fi
+    sleep 0.5
+  done
+  sleep 2
   adb pull /sdcard/zikirce_showcase_android.mp4 "$OUT_DIR/master_showcase.mp4" || true
 
 elif [ "$PLATFORM" = "ios" ]; then
@@ -187,8 +202,9 @@ for shot in sorted((out_dir / "screenshots").glob("*.png")):
 
 master = out_dir / "master_showcase.mp4"
 mp4_size = master.stat().st_size if master.exists() else 0
-print(f"Manifest chapters={len(chapters)}, unique_screenshots={len(hashes)}, master_mp4_bytes={mp4_size}")
-if not chapters or len(hashes) < 6 or mp4_size < 150000:
+has_moov = b"moov" in master.read_bytes() if master.exists() else False
+print(f"Manifest chapters={len(chapters)}, unique_screenshots={len(hashes)}, master_mp4_bytes={mp4_size}, has_moov={has_moov}")
+if not chapters or len(hashes) < 6 or mp4_size < 150000 or not has_moov:
     sys.exit(1)
 PY
 VERIFY_EXIT=$?
