@@ -27,6 +27,8 @@ shots_dir = out_dir / "screenshots"
 done_flag = out_dir / "tour_done.flag"
 
 rec_proc = None
+ff_proc = None
+ff_log_fh = None
 started_rec = False
 granted_late = False
 captured = set()
@@ -41,7 +43,7 @@ def _ensure_android_permissions_clear():
     win = subprocess.run(["adb", "shell", "dumpsys", "window", "windows"], capture_output=True, text=True, check=False).stdout
     if "GrantPermissionsActivity" in win or "PermissionController" in win:
         subprocess.run(["adb", "shell", "input", "tap", "540", "1300"], capture_output=True, check=False)
-        time.sleep(0.6)
+        time.sleep(0.5)
         subprocess.run(["adb", "shell", "input", "keyevent", "66"], capture_output=True, check=False)
     if "Application Not Responding" in win or "AppNotResponding" in win:
         subprocess.run(["adb", "shell", "input", "tap", "540", "1230"], capture_output=True, check=False)
@@ -60,8 +62,25 @@ while True:
         (out_dir / "rec_start_ms.txt").write_text(str(int(time.time() * 1000)), encoding="utf-8")
         if platform == "android":
             rec_proc = subprocess.Popen(
-                ["adb", "shell", "screenrecord", "--bit-rate", "6000000", "--time-limit", "78", "/sdcard/zikirce_showcase_android.mp4"]
+                ["adb", "exec-out", "screenrecord", "--output-format=h264", "--bit-rate", "6000000", "--time-limit", "110", "-"],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
             )
+            ff_log_fh = open(out_dir / "ffmpeg_rec.log", "wb")
+            ff_proc = subprocess.Popen(
+                [
+                    "ffmpeg", "-y", "-use_wallclock_as_timestamps", "1",
+                    "-f", "h264", "-i", "pipe:0",
+                    "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+                    "-vsync", "cfr", "-r", "30", "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(out_dir / "master_showcase.mp4"),
+                ],
+                stdin=rec_proc.stdout,
+                stdout=subprocess.DEVNULL,
+                stderr=ff_log_fh,
+            )
+            if rec_proc.stdout:
+                rec_proc.stdout.close()
         elif platform == "ios" and sim_udid:
             rec_proc = subprocess.Popen(
                 ["xcrun", "simctl", "io", sim_udid, "recordVideo", "--codec=h264", "--force", str(out_dir / "master_showcase.mp4")]
@@ -84,20 +103,30 @@ while True:
         break
     time.sleep(0.25)
 
-if rec_proc is not None and rec_proc.poll() is None:
-    if platform == "android":
-        subprocess.run(["adb", "shell", "pkill", "-INT", "screenrecord"], capture_output=True, check=False)
-        subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], capture_output=True, check=False)
+if platform == "android":
+    subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], capture_output=True, check=False)
+    if rec_proc is not None and rec_proc.poll() is None:
         try:
-            rec_proc.wait(timeout=45)
+            rec_proc.wait(timeout=5)
         except subprocess.TimeoutExpired:
             rec_proc.terminate()
-    else:
-        rec_proc.send_signal(signal.SIGINT)
+            try:
+                rec_proc.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                rec_proc.kill()
+    if ff_proc is not None:
         try:
-            rec_proc.wait(timeout=15)
+            ff_proc.wait(timeout=45)
         except subprocess.TimeoutExpired:
-            rec_proc.terminate()
+            ff_proc.terminate()
+    if ff_log_fh is not None:
+        ff_log_fh.close()
+elif rec_proc is not None and rec_proc.poll() is None:
+    rec_proc.send_signal(signal.SIGINT)
+    try:
+        rec_proc.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        rec_proc.terminate()
 PY
 
 if [ "$PLATFORM" = "android" ]; then
@@ -127,15 +156,6 @@ if [ "$PLATFORM" = "android" ]; then
   touch "$OUT_DIR/tour_done.flag"
   wait "$WATCHER_PID" || true
 
-  for _ in $(seq 1 40); do
-    if [ -z "$(adb shell pidof screenrecord 2>/dev/null || true)" ]; then
-      break
-    fi
-    sleep 0.5
-  done
-  sleep 2
-  adb pull /sdcard/zikirce_showcase_android.mp4 "$OUT_DIR/master_showcase.mp4" || true
-
 elif [ "$PLATFORM" = "ios" ]; then
   flutter build ios --debug --simulator --no-codesign --target=integration_test/showcase_tour_test.dart
   rm -rf build/ios/iphonesimulator/Runner.app/PlugIns/*.appex || true
@@ -152,6 +172,8 @@ elif [ "$PLATFORM" = "ios" ]; then
   wait "$WATCHER_PID" || true
   sleep 3
 fi
+
+ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "$OUT_DIR/master_showcase.mp4" || true
 
 python3 - "$PLATFORM" << 'PY'
 import hashlib, json, re, sys, time
@@ -198,7 +220,7 @@ master = out_dir / "master_showcase.mp4"
 mp4_size = master.stat().st_size if master.exists() else 0
 has_moov = b"moov" in master.read_bytes() if master.exists() else False
 print(f"Manifest chapters={len(chapters)}, unique_screenshots={len(hashes)}, master_mp4_bytes={mp4_size}, has_moov={has_moov}")
-if not chapters or len(hashes) < 6 or mp4_size < 150000 or not has_moov:
+if len(chapters) < 12 or len(hashes) < 10 or mp4_size < 150000 or not has_moov:
     sys.exit(1)
 PY
 VERIFY_EXIT=$?
@@ -206,6 +228,7 @@ VERIFY_EXIT=$?
 rm -f "$OUT_DIR/_watcher.py"
 ls -la "$OUT_DIR" "$OUT_DIR/screenshots" || true
 if [ "$VERIFY_EXIT" -ne 0 ]; then
+  cat "$OUT_DIR/ffmpeg_rec.log" 2>/dev/null | tail -n 30 || true
   exit 1
 fi
 exit "${DRIVE_EXIT:-0}"

@@ -45,6 +45,9 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Ensure FFmpeg installed
+        run: command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+
       - name: Enable KVM hardware acceleration
         run: |
           if [ -e /dev/kvm ]; then

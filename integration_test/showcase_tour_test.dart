@@ -121,6 +121,7 @@ Future<void> _dismissOverlayPrompts(WidgetTester tester) async {
       'Daha sonra hatırlat',
       'Hayır, Ekleme',
       'Hayır, ekleme',
+      'Hayır, kılmadım',
       'Harika, Keşfet!',
     ]) {
       final finder = find.text(label);
@@ -166,6 +167,7 @@ void main() {
     timeout: const Timeout(Duration(minutes: 6)),
     (WidgetTester tester) async {
       final prefs = await SharedPreferences.getInstance();
+      final todayKey = FridayGreetingService.formatDateKey(DateTime.now());
       await prefs.setBool('IsOnboardingCompleted', true);
       await prefs.setInt('Changelog_LastSeenVersionCode', 999);
       await prefs.setString('SelectedLanguage', 'tr');
@@ -173,8 +175,12 @@ void main() {
       await prefs.setString('SelectedCity', 'İstanbul');
       await prefs.setString(
         FridayGreetingService.prefKeyLastShownDate,
-        FridayGreetingService.formatDateKey(DateTime.now()),
+        todayKey,
       );
+      await prefs.setString('LastProcessedKazaDate', todayKey);
+      for (final prayerName in const ['Sabah', 'Öğle', 'İkindi', 'Akşam', 'Yatsı']) {
+        await prefs.setBool('${prayerName}NotificationEnabled', false);
+      }
 
       final originalOnError = FlutterError.onError;
       final originalErrorWidgetBuilder = ErrorWidget.builder;
