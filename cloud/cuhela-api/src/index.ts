@@ -10,12 +10,15 @@ import {
   handleCorpusFile,
   handleManifest,
 } from './handlers/content';
+import { handleChallengeLanding } from './handlers/challenge_link';
 import {
   handleGetDailyLeaderboard,
   handleSubmitDailyScore,
 } from './handlers/leaderboard';
+import { handleGetWeeklyLeague } from './handlers/league';
 import { handleClaimNickname } from './handlers/nickname';
 import { handleGetSync, handlePutSync } from './handlers/sync';
+import { handleTelemetryBatch } from './handlers/telemetry';
 import { CORS_HEADERS, errorResponse, jsonResponse, logError } from './utils';
 
 export default {
@@ -99,6 +102,18 @@ export default {
 
       if (path === '/v1/daily/leaderboard' && request.method === 'GET') {
         return await handleGetDailyLeaderboard(request, env);
+      }
+
+      if (path === '/v1/league/weekly' && request.method === 'GET') {
+        return await handleGetWeeklyLeague(request, env);
+      }
+
+      if (path.startsWith('/c/') && request.method === 'GET') {
+        return handleChallengeLanding(path.slice(3));
+      }
+
+      if (path === '/v1/telemetry/batch' && request.method === 'POST') {
+        return await handleTelemetryBatch(request, env);
       }
 
       return errorResponse('NOT_FOUND', 'Route not found', 404);

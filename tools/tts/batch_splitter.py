@@ -68,6 +68,33 @@ def _spans_to_byte_offsets(
     return [(s * 2, e * 2) for s, e in sample_spans if e > s]
 
 
+def _trim_chunk_edges(
+    pcm_bytes: bytes,
+    rms_th: float,
+    sample_rate: int = 24000,
+    frame_ms: int = 20,
+    pad_sec: float = 0.025,
+) -> bytes:
+    """Trim leading and trailing silence/hiss from a single PCM slice down to pad_sec."""
+    usable = len(pcm_bytes) - (len(pcm_bytes) % 2)
+    if usable <= 0:
+        return pcm_bytes
+    samples = array("h")
+    samples.frombytes(pcm_bytes[:usable])
+    frame_samples = max(1, int(sample_rate * frame_ms / 1000))
+    rms_list = _frame_rms_list(samples, frame_samples)
+    if not rms_list:
+        return pcm_bytes
+    trim_th = max(rms_th, max(rms_list) * 0.05)
+    voiced_idx = [i for i, r in enumerate(rms_list) if r >= trim_th]
+    if not voiced_idx:
+        return pcm_bytes
+    pad_samples = int(pad_sec * sample_rate)
+    start_s = max(0, voiced_idx[0] * frame_samples - pad_samples)
+    end_s = min(len(samples), (voiced_idx[-1] + 1) * frame_samples + pad_samples)
+    return pcm_bytes[start_s * 2 : end_s * 2] if end_s > start_s else pcm_bytes
+
+
 def detect_speech_segments(
     pcm_bytes: bytes,
     sample_rate: int = 24000,
@@ -75,7 +102,7 @@ def detect_speech_segments(
     silence_rms: float = 220.0,
     min_gap_sec: float = 0.85,
     min_speech_sec: float = 0.18,
-    pad_sec: float = 0.06,
+    pad_sec: float = 0.025,
 ) -> list[tuple[int, int]]:
     """Detect byte-offset (start, end) speech spans in 16-bit mono PCM audio."""
     usable = len(pcm_bytes) - (len(pcm_bytes) % 2)
@@ -119,13 +146,13 @@ def split_batch_pcm_with_diag(
 
     adaptive_th = max(140.0, noise_floor * 2.5)
     rms_candidates: list[float] = []
-    for th in (adaptive_th, 220.0, 350.0):
+    for th in (adaptive_th, 220.0, 350.0, 500.0):
         if all(abs(th - prev) >= 15.0 for prev in rms_candidates):
             rms_candidates.append(th)
 
     gaps = _WORD_GAP_CANDIDATES if kind == "word" else _MEANING_GAP_CANDIDATES
     bytes_per_sec = float(sample_rate * 2)
-    pad_samples = int(0.06 * sample_rate)
+    pad_samples = int(0.025 * sample_rate)
     min_speech_frames = max(1, int(round(0.18 * 1000.0 / frame_ms)))
 
     best_n, best_rms, best_gap = 0, rms_candidates[0], gaps[0]
@@ -138,7 +165,7 @@ def split_batch_pcm_with_diag(
             if len(spans) != len(expected_texts):
                 continue
             byte_spans = _spans_to_byte_offsets(spans, len(samples), frame_samples, pad_samples)
-            chunks = [pcm_bytes[s:e] for s, e in byte_spans]
+            chunks = [_trim_chunk_edges(pcm_bytes[s:e], rms_th, sample_rate=sample_rate) for s, e in byte_spans]
             if len(chunks) == len(expected_texts) and all(
                 check_pcm_not_silent(c) and validate_clip_duration(len(c) / bytes_per_sec, kind, t) is None
                 for c, t in zip(chunks, expected_texts)

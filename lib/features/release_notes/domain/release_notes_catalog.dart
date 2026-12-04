@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.6.1';
-const int kCurrentBuildNumber = 16;
+const String kCurrentAppVersion = '4.7.0';
+const int kCurrentBuildNumber = 17;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,37 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.7.0',
+      dateLabel: 'Aralık 2026',
+      headline: '5.840 Sesli Kelime, Haftalık Divan Ligi & Meydan Okuma',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.record_voice_over_rounded,
+          title: '+3.000 Yeni Sesli Kelime',
+          detail:
+              'Toplam 5.840 kelimede doğal sesli anlam ve telaffuz anlatımı.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.groups_rounded,
+          title: 'Haftalık 20’li Divan Ligi',
+          detail:
+              'Her hafta 20 kişilik gerçek oyuncu gruplarında adil kademe yarışı.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.sports_kabaddi_rounded,
+          title: 'Arkadaşına Meydan Oku',
+          detail:
+              'Aynı 27 Soru oturumunu meydan okuma koduyla paylaşıp birebir yarışın.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.notifications_active_rounded,
+          title: 'Hızlı Başlangıç & Günlük Hatırlatma',
+          detail:
+              'İlk açılışta hızlı örnek tur ve isteğe bağlı günlük çalışma hatırlatması.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.6.1',
       dateLabel: 'Aralık 2026',

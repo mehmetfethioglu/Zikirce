@@ -27,13 +27,14 @@ class SessionBoardGenerator {
     required List<PuzzleLevel> bookQuotes,
     required Set<int> completedQuoteIds,
     int quoteCount = 4,
+    int maxUniqueWords = 16,
     int? anchorQuoteId,
     int? seed,
   }) {
     if (bookQuotes.isEmpty) {
       throw StateError('No quotes available for pack ${pack.id}');
     }
-    final clampedCount = quoteCount.clamp(3, 6);
+    final clampedCount = quoteCount.clamp(1, 6);
     final effectiveCount = min(clampedCount, bookQuotes.length);
     final rng = Random(seed ?? DateTime.now().microsecondsSinceEpoch);
 
@@ -41,6 +42,7 @@ class SessionBoardGenerator {
       bookQuotes: bookQuotes,
       completedQuoteIds: completedQuoteIds,
       count: effectiveCount,
+      maxUniqueWords: maxUniqueWords,
       anchorQuoteId: anchorQuoteId,
       rng: rng,
     );
@@ -77,7 +79,9 @@ class SessionBoardGenerator {
     );
 
     final durationSeconds = switch (effectiveCount) {
-      <= 3 => 75,
+      <= 1 => 60,
+      2 => 70,
+      3 => 75,
       4 => 95,
       5 => 115,
       _ => 135,
@@ -99,6 +103,7 @@ class SessionBoardGenerator {
     required List<PuzzleLevel> bookQuotes,
     required Set<int> completedQuoteIds,
     required int count,
+    required int maxUniqueWords,
     required int? anchorQuoteId,
     required Random rng,
   }) {
@@ -138,10 +143,10 @@ class SessionBoardGenerator {
         final newWords =
             cand.words.where((w) => !usedWords.contains(w.word)).length;
         final totalIfAdded = usedWords.length + newWords;
-        // Favor 8..16 unique board words across 3-6 quotes
+        // Favor up to maxUniqueWords unique board words across session quotes
         var score = newWords * 10;
-        if (totalIfAdded > 16) {
-          score -= (totalIfAdded - 16) * 14;
+        if (totalIfAdded > maxUniqueWords) {
+          score -= (totalIfAdded - maxUniqueWords) * 14;
         }
         if (score > bestScore) {
           bestScore = score;

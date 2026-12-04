@@ -1,4 +1,5 @@
 import { resolveUniqueNickname } from './nickname';
+import { syncPlayerWeeklyCohort } from './league';
 import {
   errorResponse,
   extractAuthHeaders,
@@ -262,6 +263,12 @@ export async function handleSubmitDailyScore(
   )
     .bind(dateKey, auth.playerId, nickname, score, elapsedMs, nowMs)
     .run();
+
+  try {
+    await syncPlayerWeeklyCohort(env, { dateKey, playerId: auth.playerId, nickname });
+  } catch {
+    // Keep score submission resilient if cohort sync hits an edge case.
+  }
 
   logInfo('daily_score_submitted', { dateKey, playerId: auth.playerId, score });
   const summary = await fetchLeaderboardSummary(env, dateKey, auth.playerId, 'daily');

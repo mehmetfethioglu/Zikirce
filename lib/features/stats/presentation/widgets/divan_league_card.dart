@@ -4,6 +4,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../leaderboard/domain/leaderboard_engine.dart';
+import '../../../leaderboard/presentation/widgets/weekly_cohort_sheet.dart';
 import '../../../progress/state/retention_engine.dart';
 
 /// Displays the player's real Divan League tier, 5-tier shield strip,
@@ -66,6 +67,15 @@ class DivanLeagueCard extends StatelessWidget {
               fontSize: 12,
               fontWeight: FontWeight.w700,
               color: league.inPromotionZone ? badgeColor : palette.inkMuted,
+            ),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => showWeeklyCohortSheet(context),
+              icon: const Icon(Icons.groups_rounded, size: 17),
+              label: const Text("Haftalık 20'li Lig Grubumu Gör"),
             ),
           ),
         ],

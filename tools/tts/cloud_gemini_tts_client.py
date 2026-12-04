@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import io
+import threading
 import time
 import wave
 
@@ -12,7 +13,7 @@ import google.auth.transport.requests
 import requests
 
 CLOUD_TTS_ENDPOINT = "https://texttospeech.googleapis.com/v1/text:synthesize"
-_RETRYABLE_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+_RETRYABLE_STATUS_CODES = frozenset({429, 499, 500, 502, 503, 504})
 _FATAL_STATUS_CODES = frozenset({400, 401, 403, 404})
 
 
@@ -63,12 +64,24 @@ class CloudGeminiTtsClient:
             self._credentials = credentials
 
         self._auth_request = google.auth.transport.requests.Request()
-        self._session = session or requests.Session()
+        self._token_lock = threading.Lock()
+        self._injected_session = session
+        self._thread_local = threading.local()
+
+    def _get_session(self) -> requests.Session:
+        if self._injected_session is not None:
+            return self._injected_session
+        sess = getattr(self._thread_local, "session", None)
+        if sess is None:
+            sess = requests.Session()
+            self._thread_local.session = sess
+        return sess
 
     def _bearer_token(self) -> str:
-        if not getattr(self._credentials, "valid", False) or not getattr(self._credentials, "token", None):
-            self._credentials.refresh(self._auth_request)
-        return str(self._credentials.token)
+        with self._token_lock:
+            if not getattr(self._credentials, "valid", False) or not getattr(self._credentials, "token", None):
+                self._credentials.refresh(self._auth_request)
+            return str(self._credentials.token)
 
     def synthesize_pcm(
         self,
@@ -107,7 +120,7 @@ class CloudGeminiTtsClient:
                 headers["x-goog-user-project"] = self.project_id
 
             try:
-                resp = self._session.post(
+                resp = self._get_session().post(
                     CLOUD_TTS_ENDPOINT,
                     headers=headers,
                     json=payload,

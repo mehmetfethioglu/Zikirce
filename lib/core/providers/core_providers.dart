@@ -1,11 +1,14 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/cloud_models.dart';
+import '../../data/models/league_models.dart';
 import '../../data/repositories/dictionary_repository.dart';
 import '../../data/repositories/level_repository.dart';
 import '../../data/repositories/progress_repository.dart';
@@ -18,9 +21,14 @@ import '../../data/services/oauth_token_provider.dart';
 import '../../data/services/session_board_generator.dart';
 import '../../features/daily_challenge/data/daily_session_ledger.dart';
 import '../../features/monetization/services/cuhela_monetization_service.dart';
+import '../../features/monetization/services/rewarded_bonus_service.dart';
+import '../../features/release_notes/domain/release_notes_catalog.dart';
 import '../services/profile_avatar_service.dart';
 import '../services/quote_share_service.dart';
+import '../services/reminder_notification_service.dart';
+import '../services/review_prompt_service.dart';
 import '../services/sound_service.dart';
+import '../services/telemetry_service.dart';
 import '../services/voice_narration_service.dart';
 import '../config/cloud_config.dart';
 
@@ -136,6 +144,47 @@ final monetizationServiceProvider = Provider<CuhelaMonetizationService>((ref) {
   return service;
 });
 
+bool get _isFlutterTestEnv =>
+    !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+final telemetryServiceProvider = Provider<TelemetryService>((ref) {
+  if (_isFlutterTestEnv) return const NoopTelemetryService();
+  final cloudSync = ref.watch(cloudSyncServiceProvider);
+  final service = CloudTelemetryService(
+    httpClient: ref.watch(httpClientProvider),
+    cloudConfig: CloudConfig.production,
+    playerIdResolver: () => cloudSync.identity.playerId,
+    appVersion: '$kCurrentAppVersion+$kCurrentBuildNumber',
+    platformLabel: kIsWeb ? 'web' : defaultTargetPlatform.name,
+  );
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final reminderNotificationServiceProvider =
+    Provider<ReminderNotificationService>((ref) {
+  if (_isFlutterTestEnv) return const NoopReminderNotificationService();
+  return LocalReminderNotificationService();
+});
+
+final reviewPromptServiceProvider = Provider<ReviewPromptService>((ref) {
+  if (_isFlutterTestEnv) return const NoopReviewPromptService();
+  return StoreReviewPromptService(
+    sharedPreferences: ref.watch(sharedPreferencesProvider),
+    telemetry: ref.watch(telemetryServiceProvider),
+  );
+});
+
+final rewardedBonusServiceProvider = Provider<RewardedBonusService>((ref) {
+  return RewardedBonusService(
+    sharedPreferences: ref.watch(sharedPreferencesProvider),
+    gateway: SponsorFreeRewardedGateway(
+      delay: _isFlutterTestEnv ? Duration.zero : const Duration(milliseconds: 350),
+    ),
+    telemetry: ref.watch(telemetryServiceProvider),
+  );
+});
+
 final todayLeaderboardProvider =
     FutureProvider.autoDispose.family<DailyLeaderboardSummary?, String>(
   (ref, dateKey) {
@@ -151,6 +200,15 @@ final scopedLeaderboardProvider = FutureProvider.autoDispose
     return ref.watch(cloudSyncServiceProvider).fetchDailyLeaderboard(
           dateKey: args.dateKey,
           scope: args.scope,
+        );
+  },
+);
+
+final weeklyLeagueProvider =
+    FutureProvider.autoDispose.family<WeeklyLeagueSummary?, String>(
+  (ref, dateKey) {
+    return ref.watch(cloudSyncServiceProvider).fetchWeeklyLeague(
+          dateKey: dateKey,
         );
   },
 );

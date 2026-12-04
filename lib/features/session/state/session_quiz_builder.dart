@@ -5,10 +5,49 @@ import '../../../data/models/player_progress.dart';
 import '../../../data/models/puzzle_level.dart';
 import '../../../data/repositories/dictionary_repository.dart';
 import '../../progress/state/retention_engine.dart';
+import 'hunt_feedback_models.dart';
 import 'session_state.dart';
 
 /// Builds Phase-2 quote-guessing questions and calculates session rewards.
 abstract final class SessionQuizBuilder {
+  static MultiQuoteSessionState buildInitialState(
+    MultiQuoteSession session, {
+    int extraSeconds = 0,
+  }) {
+    final totalSecs = session.durationSeconds + extraSeconds;
+    return MultiQuoteSessionState(
+      session: session,
+      phase: SessionPhase.wordHunt,
+      remainingSeconds: totalSecs,
+      totalSeconds: totalSecs,
+      isTimerPaused: false,
+      activePath: const [],
+      foundWords: const {},
+      bonusWords: const {},
+      hintedCells: const {},
+      spotlightWordKey: session.boardLevel.words.isNotEmpty
+          ? session.boardLevel.words.first.word
+          : null,
+      comboCount: 0,
+      comboSecondsLeft: 0,
+      sessionBestCombo: 0,
+      floatingPop: null,
+      meaningEcho: null,
+      feedback: PuzzleFeedback.empty,
+      invalidShakeNonce: 0,
+      guessQuestions: const [],
+      currentQuoteIndex: 0,
+      currentBlankIndex: 0,
+      showCluePeek: false,
+      totalCorrectGuesses: 0,
+      totalBlanks: session.quotes
+          .fold<int>(0, (sum, slot) => sum + slot.targetWordKeys.length),
+      earnedCoins: 0,
+      earnedStars: 0,
+      isCompleted: false,
+    );
+  }
+
   static List<List<QuoteBlankQuestion>> buildQuestions({
     required MultiQuoteSession session,
     required Set<String> foundWords,

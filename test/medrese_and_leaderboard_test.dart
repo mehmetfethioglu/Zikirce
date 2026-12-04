@@ -9,6 +9,7 @@ import 'package:lugat/core/services/sound_service.dart';
 import 'package:lugat/core/theme/app_theme.dart';
 import 'package:lugat/data/models/cloud_models.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
+import 'package:lugat/data/models/league_models.dart';
 import 'package:lugat/data/models/player_progress.dart';
 import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
@@ -181,6 +182,12 @@ class _FakeRemoteLeaderboardCloud implements CloudSyncService {
     String scope = 'daily',
   }) async =>
       summary;
+
+  @override
+  Future<WeeklyLeagueSummary?> fetchWeeklyLeague({
+    required String dateKey,
+  }) async =>
+      null;
 
   @override
   Future<void> replaceIdentity(CloudIdentity next, {int? syncedUpdatedAtMs}) async {}

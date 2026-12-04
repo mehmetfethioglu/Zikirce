@@ -7,6 +7,7 @@ import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../../data/models/shop_item.dart';
 import '../../../monetization/presentation/widgets/cuhela_plus_sheet.dart';
+import '../../../monetization/presentation/widgets/rewarded_gift_card.dart';
 import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../widgets/atelier_companion_section.dart';
@@ -23,6 +24,9 @@ class AtelierScreen extends ConsumerWidget {
     final controller = ref.read(progressControllerProvider.notifier);
     final levelRepo = ref.watch(levelRepositoryProvider);
     final packs = levelRepo.packs;
+    final isPlusActive = ref.watch(
+      monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
+    );
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -34,11 +38,11 @@ class AtelierScreen extends ConsumerWidget {
           _AtelierHeader(coins: progress.coins),
           const SizedBox(height: 14),
           AtelierPlusBanner(
-            isPlusActive: ref.watch(
-              monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
-            ),
+            isPlusActive: isPlusActive,
             onOpenPlus: () => showCuhelaPlusSheet(context),
           ),
+          const SizedBox(height: 12),
+          const RewardedGiftCard(),
           if (packs.isNotEmpty) ...[
             const SizedBox(height: 20),
             Text('Vecize Paketleri', style: theme.textTheme.titleLarge),
@@ -47,13 +51,14 @@ class AtelierScreen extends ConsumerWidget {
               PackShopTile(
                 pack: pack,
                 totalQuotes: levelRepo.levelsInPack(pack.id).length,
-                unlocked: progress.unlockedPackIds.contains(pack.id),
+                unlocked: isPlusActive || progress.unlockedPackIds.contains(pack.id),
                 selected: progress.selectedPackId == pack.id,
                 onTap: () => _handlePackTap(
                   context,
                   controller,
                   pack,
-                  progress.unlockedPackIds.contains(pack.id),
+                  isPlusActive || progress.unlockedPackIds.contains(pack.id),
+                  isPlusActive,
                 ),
               ),
               const SizedBox(height: 8),
@@ -68,6 +73,7 @@ class AtelierScreen extends ConsumerWidget {
           ),
           _ShareThemesCarousel(
             progress: progress,
+            isPlusActive: isPlusActive,
             onAction: (id, title, price, owned) => _handleAction(
               context: context,
               controller: controller,
@@ -75,6 +81,7 @@ class AtelierScreen extends ConsumerWidget {
               title: title,
               price: price,
               owned: owned,
+              isPlusActive: isPlusActive,
             ),
           ),
           _BoardThemesSection(
@@ -138,9 +145,10 @@ class AtelierScreen extends ConsumerWidget {
     ProgressController controller,
     QuotePack pack,
     bool unlocked,
+    bool isPlusActive,
   ) async {
     if (unlocked) {
-      await controller.selectPack(pack.id);
+      await controller.selectPack(pack.id, bypassLock: isPlusActive);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${pack.title} paketi seçildi')),
@@ -168,9 +176,10 @@ class AtelierScreen extends ConsumerWidget {
     required String title,
     required int price,
     required bool owned,
+    bool isPlusActive = false,
   }) async {
     if (owned) {
-      await controller.equipShopItem(itemId);
+      await controller.equipShopItem(itemId, bypassLock: isPlusActive);
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('$title seçildi')),
@@ -255,10 +264,12 @@ typedef _ShopActionCb = void Function(
 class _ShareThemesCarousel extends StatelessWidget {
   const _ShareThemesCarousel({
     required this.progress,
+    required this.isPlusActive,
     required this.onAction,
   });
 
   final PlayerProgress progress;
+  final bool isPlusActive;
   final _ShopActionCb onAction;
 
   @override
@@ -278,7 +289,7 @@ class _ShareThemesCarousel extends StatelessWidget {
             separatorBuilder: (_, _) => const SizedBox(width: 10),
             itemBuilder: (context, index) {
               final spec = ShopCatalog.shareThemes[index];
-              final owned = progress.ownedShopItemIds.contains(spec.id);
+              final owned = isPlusActive || progress.ownedShopItemIds.contains(spec.id);
               return ShareThemeShopCard(
                 spec: spec,
                 owned: owned,

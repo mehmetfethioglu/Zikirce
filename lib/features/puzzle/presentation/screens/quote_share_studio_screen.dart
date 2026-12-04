@@ -11,6 +11,7 @@ import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../../data/models/shop_item.dart';
+import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../widgets/editorial_share_card.dart';
 
@@ -51,6 +52,9 @@ class _QuoteShareStudioScreenState
     final palette = context.palette;
     final progress =
         ref.watch(progressControllerProvider.select((s) => s.progress));
+    final isPlusActive = ref.watch(
+      monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
+    );
     final controller = ref.read(progressControllerProvider.notifier);
     final activeSpec = ShopCatalog.shareThemeById(_activeThemeId);
     final fullSentence = widget.level.renderFullSentence();
@@ -104,12 +108,14 @@ class _QuoteShareStudioScreenState
           ),
           _StudioControlDock(
             progress: progress,
+            isPlusActive: isPlusActive,
             activeThemeId: _activeThemeId,
             includeGlossary: _includeGlossary,
             isSharing: _isSharing,
             onThemeTap: (spec, owned) => _handleThemeTap(
               spec: spec,
               owned: owned,
+              isPlusActive: isPlusActive,
               coins: progress.coins,
               controller: controller,
             ),
@@ -134,12 +140,13 @@ class _QuoteShareStudioScreenState
   Future<void> _handleThemeTap({
     required ShareCardThemeSpec spec,
     required bool owned,
+    required bool isPlusActive,
     required int coins,
     required ProgressController controller,
   }) async {
     if (owned) {
       setState(() => _activeThemeId = spec.id);
-      await controller.equipShopItem(spec.id);
+      await controller.equipShopItem(spec.id, bypassLock: isPlusActive);
       return;
     }
     if (coins < spec.price) {
@@ -224,6 +231,7 @@ class _CoinBadgeAction extends StatelessWidget {
 class _StudioControlDock extends StatelessWidget {
   const _StudioControlDock({
     required this.progress,
+    required this.isPlusActive,
     required this.activeThemeId,
     required this.includeGlossary,
     required this.isSharing,
@@ -234,6 +242,7 @@ class _StudioControlDock extends StatelessWidget {
   });
 
   final PlayerProgress progress;
+  final bool isPlusActive;
   final String activeThemeId;
   final bool includeGlossary;
   final bool isSharing;
@@ -269,7 +278,8 @@ class _StudioControlDock extends StatelessWidget {
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final spec = ShopCatalog.shareThemes[index];
-                final owned = progress.ownedShopItemIds.contains(spec.id);
+                final owned =
+                    isPlusActive || progress.ownedShopItemIds.contains(spec.id);
                 return StudioThemeChip(
                   spec: spec,
                   owned: owned,

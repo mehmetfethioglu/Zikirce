@@ -17,12 +17,14 @@ class StatsPackSection extends StatelessWidget {
     required this.levelRepo,
     required this.progress,
     required this.onLockedPackTap,
+    this.isPlusActive = false,
   });
 
   final List<QuotePack> packs;
   final LevelRepository levelRepo;
   final PlayerProgress progress;
   final VoidCallback onLockedPackTap;
+  final bool isPlusActive;
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +44,7 @@ class StatsPackSection extends StatelessWidget {
             spec: MedreseCatalog.forPack(packs[i], index: i),
             packLevels: levelRepo.levelsInPack(packs[i].id),
             completedLevelIds: progress.completedLevelIds,
-            unlocked: progress.unlockedPackIds.contains(packs[i].id),
+            unlocked: isPlusActive || progress.unlockedPackIds.contains(packs[i].id),
             palette: palette,
             onTap: () => _openPackBrowser(context, packs[i]),
           ),
@@ -53,7 +55,7 @@ class StatsPackSection extends StatelessWidget {
   }
 
   void _openPackBrowser(BuildContext context, QuotePack pack) {
-    if (!progress.unlockedPackIds.contains(pack.id)) {
+    if (!isPlusActive && !progress.unlockedPackIds.contains(pack.id)) {
       onLockedPackTap();
       return;
     }

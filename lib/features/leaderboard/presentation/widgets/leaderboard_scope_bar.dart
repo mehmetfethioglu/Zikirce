@@ -76,11 +76,11 @@ String buildRankEncouragementText({
   required int displayTodayPoints,
 }) {
   if (entries.isEmpty) {
-    return 'İlk 27 Soru oturumuyla puan tablosuna katıl!';
+    return 'Herhangi bir oturumla İrfan sıralamasına katıl!';
   }
   final me = entries.where((e) => e.isCurrentPlayer).firstOrNull;
   if (me == null) {
-    return 'Her 27 Soru oturumu puanını yükseltir!';
+    return 'Medrese, Günün Vecizesi ve 27 Soru puanını yükseltir!';
   }
   if (me.rank <= 1) {
     return 'Zirvedesin! Yeni oturumla puanını büyüt.';
@@ -92,5 +92,5 @@ String buildRankEncouragementText({
   }
   return displayTodayPoints > 0
       ? 'Her oturum puanına eklenir, devam et!'
-      : 'Her 27 Soru oturumu puanını yükseltir!';
+      : 'Medrese, Günün Vecizesi ve 27 Soru puanını yükseltir!';
 }

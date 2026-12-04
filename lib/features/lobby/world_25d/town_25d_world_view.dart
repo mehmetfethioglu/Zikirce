@@ -29,6 +29,7 @@ class Town25dWorldView extends StatefulWidget {
     this.worldController,
     this.selectedAnchorId,
     this.daily27Completed = false,
+    this.isPlusActive = false,
     this.onLandmarkTap,
     this.onWalkStarted,
     this.onWalkEnded,
@@ -45,6 +46,7 @@ class Town25dWorldView extends StatefulWidget {
   final TownWorldController? worldController;
   final String? selectedAnchorId;
   final bool daily27Completed;
+  final bool isPlusActive;
   final ValueChanged<TownLandmarkTap>? onLandmarkTap;
   final ValueChanged<String>? onWalkStarted;
   final void Function({String? arrivalNotice})? onWalkEnded;
@@ -255,7 +257,8 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
   }
 
   TownLandmarkTap? _resolveLandmarkTap(TownBuildingAnchor anchor) => resolveTownLandmarkTap(
-        anchor: anchor, mapData: _assets.mapData, packs: widget.packs, progress: widget.progress,
+        anchor: anchor, mapData: _assets.mapData, packs: widget.packs,
+        progress: widget.progress, isPlusActive: widget.isPlusActive,
       );
 
   Future<void> _executeAnchorWalk(String anchorId) async {
@@ -350,7 +353,8 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
     final topSafe = MediaQuery.paddingOf(context).top;
     final botSafe = MediaQuery.paddingOf(context).bottom;
     final stage = buildTownStageDescriptors(
-      mapData: _assets.mapData, packs: widget.packs, progress: widget.progress,
+      mapData: _assets.mapData, packs: widget.packs,
+      progress: widget.progress, isPlusActive: widget.isPlusActive,
     );
 
     return LayoutBuilder(

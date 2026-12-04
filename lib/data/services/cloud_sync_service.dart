@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../core/config/cloud_config.dart';
 import '../models/cloud_models.dart';
+import '../models/league_models.dart';
 import '../models/player_progress.dart';
 
 abstract interface class CloudSyncService {
@@ -26,6 +27,9 @@ abstract interface class CloudSyncService {
   Future<DailyLeaderboardSummary?> fetchDailyLeaderboard({
     required String dateKey,
     String scope = 'daily',
+  });
+  Future<WeeklyLeagueSummary?> fetchWeeklyLeague({
+    required String dateKey,
   });
 }
 
@@ -89,6 +93,12 @@ class NoopCloudSyncService implements CloudSyncService {
   Future<DailyLeaderboardSummary?> fetchDailyLeaderboard({
     required String dateKey,
     String scope = 'daily',
+  }) async =>
+      null;
+
+  @override
+  Future<WeeklyLeagueSummary?> fetchWeeklyLeague({
+    required String dateKey,
   }) async =>
       null;
 }
@@ -376,6 +386,28 @@ class HttpCloudSyncService implements CloudSyncService {
       return DailyLeaderboardSummary.fromJson(decoded);
     } on Exception catch (error) {
       debugPrint('Failed to fetch daily leaderboard: $error');
+      return null;
+    }
+  }
+
+  @override
+  Future<WeeklyLeagueSummary?> fetchWeeklyLeague({
+    required String dateKey,
+  }) async {
+    if (!_config.isEnabled) return null;
+    try {
+      final id = identity;
+      final uri = Uri.parse(
+        '${_config.apiBaseUrl}/v1/league/weekly'
+        '?date=${Uri.encodeQueryComponent(dateKey)}'
+        '&playerId=${Uri.encodeQueryComponent(id.playerId)}',
+      );
+      final resp = await _client.get(uri).timeout(_config.requestTimeout);
+      if (resp.statusCode != 200) return null;
+      final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+      return WeeklyLeagueSummary.fromJson(decoded);
+    } on Exception catch (error) {
+      debugPrint('Failed to fetch weekly league: $error');
       return null;
     }
   }

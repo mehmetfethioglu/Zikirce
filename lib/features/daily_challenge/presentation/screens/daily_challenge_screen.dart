@@ -3,18 +3,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../domain/challenge_invite.dart';
 import '../../state/daily_challenge_controller.dart';
 import '../../state/daily_challenge_state.dart';
 import '../widgets/alphabet_wheel_widget.dart';
 import '../widgets/daily_challenge_summary_view.dart';
 
 class DailyChallengeScreen extends ConsumerWidget {
-  const DailyChallengeScreen({super.key});
+  const DailyChallengeScreen({super.key, this.invite});
+
+  final ChallengeInvite? invite;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(dailyChallengeControllerProvider);
-    final controller = ref.read(dailyChallengeControllerProvider.notifier);
+    final launchArgs = DailyChallengeLaunchArgs(invite: invite);
+    final state = ref.watch(dailyChallengeControllerProvider(launchArgs));
+    final controller =
+        ref.read(dailyChallengeControllerProvider(launchArgs).notifier);
 
     return Scaffold(
       body: SafeArea(
@@ -22,14 +27,16 @@ class DailyChallengeScreen extends ConsumerWidget {
         child: state.isFinished
             ? DailyChallengeSummaryView(
                 state: state,
+                invite: invite,
                 onReplay: () {
-                  ref.invalidate(dailyChallengeControllerProvider);
+                  ref.invalidate(dailyChallengeControllerProvider(launchArgs));
                 },
                 onDone: () => Navigator.of(context).pop(),
               )
             : _ActiveChallengeBody(
                 state: state,
                 controller: controller,
+                invite: invite,
                 onExit: () => Navigator.of(context).pop(),
               ),
       ),
@@ -42,17 +49,22 @@ class _ActiveChallengeBody extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.onExit,
+    this.invite,
   });
 
   final DailyChallengeState state;
   final DailyChallengeController controller;
   final VoidCallback onExit;
+  final ChallengeInvite? invite;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final options = state.activeQuestion.options;
     final secs = state.remainingSeconds.ceil();
+    final targetNote = invite?.targetScore != null
+        ? ' • Hedef: ${invite!.targetScore} P'
+        : '';
 
     return Column(
       children: [
@@ -62,7 +74,7 @@ class _ActiveChallengeBody extends StatelessWidget {
           seamOverlay: FloatingSeamPill(
             label: state.isNarratingClue
                 ? '${state.activeIndex + 1} / 27  •  Dinle...'
-                : '${state.activeIndex + 1} / 27  •  ${secs}s',
+                : '${state.activeIndex + 1} / 27  •  ${secs}s$targetNote',
             accentColor: !state.isNarratingClue && state.remainingSeconds <= 3.5
                 ? palette.coral
                 : palette.ink,

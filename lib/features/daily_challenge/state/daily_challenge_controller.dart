@@ -11,19 +11,31 @@ import '../../../data/models/daily_challenge_models.dart';
 import '../../../data/models/dictionary_entry.dart';
 import '../../progress/state/progress_controller.dart';
 import '../data/daily_session_ledger.dart';
+import '../domain/challenge_invite.dart';
 import 'daily_challenge_state.dart';
 
-final dailyChallengeControllerProvider = StateNotifierProvider.autoDispose<
-    DailyChallengeController, DailyChallengeState>((ref) {
-  final now = DateTime.now();
+final dailyChallengeControllerProvider = StateNotifierProvider.autoDispose
+    .family<DailyChallengeController, DailyChallengeState,
+        DailyChallengeLaunchArgs>((ref, args) {
+  final invite = args.invite;
+  final date = invite != null
+      ? (DateTime.tryParse(invite.dateKey) ?? DateTime.now())
+      : DateTime.now();
   final dict = ref.watch(dictionaryRepositoryProvider);
   final gen = ref.watch(dailyChallengeGeneratorProvider);
   final ledger = ref.watch(dailySessionLedgerProvider);
-  final corpusKeys = DailyChallengeScoring.collectCorpusKeys(ref.watch(levelRepositoryProvider).levels);
+  final corpusKeys =
+      DailyChallengeScoring.collectCorpusKeys(ref.watch(levelRepositoryProvider).levels);
   final progress = ref.read(progressControllerProvider).progress;
-  final dateKey = TurkishText.dateKey(now);
-  final sessionIndex = ledger.sessionsCompletedToday(dateKey);
-  final questions = gen.generateForDate(now, dict, sessionIndex: sessionIndex, excludeKeys: ledger.seenWordKeysToday(dateKey), preferredKeys: corpusKeys);
+  final dateKey = invite?.dateKey ?? TurkishText.dateKey(date);
+  final sessionIndex = invite?.sessionIndex ?? ledger.sessionsCompletedToday(dateKey);
+  final questions = gen.generateForDate(
+    date,
+    dict,
+    sessionIndex: sessionIndex,
+    excludeKeys: invite != null ? const {} : ledger.seenWordKeysToday(dateKey),
+    preferredKeys: corpusKeys,
+  );
 
   return DailyChallengeController(
     parentRef: ref,
@@ -66,6 +78,10 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
     _syncBgm();
     unawaited(_voice.prefetchWords(questions.map((q) => q.target.key)));
     _beginQuestionNarration();
+    _ref.read(telemetryServiceProvider).track('daily27_start', {
+      'sessionNumber': sessionNumber,
+      'dateKey': dateKey,
+    });
   }
 
   static const double lapOneSeconds = 12.0;
@@ -387,5 +403,8 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
       correctKeys: correctKeys,
     );
     await _ref.read(progressControllerProvider.notifier).applyExternalProgress(updated);
+    if (!mounted) return;
+    _ref.read(telemetryServiceProvider).track('daily27_complete', {'sessionNumber': state.sessionNumber, 'earnedPoints': earnedPoints, 'correctCount': correctCount});
+    unawaited(_ref.read(reviewPromptServiceProvider).maybeRequestReview(sessionsCompleted: updated.sessionsCompleted + 1, streakDays: updated.streakDays, earnedStars: 0));
   }
 }

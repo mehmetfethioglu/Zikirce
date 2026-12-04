@@ -8,7 +8,9 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/turkish_text.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/cloud_models.dart';
+import '../../../daily_challenge/domain/challenge_invite.dart';
 import '../../../daily_challenge/presentation/screens/daily_challenge_screen.dart';
+import '../../../daily_challenge/presentation/widgets/challenge_code_dialog.dart';
 import '../../../leaderboard/domain/leaderboard_engine.dart';
 import '../../../leaderboard/domain/leaderboard_models.dart';
 import '../../../leaderboard/presentation/widgets/leaderboard_podium.dart';
@@ -89,6 +91,7 @@ class _ProfileLeaderboardCardState
             onRefresh: () => ref.invalidate(
               scopedLeaderboardProvider((dateKey: todayKey, scope: _scope)),
             ),
+            onChallengeCode: () => _openChallengeCode(context),
             palette: palette,
           ),
           const SizedBox(height: 10),
@@ -143,7 +146,7 @@ class _ProfileLeaderboardCardState
                 todayPoints: mergedToday,
                 totalPoints: mergedTotal,
                 emptyMessage: mergedToday == null
-                    ? '27 Soru oynayarak puan tablosuna ilk giren sen ol!'
+                    ? 'Bir oturum veya 27 Soru çözerek puan tablosuna ilk giren sen ol!'
                     : 'Bugünkü puanın kaydedildi',
                 onPlayDaily: () => _openDaily(context),
               );
@@ -154,10 +157,19 @@ class _ProfileLeaderboardCardState
     );
   }
 
-  void _openDaily(BuildContext context) {
+  void _openDaily(BuildContext context, {ChallengeInvite? invite}) {
     Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const DailyChallengeScreen()),
+      MaterialPageRoute<void>(
+        builder: (_) => DailyChallengeScreen(invite: invite),
+      ),
     );
+  }
+
+  Future<void> _openChallengeCode(BuildContext context) async {
+    final invite = await showChallengeCodeDialog(context);
+    if (invite != null && context.mounted) {
+      _openDaily(context, invite: invite);
+    }
   }
 }
 
@@ -167,6 +179,7 @@ class _HeaderBar extends StatelessWidget {
     required this.summary,
     required this.isLoading,
     required this.onRefresh,
+    required this.onChallengeCode,
     required this.palette,
   });
 
@@ -174,6 +187,7 @@ class _HeaderBar extends StatelessWidget {
   final DailyLeaderboardSummary? summary;
   final bool isLoading;
   final VoidCallback onRefresh;
+  final VoidCallback onChallengeCode;
   final AppPalette palette;
 
   @override
@@ -212,6 +226,18 @@ class _HeaderBar extends StatelessWidget {
             ),
           ),
         const SizedBox(width: 4),
+        IconButton(
+          onPressed: onChallengeCode,
+          tooltip: 'Meydan Oku Kodu',
+          visualDensity: VisualDensity.compact,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+          icon: Icon(
+            Icons.link_rounded,
+            size: 19,
+            color: palette.inkOutline,
+          ),
+        ),
         IconButton(
           onPressed: isLoading ? null : onRefresh,
           tooltip: 'Sıralamayı yenile',

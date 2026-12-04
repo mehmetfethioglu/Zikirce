@@ -174,7 +174,7 @@ void main() {
       await tester.tap(find.byKey(const Key('onboarding_next_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Kelimeleri Bul, Vecizeleri Aç'), findsOneWidget);
+      expect(find.text('İlk Vecizeni Tamamla'), findsOneWidget);
       await tester.tap(find.byKey(const Key('onboarding_next_button')));
       await tester.pumpAndSettle();
 

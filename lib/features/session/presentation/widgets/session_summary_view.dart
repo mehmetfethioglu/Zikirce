@@ -132,27 +132,57 @@ class _SummaryHeaderCard extends StatelessWidget {
             style: TextStyle(fontSize: 13, color: palette.inkMuted),
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-            decoration: BoxDecoration(
-              color: palette.warmSoft,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.toll_rounded, size: 17, color: palette.warm),
-                const SizedBox(width: 6),
-                Text(
-                  '+${state.earnedCoins} Akçe Kazanıldı',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: palette.warm,
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+                decoration: BoxDecoration(
+                  color: palette.warmSoft,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.toll_rounded, size: 17, color: palette.warm),
+                    const SizedBox(width: 6),
+                    Text(
+                      '+${state.earnedCoins} Akçe Kazanıldı',
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: palette.warm,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (state.earnedIrfanPoints > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: palette.accentSoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.stars_rounded, size: 17, color: palette.accent),
+                      const SizedBox(width: 5),
+                      Text(
+                        '+${state.earnedIrfanPoints} İrfan Puanı',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: palette.accent,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            ),
+            ],
           ),
           const SizedBox(height: 16),
           Row(

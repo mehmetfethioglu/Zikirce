@@ -94,7 +94,10 @@ def encode_m4a(
     ffmpeg_bin = require_ffmpeg()
     m4a_path.parent.mkdir(parents=True, exist_ok=True)
     filter_chain = (
-        "silenceremove=start_periods=1:start_silence=0.08:start_threshold=-45dB,"
+        "silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,"
+        "areverse,"
+        "silenceremove=start_periods=1:start_silence=0.02:start_threshold=-42dB,"
+        "areverse,"
         "loudnorm=I=-16:TP=-1.5:LRA=11"
     )
     cmd = [

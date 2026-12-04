@@ -6,6 +6,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/daily_challenge_models.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../../domain/challenge_invite.dart';
 import '../../state/daily_challenge_state.dart';
 import 'alphabet_wheel_widget.dart';
 import 'daily_leaderboard_card.dart';
@@ -16,11 +17,13 @@ class DailyChallengeSummaryView extends ConsumerWidget {
     required this.state,
     required this.onReplay,
     required this.onDone,
+    this.invite,
   });
 
   final DailyChallengeState state;
   final VoidCallback onReplay;
   final VoidCallback onDone;
+  final ChallengeInvite? invite;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -45,6 +48,13 @@ class DailyChallengeSummaryView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
+              if (invite?.targetScore != null) ...[
+                _ChallengeComparisonBanner(
+                  earnedPoints: state.earnedPoints,
+                  targetScore: invite!.targetScore!,
+                ),
+                const SizedBox(height: 12),
+              ],
               _RewardRow(
                 earnedPoints: state.earnedPoints,
                 earnedCoins: state.earnedCoins,
@@ -95,9 +105,60 @@ class DailyChallengeSummaryView extends ConsumerWidget {
         _ => '🟨',
       };
     }).join();
+    final inviteCode = ChallengeInvite(
+      dateKey: s.dateKey,
+      sessionIndex: (s.sessionNumber - 1).clamp(0, 99),
+      targetScore: s.earnedPoints,
+    );
     final msg =
-        'Cühela • 27 Harf, 27 Soru (${s.dateKey})\n+${s.earnedPoints} Puan • ${s.rankTitle} (Oturum #${s.sessionNumber})\n$emojis';
+        'Cühela • 27 Harf, 27 Soru (${s.dateKey})\n+${s.earnedPoints} Puan • ${s.rankTitle} (Oturum #${s.sessionNumber})\n$emojis\nBeni geçebilir misin? Kodu aç: ${inviteCode.toShareUrl()}';
     await SharePlus.instance.share(ShareParams(text: msg));
+  }
+}
+
+class _ChallengeComparisonBanner extends StatelessWidget {
+  const _ChallengeComparisonBanner({
+    required this.earnedPoints,
+    required this.targetScore,
+  });
+
+  final int earnedPoints;
+  final int targetScore;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    final won = earnedPoints >= targetScore;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        color: won ? palette.accentSoft : palette.warmSoft,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: won ? palette.accent : palette.warm),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            won ? Icons.emoji_events_rounded : Icons.sports_score_rounded,
+            color: won ? palette.accent : palette.warm,
+            size: 20,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              won
+                  ? 'Meydan okumayı kazandın! ($earnedPoints vs $targetScore Puan)'
+                  : 'Hedef $targetScore Puan — Sen $earnedPoints Puan topladın!',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w800,
+                color: palette.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

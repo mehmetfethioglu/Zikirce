@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/utils/turkish_text.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
+import '../../../monetization/services/rewarded_bonus_service.dart';
+import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../state/session_controller.dart';
 import '../../state/session_state.dart';
@@ -29,6 +33,12 @@ class TimeoutChoiceView extends ConsumerWidget {
     final cost = state.nextExtensionCost;
     final grantsUnlimited = state.nextExtensionGrantsUnlimited;
     final canAfford = coins >= cost;
+    final isPlusActive = ref.watch(
+      monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
+    );
+    final todayKey = TurkishText.dateKey(DateTime.now());
+    final remainingClaims =
+        ref.watch(rewardedBonusServiceProvider).remainingClaimsToday(todayKey);
 
     return ColoredBox(
       color: palette.canvas,
@@ -69,6 +79,19 @@ class TimeoutChoiceView extends ConsumerWidget {
               onPressed: () => _onExtendPressed(context, cost),
             ),
             const SizedBox(height: 12),
+            if (remainingClaims > 0) ...[
+              TactileGameButton(
+                expanded: true,
+                color: palette.accent,
+                icon: Icons.bolt_rounded,
+                label: isPlusActive
+                    ? '+${RewardedBonusService.timeoutBonusSeconds} sn Ek Süre (Plus Anında)'
+                    : '+${RewardedBonusService.timeoutBonusSeconds} sn Ücretsiz Ek Süre (Kandil İkramı • $remainingClaims/3)',
+                onPressed: () =>
+                    _onRewardedPressed(context, ref, todayKey, isPlusActive),
+              ),
+              const SizedBox(height: 10),
+            ],
             SizedBox(
               width: double.infinity,
               child: OutlinedButton.icon(
@@ -82,6 +105,30 @@ class TimeoutChoiceView extends ConsumerWidget {
       ),
     ),
     );
+  }
+
+  Future<void> _onRewardedPressed(
+    BuildContext context,
+    WidgetRef ref,
+    String todayKey,
+    bool isPlusActive,
+  ) async {
+    final granted = await ref.read(rewardedBonusServiceProvider).claimReward(
+          placement: RewardedBonusPlacement.timeoutExtraTime,
+          dateKey: todayKey,
+          isPlusActive: isPlusActive,
+        );
+    if (granted) {
+      controller.grantRewardedTimeExtension(
+        seconds: RewardedBonusService.timeoutBonusSeconds,
+      );
+      return;
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Günlük ücretsiz ek süre hakkı doldu.')),
+      );
+    }
   }
 
   Future<void> _onExtendPressed(BuildContext context, int cost) async {

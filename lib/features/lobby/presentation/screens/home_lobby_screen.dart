@@ -11,6 +11,7 @@ import '../../../../data/models/player_progress.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
 import '../../../daily_challenge/presentation/screens/daily_challenge_screen.dart';
 import '../../../daily_quote/presentation/screens/daily_single_quote_screen.dart';
+import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 import '../../../puzzle/presentation/widgets/daily_quests_sheet.dart';
@@ -83,6 +84,7 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
         'Hoş geldin, $nick!',
         subtitle: 'Halil seni karşılıyor • Bir kubbeye dokun',
       );
+      ref.read(telemetryServiceProvider).track('app_open');
       _maybeShowReleaseNotes();
     });
   }
@@ -187,6 +189,9 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
     final levelRepo = ref.watch(levelRepositoryProvider);
     final packs = levelRepo.packs;
     final progress = widget.state.progress;
+    final isPlusActive = ref.watch(
+      monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
+    );
     final todayKey = TurkishText.dateKey(DateTime.now());
     final daily27Done = progress.completedDailyDates.contains(todayKey);
 
@@ -202,7 +207,9 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
                   worldController: _worldController,
                   selectedAnchorId: _islandState.anchorId,
                   daily27Completed: daily27Done,
-                  onSelectPack: controller.selectPack,
+                  isPlusActive: isPlusActive,
+                  onSelectPack: (packId) =>
+                      controller.selectPack(packId, bypassLock: isPlusActive),
                   onEnterMedrese: (pack) => _enterMedrese(context, pack.id),
                   onEnterDaily27: () => _enterDaily27(context),
                   onLandmarkTap: (tap) => _onLandmarkTap(tap, progress, todayKey),

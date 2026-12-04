@@ -8,8 +8,11 @@ import '../../../core/services/sound_service.dart';
 import '../../../core/services/voice_narration_service.dart';
 import '../../../data/models/multi_quote_session.dart';
 import '../../../data/repositories/dictionary_repository.dart';
+import '../../monetization/state/monetization_controller.dart';
 import '../../progress/state/progress_controller.dart';
 import 'hunt_feedback_models.dart';
+import 'session_completion_coordinator.dart';
+import 'session_difficulty_policy.dart';
 import 'session_hunt_engine.dart';
 import 'session_quiz_builder.dart';
 import 'session_state.dart';
@@ -23,19 +26,27 @@ final sessionControllerProvider = StateNotifierProvider.autoDispose
     final sound = ref.watch(soundServiceProvider);
     final voice = ref.watch(voiceNarrationServiceProvider);
     final progress = ref.read(progressControllerProvider).progress;
+    final isPlus = ref.read(monetizationControllerProvider).entitlement.isPlusActive;
     final pack = levelRepo.packById(args.packId) ?? levelRepo.packs.first;
+    final doneCount = progress.sessionsCompleted;
     final session = generator.generate(
       pack: pack,
       bookQuotes: levelRepo.levelsInPack(pack.id),
       completedQuoteIds: progress.completedLevelIds,
-      quoteCount: args.quoteCount,
+      quoteCount: SessionDifficultyPolicy.effectiveQuoteCount(
+        requested: args.quoteCount,
+        sessionsCompleted: doneCount,
+      ),
+      maxUniqueWords: SessionDifficultyPolicy.maxUniqueWords(doneCount),
       anchorQuoteId: args.anchorQuoteId,
       seed: args.seed,
     );
 
     return SessionController(
       parentRef: ref, session: session, dictionary: dictRepo,
-      soundService: sound, voiceService: voice, enableTicker: true, sessionKey: args.sessionKey,
+      soundService: sound, voiceService: voice, enableTicker: true,
+      sessionKey: args.sessionKey, isPlusActive: isPlus,
+      difficultyBonusSeconds: SessionDifficultyPolicy.onboardingBonusSeconds(doneCount),
     );
   },
 );
@@ -50,52 +61,31 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     this.enableTicker = true,
     int? quizSeed,
     this.sessionKey,
+    this.isPlusActive = false,
+    int difficultyBonusSeconds = 0,
   })  : _ref = parentRef,
         _dict = dictionary,
         _sound = soundService,
         _voice = voiceService,
         _rng = Random(quizSeed ?? session.boardLevel.id),
-        super(_initialState(session)) {
+        super(
+          SessionQuizBuilder.buildInitialState(
+            session,
+            extraSeconds: (isPlusActive ? 30 : 0) + difficultyBonusSeconds,
+          ),
+        ) {
+    _startedAtMs = DateTime.now().millisecondsSinceEpoch;
     _startTimer();
     _syncBgm();
     unawaited(_voice.prefetchWords(session.boardLevel.words.map((w) => w.word)));
     if (_voiceAutoOn && state.spotlightWordKey != null) {
       unawaited(_voice.playClip(state.spotlightWordKey!, VoiceClipKind.meaning));
     }
-  }
-
-  static MultiQuoteSessionState _initialState(MultiQuoteSession session) {
-    return MultiQuoteSessionState(
-      session: session,
-      phase: SessionPhase.wordHunt,
-      remainingSeconds: session.durationSeconds,
-      totalSeconds: session.durationSeconds,
-      isTimerPaused: false,
-      activePath: const [],
-      foundWords: const {},
-      bonusWords: const {},
-      hintedCells: const {},
-      spotlightWordKey: session.boardLevel.words.isNotEmpty
-          ? session.boardLevel.words.first.word
-          : null,
-      comboCount: 0,
-      comboSecondsLeft: 0,
-      sessionBestCombo: 0,
-      floatingPop: null,
-      meaningEcho: null,
-      feedback: PuzzleFeedback.empty,
-      invalidShakeNonce: 0,
-      guessQuestions: const [],
-      currentQuoteIndex: 0,
-      currentBlankIndex: 0,
-      showCluePeek: false,
-      totalCorrectGuesses: 0,
-      totalBlanks: session.quotes
-          .fold<int>(0, (sum, slot) => sum + slot.targetWordKeys.length),
-      earnedCoins: 0,
-      earnedStars: 0,
-      isCompleted: false,
-    );
+    _ref.read(telemetryServiceProvider).track('session_start', {
+      'packId': session.pack.id,
+      'quotes': session.quotes.length,
+      'plus': isPlusActive,
+    });
   }
 
   static const int hintCost = 15;
@@ -110,6 +100,9 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
   final Random _rng;
   final String? sessionKey;
   final bool enableTicker;
+  final bool isPlusActive;
+  bool _usedFreePlusHint = false;
+  late final int _startedAtMs;
 
   Timer? _ticker;
   int _nonce = 0;
@@ -213,22 +206,33 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     if (progress.coins < cost) return false;
     final grantsUnlimited = state.nextExtensionGrantsUnlimited;
     await _ref.read(progressControllerProvider.notifier).applyExternalProgress(progress.copyWith(coins: progress.coins - cost));
+    _resumeHuntWithSeconds(
+      seconds: extensionSeconds,
+      label: grantsUnlimited ? '∞ Süresiz!' : '+$extensionSeconds sn',
+      incrementUsed: true,
+      unlimited: grantsUnlimited,
+    );
+    return true;
+  }
+
+  /// Grants bonus word-hunt seconds from a rewarded offer / Plus perk.
+  void grantRewardedTimeExtension({int seconds = 20}) {
+    if (state.phase != SessionPhase.timeOutChoice) return;
+    _resumeHuntWithSeconds(seconds: seconds, label: '+$seconds sn');
+  }
+
+  void _resumeHuntWithSeconds({required int seconds, required String label, bool incrementUsed = false, bool? unlimited}) {
     _playSound(GameSound.bonus);
     _nonce += 1;
     state = state.copyWith(
       phase: SessionPhase.wordHunt,
-      remainingSeconds: extensionSeconds,
-      timeExtensionsUsed: state.timeExtensionsUsed + 1,
-      isUnlimitedTime: grantsUnlimited,
-      floatingPop: FloatingScorePop(
-        label: grantsUnlimited ? '∞ Süresiz!' : '+$extensionSeconds sn',
-        isBonus: true,
-        nonce: _nonce,
-      ),
+      remainingSeconds: seconds,
+      timeExtensionsUsed: incrementUsed ? state.timeExtensionsUsed + 1 : state.timeExtensionsUsed,
+      isUnlimitedTime: unlimited ?? state.isUnlimitedTime,
+      floatingPop: FloatingScorePop(label: label, isBonus: true, nonce: _nonce),
     );
     _startTimer();
     _syncBgm();
-    return true;
   }
 
   void togglePause() {
@@ -313,23 +317,28 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
   Future<bool> useHintJoker() async {
     if (state.phase != SessionPhase.wordHunt) return false;
     final progress = _ref.read(progressControllerProvider).progress;
-    if (progress.coins < hintCost) {
+    final freePlus = isPlusActive && !_usedFreePlusHint;
+    if (!freePlus && progress.coins < hintCost) {
       _emitInvalid('Yetersiz Akçe ($hintCost gerekir)');
       return false;
     }
     final nextHinted = SessionHuntEngine.hintCellsForTarget(state);
     if (nextHinted == null) return false;
 
-    await _ref.read(progressControllerProvider.notifier).applyExternalProgress(
-          progress.copyWith(coins: progress.coins - hintCost),
-        );
+    if (freePlus) {
+      _usedFreePlusHint = true;
+    } else {
+      await _ref.read(progressControllerProvider.notifier).applyExternalProgress(
+            progress.copyWith(coins: progress.coins - hintCost),
+          );
+    }
     _playSound(GameSound.bonus);
     _nonce += 1;
     state = state.copyWith(
       hintedCells: nextHinted,
       feedback: PuzzleFeedback(
         kind: WordFeedbackKind.hintUsed,
-        message: 'İlk harfler işaretlendi',
+        message: freePlus ? 'Cühela Plus: Ücretsiz ipucu!' : 'İlk harfler işaretlendi',
         nonce: _nonce,
       ),
     );
@@ -470,30 +479,21 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
       state = state.copyWith(phase: SessionPhase.summary);
       return;
     }
-    final (stars, earnedCoins) = SessionQuizBuilder.calculateRewards(
-      targetWordCount: state.session.targetWordCount,
-      foundCount: state.foundWords.length,
-      totalBlanks: state.totalBlanks,
-      correctGuesses: state.totalCorrectGuesses,
-      bonusWordsCount: state.bonusWords.length,
-      bestCombo: state.sessionBestCombo,
-    );
-    final updated = SessionQuizBuilder.applyCompletionToProgress(
-      progress: _ref.read(progressControllerProvider).progress,
-      session: state.session,
-      foundWords: state.foundWords,
-      bonusWordsCount: state.bonusWords.length,
-      stars: stars,
-      earnedCoins: earnedCoins,
-      bestCombo: state.sessionBestCombo,
-      sessionKey: sessionKey,
-    );
     _playSound(GameSound.victory);
-    await _ref.read(progressControllerProvider.notifier).applyExternalProgress(updated);
+    final elapsedMs =
+        (DateTime.now().millisecondsSinceEpoch - _startedAtMs).clamp(0, 3600000);
+    final outcome = await SessionCompletionCoordinator.completeSession(
+      ref: _ref,
+      state: state,
+      sessionKey: sessionKey,
+      elapsedMs: elapsedMs,
+    );
+    if (!mounted) return;
     state = state.copyWith(
       phase: SessionPhase.summary,
-      earnedCoins: earnedCoins,
-      earnedStars: stars,
+      earnedCoins: outcome.earnedCoins,
+      earnedStars: outcome.earnedStars,
+      earnedIrfanPoints: outcome.earnedIrfanPoints,
       isCompleted: true,
     );
   }

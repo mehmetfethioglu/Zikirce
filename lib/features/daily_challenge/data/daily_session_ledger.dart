@@ -125,6 +125,23 @@ class DailySessionLedger {
     return raw.toSet();
   }
 
+  /// Medrese oturumu veya Günün Tek Vecizesi'nden gelen İrfan Puanı'nı günlük ve
+  /// genel toplama ekler.
+  Future<({int todayPoints, int totalPoints})> addBonusPoints({
+    required String dateKey,
+    required int points,
+  }) async {
+    final safePoints = points < 0 ? 0 : points;
+    if (safePoints == 0) {
+      return (todayPoints: todayPoints(dateKey), totalPoints: totalPoints());
+    }
+    final nextToday = todayPoints(dateKey) + safePoints;
+    final nextTotal = totalPoints() + safePoints;
+    await _prefs.setInt(_pointsKey(dateKey), nextToday);
+    await _prefs.setInt(_totalPointsKey, nextTotal);
+    return (todayPoints: nextToday, totalPoints: nextTotal);
+  }
+
   /// Tamamlanan bir 27 Soru oturumunun puanını gün içi toplama ve genel toplama
   /// ekler; aynı gün sonraki oturumlarda aynı kelimelerin gelmemesi için
   /// görülen kelime anahtarlarını kaydeder.

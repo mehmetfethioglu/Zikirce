@@ -156,6 +156,7 @@ TownLandmarkTap? resolveTownLandmarkTap({
   required TownMapData mapData,
   required List<QuotePack> packs,
   required PlayerProgress progress,
+  bool isPlusActive = false,
 }) {
   if (anchor.kind != TownLandmarkKind.medrese) {
     return TownLandmarkTap(anchor: anchor, isUnlocked: true);
@@ -165,7 +166,7 @@ TownLandmarkTap? resolveTownLandmarkTap({
   final pack = packs[idx];
   return TownLandmarkTap(
     anchor: anchor,
-    isUnlocked: progress.unlockedPackIds.contains(pack.id),
+    isUnlocked: isPlusActive || progress.unlockedPackIds.contains(pack.id),
     pack: pack,
     spec: MedreseCatalog.forPack(pack, index: idx),
   );
@@ -180,6 +181,7 @@ TownLandmarkTap? resolveTownLandmarkTap({
   required TownMapData mapData,
   required List<QuotePack> packs,
   required PlayerProgress progress,
+  bool isPlusActive = false,
 }) {
   final medreseAnchors = mapData.medreseAnchors;
   final medreseCount = math.min(packs.length, medreseAnchors.length);
@@ -189,7 +191,8 @@ TownLandmarkTap? resolveTownLandmarkTap({
   ];
   final unlockedIds = <String>{
     for (var i = 0; i < medreseCount; i++)
-      if (progress.unlockedPackIds.contains(packs[i].id)) medreseAnchors[i].id,
+      if (isPlusActive || progress.unlockedPackIds.contains(packs[i].id))
+        medreseAnchors[i].id,
   };
   final hotspots = [
     for (final a in landmarks)

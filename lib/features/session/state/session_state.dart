@@ -142,6 +142,7 @@ class MultiQuoteSessionState {
     required this.earnedCoins,
     required this.earnedStars,
     required this.isCompleted,
+    this.earnedIrfanPoints = 0,
     this.timeExtensionsUsed = 0,
     this.isUnlimitedTime = false,
     this.celebrationNonce = 0,
@@ -173,6 +174,7 @@ class MultiQuoteSessionState {
   final int earnedCoins;
   final int earnedStars;
   final bool isCompleted;
+  final int earnedIrfanPoints;
   final int timeExtensionsUsed;
   final bool isUnlimitedTime;
   final int celebrationNonce;
@@ -248,6 +250,7 @@ class MultiQuoteSessionState {
     int? earnedCoins,
     int? earnedStars,
     bool? isCompleted,
+    int? earnedIrfanPoints,
     int? timeExtensionsUsed,
     bool? isUnlimitedTime,
     int? celebrationNonce,
@@ -281,6 +284,7 @@ class MultiQuoteSessionState {
       earnedCoins: earnedCoins ?? this.earnedCoins,
       earnedStars: earnedStars ?? this.earnedStars,
       isCompleted: isCompleted ?? this.isCompleted,
+      earnedIrfanPoints: earnedIrfanPoints ?? this.earnedIrfanPoints,
       timeExtensionsUsed: timeExtensionsUsed ?? this.timeExtensionsUsed,
       isUnlimitedTime: isUnlimitedTime ?? this.isUnlimitedTime,
       celebrationNonce: celebrationNonce ?? this.celebrationNonce,

@@ -12,6 +12,7 @@ import '../../../../data/models/cloud_models.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../stats/presentation/widgets/cloud_recovery_sheets.dart';
 import '../widgets/onboarding_account_step.dart';
+import '../widgets/onboarding_quick_play_step.dart';
 import '../widgets/onboarding_story_pages.dart';
 
 class WelcomeOnboardingScreen extends ConsumerStatefulWidget {
@@ -90,6 +91,9 @@ class _WelcomeOnboardingScreenState
       unawaited(ref.read(soundServiceProvider).play(GameSound.bonus));
     }
     await ref.read(progressControllerProvider.notifier).completeOnboarding();
+    ref.read(telemetryServiceProvider).track('onboarding_complete', {
+      'linked': _linkedProvider?.apiName ?? 'none',
+    });
   }
 
   Future<void> _signInWithProvider(AuthProviderType provider) async {
@@ -127,6 +131,9 @@ class _WelcomeOnboardingScreenState
           unawaited(ref.read(soundServiceProvider).play(GameSound.bonus));
         }
         await progressCtrl.completeOnboarding();
+        ref.read(telemetryServiceProvider).track('oauth_restore', {
+          'provider': provider.apiName,
+        });
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -230,7 +237,23 @@ class _WelcomeOnboardingScreenState
                 controller: _pageController,
                 onPageChanged: (idx) => setState(() => _pageIndex = idx),
                 children: [
-                  ...slides,
+                  slides[0],
+                  OnboardingQuickPlayStep(
+                    onCompleted: () {
+                      if (ref
+                          .read(progressControllerProvider)
+                          .progress
+                          .soundEnabled) {
+                        unawaited(
+                          ref.read(soundServiceProvider).play(GameSound.bonus),
+                        );
+                      }
+                      ref
+                          .read(telemetryServiceProvider)
+                          .track('ftue_quick_play_complete');
+                    },
+                  ),
+                  slides[2],
                   if (!widget.isReplay)
                     SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),

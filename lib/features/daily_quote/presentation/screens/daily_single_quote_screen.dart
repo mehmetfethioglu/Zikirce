@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/turkish_text.dart';
 import '../../../../data/models/puzzle_level.dart';
+import '../../../leaderboard/domain/irfan_score_policy.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../session/presentation/widgets/quote_guess_cards.dart';
 import '../../../session/presentation/widgets/session_arena_backdrop.dart';
@@ -133,12 +135,38 @@ class _DailySingleQuoteScreenState
     }
 
     _stopwatch.stop();
+    final elapsed = _stopwatch.elapsed.inSeconds.clamp(1, 999);
     setState(() {
       _completed = true;
-      _elapsedSeconds = _stopwatch.elapsed.inSeconds.clamp(1, 999);
+      _elapsedSeconds = elapsed;
     });
     ref.read(progressControllerProvider.notifier).completeDailySingleQuote(
           solvedWordKeys: _level.words.map((w) => w.word).toSet(),
+        );
+    final irfanPts = IrfanScorePolicy.forDailySingleQuote(
+      solvedWords: _level.words.length,
+      elapsedSeconds: elapsed,
+    );
+    final todayKey = TurkishText.dateKey(DateTime.now());
+    unawaited(_recordIrfanPoints(todayKey, irfanPts, elapsed));
+    ref.read(telemetryServiceProvider).track('daily_quote_complete', {
+      'irfanPoints': irfanPts,
+      'elapsedSeconds': elapsed,
+    });
+  }
+
+  Future<void> _recordIrfanPoints(
+    String todayKey,
+    int irfanPts,
+    int elapsed,
+  ) async {
+    final rec = await ref
+        .read(dailySessionLedgerProvider)
+        .addBonusPoints(dateKey: todayKey, points: irfanPts);
+    await ref.read(cloudSyncServiceProvider).submitAndFetchDailyLeaderboard(
+          dateKey: todayKey,
+          score: rec.todayPoints,
+          elapsedMs: elapsed * 1000,
         );
   }
 

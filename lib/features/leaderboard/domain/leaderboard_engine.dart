@@ -74,7 +74,7 @@ abstract final class LeaderboardEngine {
               totalScore: e.totalScore ??
                   (e.isCurrentPlayer ? localTotalScore : null) ??
                   e.score,
-              subtitle: e.isCurrentPlayer ? 'Bugünkü sıran' : '27 Soru Puanı',
+              subtitle: e.isCurrentPlayer ? 'Bugünkü sıran' : 'İrfan Puanı',
               elapsedMs: e.elapsedMs,
             ),
           )

@@ -102,6 +102,7 @@ class StatsScreen extends ConsumerWidget {
                 packs: levelRepo.packs,
                 levelRepo: levelRepo,
                 progress: progress,
+                isPlusActive: isPlusActive,
                 onLockedPackTap: () => Navigator.of(context).push(
                   MaterialPageRoute<void>(builder: (_) => const AtelierScreen()),
                 ),

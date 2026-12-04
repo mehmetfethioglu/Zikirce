@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../core/widgets/modern_popup_dialog.dart';
@@ -114,7 +115,7 @@ class CuhelaPlusSheet extends ConsumerWidget {
                     priceLabel: controller.priceFor(tier),
                     isBusy: monState.isBusy,
                     isActivePlan: monState.entitlement.activePlanId == tier.sku,
-                    onTap: () => _handlePurchase(context, controller, tier),
+                    onTap: () => _handlePurchase(context, ref, controller, tier),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -148,10 +149,17 @@ class CuhelaPlusSheet extends ConsumerWidget {
 
   Future<void> _handlePurchase(
     BuildContext context,
+    WidgetRef ref,
     MonetizationController controller,
     CuhelaPlanTier tier,
   ) async {
     final res = await controller.purchase(tier);
+    if (res.success) {
+      ref.read(telemetryServiceProvider).track('plus_purchase', {
+        'sku': tier.sku,
+        'coinsGranted': res.coinsGranted,
+      });
+    }
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(content: Text(res.message)),

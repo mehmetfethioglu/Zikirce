@@ -20,6 +20,7 @@ class IsometricJourneyWorld extends StatelessWidget {
     this.worldController,
     this.selectedAnchorId,
     this.daily27Completed = false,
+    this.isPlusActive = false,
     this.onLandmarkTap,
     this.onWalkStarted,
     this.onWalkEnded,
@@ -36,6 +37,7 @@ class IsometricJourneyWorld extends StatelessWidget {
   final TownWorldController? worldController;
   final String? selectedAnchorId;
   final bool daily27Completed;
+  final bool isPlusActive;
   final ValueChanged<TownLandmarkTap>? onLandmarkTap;
   final ValueChanged<String>? onWalkStarted;
   final void Function({String? arrivalNotice})? onWalkEnded;
@@ -54,6 +56,7 @@ class IsometricJourneyWorld extends StatelessWidget {
       worldController: worldController,
       selectedAnchorId: selectedAnchorId,
       daily27Completed: daily27Completed,
+      isPlusActive: isPlusActive,
       onLandmarkTap: onLandmarkTap,
       onWalkStarted: onWalkStarted,
       onWalkEnded: onWalkEnded,

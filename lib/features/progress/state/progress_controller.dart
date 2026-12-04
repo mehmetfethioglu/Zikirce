@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/core_providers.dart';
+import '../../../core/services/reminder_notification_service.dart';
 import '../../../core/services/sound_service.dart';
 import '../../../core/utils/turkish_text.dart';
 import '../../../data/models/player_progress.dart';
@@ -63,6 +64,7 @@ final progressControllerProvider =
     dictionaryRepository: ref.watch(dictionaryRepositoryProvider),
     progressRepository: ref.watch(progressRepositoryProvider),
     soundService: ref.watch(soundServiceProvider),
+    reminderService: ref.watch(reminderNotificationServiceProvider),
   );
 });
 
@@ -72,10 +74,13 @@ class ProgressController extends StateNotifier<ProgressState> {
     required DictionaryRepository dictionaryRepository,
     required ProgressRepository progressRepository,
     SoundService soundService = const NoopSoundService(),
+    ReminderNotificationService reminderService =
+        const NoopReminderNotificationService(),
   })  : _levelRepo = levelRepository,
         _dictRepo = dictionaryRepository,
         _progressRepo = progressRepository,
         _sound = soundService,
+        _reminder = reminderService,
         super(ProgressState.initial(progressRepository.loadProgress()));
 
   static const int recallBonusCoins = 15;
@@ -84,6 +89,7 @@ class ProgressController extends StateNotifier<ProgressState> {
   final DictionaryRepository _dictRepo;
   final ProgressRepository _progressRepo;
   final SoundService _sound;
+  final ReminderNotificationService _reminder;
 
   void _playSound(GameSound sound) {
     if (state.progress.soundEnabled) {
@@ -112,6 +118,14 @@ class ProgressController extends StateNotifier<ProgressState> {
         isLoading: false,
         isInitialized: true,
       );
+      if (normalized.dailyReminderEnabled) {
+        unawaited(
+          _reminder.syncDailyReminder(
+            enabled: true,
+            hour: normalized.dailyReminderHour,
+          ),
+        );
+      }
     } on Exception catch (error) {
       debugPrint('Failed to initialize progress controller: $error');
       state = state.copyWith(
@@ -162,8 +176,8 @@ class ProgressController extends StateNotifier<ProgressState> {
     return true;
   }
 
-  Future<void> selectPack(String packId) async {
-    if (!state.progress.unlockedPackIds.contains(packId)) return;
+  Future<void> selectPack(String packId, {bool bypassLock = false}) async {
+    if (!bypassLock && !state.progress.unlockedPackIds.contains(packId)) return;
     final updated = state.progress.copyWith(selectedPackId: packId);
     state = state.copyWith(progress: updated);
     await _progressRepo.saveProgress(updated);
@@ -205,8 +219,8 @@ class ProgressController extends StateNotifier<ProgressState> {
     return true;
   }
 
-  Future<void> equipShopItem(String itemId) async {
-    if (!state.progress.ownedShopItemIds.contains(itemId)) return;
+  Future<void> equipShopItem(String itemId, {bool bypassLock = false}) async {
+    if (!bypassLock && !state.progress.ownedShopItemIds.contains(itemId)) return;
     final meta = ShopCatalog.metaForItem(itemId);
     if (meta == null) return;
     final updated = _applyEquip(state.progress, meta.$1, itemId);
@@ -327,12 +341,15 @@ class ProgressController extends StateNotifier<ProgressState> {
   }
 
   Future<void> setDailyReminder({bool? enabled, int? hour}) async {
+    final nextEnabled = enabled ?? state.progress.dailyReminderEnabled;
+    final nextHour = (hour ?? state.progress.dailyReminderHour).clamp(0, 23);
     final updated = state.progress.copyWith(
-      dailyReminderEnabled: enabled ?? state.progress.dailyReminderEnabled,
-      dailyReminderHour: (hour ?? state.progress.dailyReminderHour).clamp(0, 23),
+      dailyReminderEnabled: nextEnabled,
+      dailyReminderHour: nextHour,
     );
     state = state.copyWith(progress: updated);
     await _progressRepo.saveProgress(updated);
+    await _reminder.syncDailyReminder(enabled: nextEnabled, hour: nextHour);
   }
 
   Future<bool> claimWeeklyLeagueBonus({
