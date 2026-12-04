@@ -65,79 +65,7 @@ jobs:
           profile: pixel_7
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
-          script: |
-            mkdir -p build/showcase_output/screenshots
-            touch build/showcase_output/tour.log
-            touch build/showcase_output/rec_start_ms.txt
-
-            adb shell settings put global sysui_demo_allowed 1 || true
-            adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941 || true
-            adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false || true
-            adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 || true
-
-            (
-              while [ ! -f build/showcase_output/tour_done.flag ]; do
-                if grep -q "SHOWCASE_TOUR_START" build/showcase_output/tour.log; then
-                  python3 -c "import time; open('build/showcase_output/rec_start_ms.txt','w').write(str(int(time.time()*1000)))"
-                  adb shell screenrecord --bit-rate 8000000 --time-limit 175 /sdcard/zikirce_showcase_android.mp4 &
-                  echo $! > build/showcase_output/rec_pid.txt
-                  break
-                fi
-                sleep 0.25
-              done
-            ) &
-            WATCHER_PID=$!
-
-            FEATURE_ARG="${{ github.event.inputs.feature_filter || 'all' }}"
-            flutter drive \
-              --driver=test_driver/integration_test.dart \
-              --target=integration_test/showcase_tour_test.dart \
-              --dart-define=FEATURE_FILTER="$FEATURE_ARG" 2>&1 | tee build/showcase_output/tour.log
-
-            touch build/showcase_output/tour_done.flag
-            wait $WATCHER_PID || true
-
-            adb shell pkill -2 screenrecord || true
-            sleep 4
-            adb pull /sdcard/zikirce_showcase_android.mp4 build/showcase_output/master_showcase.mp4 || true
-
-            python3 - << 'PY'
-            import json, re, time
-            from pathlib import Path
-
-            out_dir = Path("build/showcase_output")
-            log_text = (out_dir / "tour.log").read_text(encoding="utf-8", errors="ignore")
-            rec_file = out_dir / "rec_start_ms.txt"
-            rec_start_ms = int(rec_file.read_text().strip()) if rec_file.exists() and rec_file.read_text().strip() else int(time.time() * 1000)
-
-            chapters = []
-            for m in re.finditer(r"SHOWCASE_MARKER:(\{.*?\})", log_text):
-                try:
-                    item = json.loads(m.group(1))
-                    s_ms = int(item.get("start_epoch_ms", rec_start_ms))
-                    e_ms = int(item.get("end_epoch_ms", s_ms + 4000))
-                    start_sec = max(0.0, round((s_ms - rec_start_ms) / 1000.0 - 0.2, 2))
-                    end_sec = max(start_sec + 1.5, round((e_ms - rec_start_ms) / 1000.0 + 0.2, 2))
-                    chapters.append({
-                        "id": item["id"],
-                        "title": item["title"],
-                        "route": item["route"],
-                        "start_sec": start_sec,
-                        "end_sec": end_sec,
-                        "screenshot": item.get("screenshot", f"{item['id']}.png"),
-                    })
-                except Exception as exc:
-                    print(f"Marker parse skip: {exc}")
-
-            manifest = {
-                "project_id": "zikirce_",
-                "version_tag": "v2.5.1_b73",
-                "platform": "android",
-                "chapters": chapters,
-            }
-            (out_dir / "showcase_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-            print(f"Generated manifest with {len(chapters)} chapters")
-            PY
+          script: bash -c "tr -d '\r' < scripts/ci_showcase_capture.sh > /tmp/ci_showcase_capture.sh && bash /tmp/ci_showcase_capture.sh android '${{ github.event.inputs.feature_filter || 'all' }}'"
 
       - name: Upload Android Showcase Artifact
         if: always()
@@ -174,10 +102,6 @@ jobs:
 
       - name: Boot iPhone Simulator & Run Showcase Tour
         run: |
-          mkdir -p build/showcase_output/screenshots
-          touch build/showcase_output/tour.log
-          touch build/showcase_output/rec_start_ms.txt
-
           SIM_UDID=$(xcrun simctl list devices available | grep -E "iPhone 16|iPhone 15|iPhone 14" | head -n 1 | grep -oE "[0-9A-F-]{36}")
           if [ -z "$SIM_UDID" ]; then
             SIM_UDID=$(xcrun simctl list devices available | grep "iPhone" | head -n 1 | grep -oE "[0-9A-F-]{36}")
@@ -186,73 +110,8 @@ jobs:
           xcrun simctl boot "$SIM_UDID" || true
           xcrun simctl bootstatus "$SIM_UDID" -b
           xcrun simctl status_bar "$SIM_UDID" override --time 09:41 --batteryState charged --batteryLevel 100 || true
-
-          (
-            while [ ! -f build/showcase_output/tour_done.flag ]; do
-              if grep -q "SHOWCASE_TOUR_START" build/showcase_output/tour.log; then
-                python3 -c "import time; open('build/showcase_output/rec_start_ms.txt','w').write(str(int(time.time()*1000)))"
-                xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force build/showcase_output/master_showcase.mp4 &
-                echo $! > build/showcase_output/rec_pid.txt
-                break
-              fi
-              sleep 0.25
-            done
-          ) &
-          WATCHER_PID=$!
-
-          FEATURE_ARG="${{ github.event.inputs.feature_filter || 'all' }}"
-          flutter drive \
-            -d "$SIM_UDID" \
-            --driver=test_driver/integration_test.dart \
-            --target=integration_test/showcase_tour_test.dart \
-            --dart-define=FEATURE_FILTER="$FEATURE_ARG" 2>&1 | tee build/showcase_output/tour.log
-
-          touch build/showcase_output/tour_done.flag
-          wait $WATCHER_PID || true
-
-          if [ -f build/showcase_output/rec_pid.txt ]; then
-            REC_PID=$(cat build/showcase_output/rec_pid.txt)
-            kill -INT "$REC_PID" || true
-            sleep 4
-          fi
-
-          python3 - << 'PY'
-          import json, re, time
-          from pathlib import Path
-
-          out_dir = Path("build/showcase_output")
-          log_text = (out_dir / "tour.log").read_text(encoding="utf-8", errors="ignore")
-          rec_file = out_dir / "rec_start_ms.txt"
-          rec_start_ms = int(rec_file.read_text().strip()) if rec_file.exists() and rec_file.read_text().strip() else int(time.time() * 1000)
-
-          chapters = []
-          for m in re.finditer(r"SHOWCASE_MARKER:(\{.*?\})", log_text):
-              try:
-                  item = json.loads(m.group(1))
-                  s_ms = int(item.get("start_epoch_ms", rec_start_ms))
-                  e_ms = int(item.get("end_epoch_ms", s_ms + 4000))
-                  start_sec = max(0.0, round((s_ms - rec_start_ms) / 1000.0 - 0.2, 2))
-                  end_sec = max(start_sec + 1.5, round((e_ms - rec_start_ms) / 1000.0 + 0.2, 2))
-                  chapters.append({
-                      "id": item["id"],
-                      "title": item["title"],
-                      "route": item["route"],
-                      "start_sec": start_sec,
-                      "end_sec": end_sec,
-                      "screenshot": item.get("screenshot", f"{item['id']}.png"),
-                  })
-              except Exception as exc:
-                  print(f"Marker parse skip: {exc}")
-
-          manifest = {
-              "project_id": "zikirce_",
-              "version_tag": "v2.5.1_b73",
-              "platform": "ios",
-              "chapters": chapters,
-          }
-          (out_dir / "showcase_manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
-          print(f"Generated iOS manifest with {len(chapters)} chapters")
-          PY
+          tr -d '\r' < scripts/ci_showcase_capture.sh > /tmp/ci_showcase_capture.sh
+          bash /tmp/ci_showcase_capture.sh ios "${{ github.event.inputs.feature_filter || 'all' }}" "$SIM_UDID"
 
       - name: Upload iOS Showcase Artifact
         if: always()
