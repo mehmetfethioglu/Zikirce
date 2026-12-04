@@ -45,6 +45,17 @@ jobs:
       - name: Install Flutter dependencies
         run: flutter pub get
 
+      - name: Enable KVM hardware acceleration
+        run: |
+          if [ -e /dev/kvm ]; then
+            echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+            sudo udevadm control --reload-rules
+            sudo udevadm trigger --name-match=kvm
+            ls -la /dev/kvm
+          else
+            echo "WARNING: /dev/kvm not present on runner"
+          fi
+
       - name: Run Android Emulator Showcase Tour & Screenrecord
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -52,7 +63,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_7
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           disable-animations: false
           script: |
             mkdir -p build/showcase_output/screenshots
@@ -138,7 +149,7 @@ jobs:
 
   capture-ios:
     name: Capture iOS Simulator Showcase Video & Screenshots
-    if: ${{ (github.event.inputs.platform || 'both') != 'android' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.platform || 'both') != 'android' }}
     runs-on: macos-latest
     continue-on-error: true
     timeout-minutes: 40
