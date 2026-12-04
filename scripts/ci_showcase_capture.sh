@@ -60,7 +60,7 @@ while True:
         (out_dir / "rec_start_ms.txt").write_text(str(int(time.time() * 1000)), encoding="utf-8")
         if platform == "android":
             rec_proc = subprocess.Popen(
-                ["adb", "shell", "screenrecord", "--bit-rate", "8000000", "--time-limit", "175", "/sdcard/zikirce_showcase_android.mp4"]
+                ["adb", "shell", "screenrecord", "--bit-rate", "6000000", "--time-limit", "78", "/sdcard/zikirce_showcase_android.mp4"]
             )
         elif platform == "ios" and sim_udid:
             rec_proc = subprocess.Popen(
@@ -86,15 +86,10 @@ while True:
 
 if rec_proc is not None and rec_proc.poll() is None:
     if platform == "android":
+        subprocess.run(["adb", "shell", "pkill", "-INT", "screenrecord"], capture_output=True, check=False)
         subprocess.run(["adb", "shell", "pkill", "-2", "screenrecord"], capture_output=True, check=False)
-        subprocess.run(["adb", "shell", "for p in $(pidof screenrecord); do kill -2 $p; done"], capture_output=True, check=False)
-        for _ in range(30):
-            pid_check = subprocess.run(["adb", "shell", "pidof", "screenrecord"], capture_output=True, text=True, check=False)
-            if not pid_check.stdout.strip():
-                break
-            time.sleep(0.5)
         try:
-            rec_proc.wait(timeout=10)
+            rec_proc.wait(timeout=45)
         except subprocess.TimeoutExpired:
             rec_proc.terminate()
     else:
@@ -132,8 +127,7 @@ if [ "$PLATFORM" = "android" ]; then
   touch "$OUT_DIR/tour_done.flag"
   wait "$WATCHER_PID" || true
 
-  adb shell pkill -2 screenrecord || true
-  for _ in $(seq 1 20); do
+  for _ in $(seq 1 40); do
     if [ -z "$(adb shell pidof screenrecord 2>/dev/null || true)" ]; then
       break
     fi

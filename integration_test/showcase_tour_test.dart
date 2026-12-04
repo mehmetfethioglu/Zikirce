@@ -119,6 +119,8 @@ Future<void> _dismissOverlayPrompts(WidgetTester tester) async {
     for (final label in const [
       'Daha Sonra Hatırlat',
       'Daha sonra hatırlat',
+      'Hayır, Ekleme',
+      'Hayır, ekleme',
       'Harika, Keşfet!',
     ]) {
       final finder = find.text(label);
@@ -175,6 +177,7 @@ void main() {
       );
 
       final originalOnError = FlutterError.onError;
+      final originalErrorWidgetBuilder = ErrorWidget.builder;
       FlutterError.onError = (FlutterErrorDetails details) {
         _emit('[ShowcaseTour] Ignored FlutterError: ${details.exceptionAsString().split('\n').first}');
       };
@@ -191,7 +194,7 @@ void main() {
         await _dismissOverlayPrompts(tester);
 
         _emit('SHOWCASE_TOUR_START');
-        await _pumpFrames(tester, 8);
+        await _pumpFrames(tester, 4);
 
         final chapters = _resolveActiveChapters();
 
@@ -199,18 +202,18 @@ void main() {
           final startMs = DateTime.now().millisecondsSinceEpoch;
           try {
             appRouter.go(chapter.route);
-            await _pumpFrames(tester, 8);
+            await _pumpFrames(tester, 6);
             if (!chapter.closeSheetAfter) {
               await _dismissOverlayPrompts(tester);
             }
 
             _emit('SHOWCASE_SHOT:${chapter.id}');
-            await _pumpFrames(tester, 6);
+            await _pumpFrames(tester, 4);
 
             if (chapter.tapCounter) {
               final size = tester.view.physicalSize / tester.view.devicePixelRatio;
               final center = Offset(size.width / 2, size.height * 0.54);
-              for (var i = 0; i < 4; i++) {
+              for (var i = 0; i < 3; i++) {
                 await tester.tapAt(center);
                 await _pumpFrames(
                   tester,
@@ -224,16 +227,16 @@ void main() {
                 Offset(size.width / 2, size.height * 0.72),
                 Offset(0, -size.height * 0.25),
               );
-              await _pumpFrames(tester, 6);
+              await _pumpFrames(tester, 4);
             } else {
-              await _pumpFrames(tester, 6);
+              await _pumpFrames(tester, 4);
             }
 
             if (chapter.closeSheetAfter) {
               final navContext = appRootNavigatorKey.currentContext;
               if (navContext != null && navContext.mounted) {
                 await Navigator.of(navContext).maybePop();
-                await _pumpFrames(tester, 4);
+                await _pumpFrames(tester, 3);
               }
             }
           } catch (e) {
@@ -252,10 +255,11 @@ void main() {
           _emit('SHOWCASE_MARKER:$marker');
         }
 
-        await _pumpFrames(tester, 6);
+        await _pumpFrames(tester, 4);
         _emit('SHOWCASE_TOUR_END');
       } finally {
         FlutterError.onError = originalOnError;
+        ErrorWidget.builder = originalErrorWidgetBuilder;
         binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
         await tester.pump();
       }
