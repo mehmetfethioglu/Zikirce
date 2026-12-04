@@ -10,7 +10,7 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-export function handleChallengeLanding(rawCode: string): Response {
+export function handleChallengeLanding(rawCode: string, env?: Env): Response {
   const code = decodeURIComponent(rawCode).trim();
   if (!CHALLENGE_CODE_RE.test(code)) {
     return errorResponse('INVALID_CHALLENGE_CODE', 'Geçersiz meydan okuma kodu', 400);
@@ -27,6 +27,15 @@ export function handleChallengeLanding(rawCode: string): Response {
   const displayCode = `CUHELA-${safeCode}`;
   const deepLink = `cuhela://challenge/${safeCode}`;
   const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.akarworks.cuhela';
+  const rawAppStoreUrl = (env as { APP_STORE_URL?: string } | undefined)?.APP_STORE_URL?.trim();
+  const appStoreButton = rawAppStoreUrl
+    ? `<a class="btn alt" href="${escapeHtml(rawAppStoreUrl)}">App Store'dan İndir</a>`
+    : `<p class="hint"><strong>iPhone / iPad:</strong> Cühela yüklüyse yukarıdaki <em>Cühela'da Aç</em> butonunu kullanabilir veya App Store'da <strong>Cühela</strong> aratabilirsin.</p>`;
+
+  const ogTitle = escapeHtml(`Cühela • ${dateLabel} Meydan Okuması`);
+  const ogDesc = targetScore
+    ? escapeHtml(`Hedef Skor: ${targetScore} Puan — Aynı 27 soru çarkında birebir düello!`)
+    : 'Aynı 27 soru çarkında birebir Türkçe kelime ve vecize düellosu!';
 
   const scoreBadge = targetScore
     ? `<div class="pill">Hedef Skor: <strong>${escapeHtml(targetScore)} Puan</strong></div>`
@@ -38,6 +47,9 @@ export function handleChallengeLanding(rawCode: string): Response {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Cühela • 27 Soru Meydan Okuması</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${ogTitle}">
+  <meta property="og:description" content="${ogDesc}">
   <style>
     body{font-family:system-ui,-apple-system,sans-serif;background:#FCFBF8;color:#1B1917;margin:0;padding:24px;display:grid;place-items:center;min-height:100vh}
     .card{max-width:440px;width:100%;background:#fff;border:2px solid #1B1917;border-radius:24px;padding:26px;box-shadow:0 5px 0 #1B1917;text-align:center}
@@ -62,6 +74,7 @@ export function handleChallengeLanding(rawCode: string): Response {
     <div class="code">${displayCode}</div>
     <a class="btn" href="${deepLink}">Cühela'da Aç ve Yarış</a>
     <a class="btn alt" href="${playStoreUrl}">Google Play'den İndir</a>
+    ${appStoreButton}
     <p class="hint">Uygulama yüklüyse Profil &rarr; Sıralama &rarr; <strong>Meydan Oku Kodu</strong> bölümüne yukarıdaki kodu yapıştırabilirsin.</p>
   </main>
 </body>

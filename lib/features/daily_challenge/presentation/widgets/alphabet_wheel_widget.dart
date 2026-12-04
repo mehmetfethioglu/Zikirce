@@ -30,7 +30,11 @@ class AlphabetWheelWidget extends StatelessWidget {
         final ringRadius = (side / 2) - (nodeSize / 2) - 4;
         final innerDiameter = (ringRadius * 2) - nodeSize - 20;
 
-        return Center(
+        return Semantics(
+          container: true,
+          label:
+              '27 harfli bilgi çarkı, aktif harf ${state.activeQuestion.letter}, ${state.correctCount} doğru',
+          child: Center(
           child: SizedBox(
             width: side,
             height: side,
@@ -76,6 +80,7 @@ class AlphabetWheelWidget extends StatelessWidget {
               ],
             ),
           ),
+        ),
         );
       },
     );
@@ -113,7 +118,11 @@ class _PositionedLetterNode extends StatelessWidget {
       top: cy - nodeSize / 2,
       width: nodeSize,
       height: nodeSize,
-      child: AnimatedContainer(
+      child: Semantics(
+        excludeSemantics: true,
+        label: '$letter harfi, ${status.name}',
+        selected: status == LetterNodeStatus.active,
+        child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         alignment: Alignment.center,
         decoration: BoxDecoration(
@@ -141,6 +150,7 @@ class _PositionedLetterNode extends StatelessWidget {
             height: 1,
           ),
         ),
+      ),
       ),
     );
   }

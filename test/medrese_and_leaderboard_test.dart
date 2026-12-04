@@ -193,6 +193,9 @@ class _FakeRemoteLeaderboardCloud implements CloudSyncService {
   Future<void> replaceIdentity(CloudIdentity next, {int? syncedUpdatedAtMs}) async {}
 
   @override
+  Future<void> resetIdentity() async {}
+
+  @override
   Future<DailyLeaderboardSummary?> submitAndFetchDailyLeaderboard({
     required String dateKey,
     required int score,

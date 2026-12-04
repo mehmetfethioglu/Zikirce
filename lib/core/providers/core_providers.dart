@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/models/cloud_models.dart';
+import '../../data/models/group_models.dart';
 import '../../data/models/league_models.dart';
 import '../../data/repositories/dictionary_repository.dart';
 import '../../data/repositories/level_repository.dart';
@@ -19,10 +20,16 @@ import '../../data/services/daily_challenge_generator.dart';
 import '../../data/services/http_cloud_account_service.dart';
 import '../../data/services/oauth_token_provider.dart';
 import '../../data/services/session_board_generator.dart';
+import '../../data/services/study_group_service.dart';
+import '../../features/daily_challenge/domain/challenge_invite.dart';
 import '../../features/daily_challenge/data/daily_session_ledger.dart';
+import '../../features/dictionary/data/srs_repository.dart';
+import '../../features/monetization/services/cloud_entitlement_client.dart';
 import '../../features/monetization/services/cuhela_monetization_service.dart';
 import '../../features/monetization/services/rewarded_bonus_service.dart';
 import '../../features/release_notes/domain/release_notes_catalog.dart';
+import '../services/deep_link_service.dart';
+import '../services/offline_audio_pack_service.dart';
 import '../services/profile_avatar_service.dart';
 import '../services/quote_share_service.dart';
 import '../services/reminder_notification_service.dart';
@@ -82,6 +89,10 @@ final dictionaryRepositoryProvider = Provider<DictionaryRepository>((ref) {
   return AssetDictionaryRepository();
 });
 
+final srsRepositoryProvider = Provider<SrsRepository>((ref) {
+  return SrsRepository(ref.watch(sharedPreferencesProvider));
+});
+
 final levelRepositoryProvider = Provider<LevelRepository>((ref) {
   final contentSync = ref.watch(contentSyncServiceProvider);
   return AssetLevelRepository(
@@ -128,6 +139,12 @@ final voiceNarrationServiceProvider = Provider<VoiceNarrationService>((ref) {
   return service;
 });
 
+final offlineAudioPackServiceProvider = Provider<OfflineAudioPackService>((ref) {
+  return OfflineAudioPackService(
+    voiceService: ref.watch(voiceNarrationServiceProvider),
+  );
+});
+
 final playerNicknameProvider = StateProvider<String>((ref) {
   return ref.watch(cloudSyncServiceProvider).identity.nickname;
 });
@@ -136,9 +153,22 @@ final profileAvatarServiceProvider = Provider<ProfileAvatarService>((ref) {
   return DeviceProfileAvatarService();
 });
 
+final cloudEntitlementClientProvider = Provider<CloudEntitlementClient>((ref) {
+  final cloudSync = ref.watch(cloudSyncServiceProvider);
+  if (!cloudSync.isEnabled) {
+    return const NoopCloudEntitlementClient();
+  }
+  return HttpCloudEntitlementClient(
+    httpClient: ref.watch(httpClientProvider),
+    cloudSyncService: cloudSync,
+    cloudConfig: CloudConfig.production,
+  );
+});
+
 final monetizationServiceProvider = Provider<CuhelaMonetizationService>((ref) {
   final service = StoreCuhelaMonetizationService(
     sharedPreferences: ref.watch(sharedPreferencesProvider),
+    cloudClient: ref.watch(cloudEntitlementClientProvider),
   );
   ref.onDispose(service.dispose);
   return service;
@@ -178,12 +208,20 @@ final reviewPromptServiceProvider = Provider<ReviewPromptService>((ref) {
 final rewardedBonusServiceProvider = Provider<RewardedBonusService>((ref) {
   return RewardedBonusService(
     sharedPreferences: ref.watch(sharedPreferencesProvider),
-    gateway: SponsorFreeRewardedGateway(
-      delay: _isFlutterTestEnv ? Duration.zero : const Duration(milliseconds: 350),
-    ),
+    gateway: const SponsorFreeRewardedGateway(delay: Duration.zero),
     telemetry: ref.watch(telemetryServiceProvider),
   );
 });
+
+final deepLinkServiceProvider = Provider<DeepLinkService>((ref) {
+  if (_isFlutterTestEnv) return const NoopDeepLinkService();
+  final service = MethodChannelDeepLinkService();
+  ref.onDispose(service.dispose);
+  return service;
+});
+
+final pendingChallengeInviteProvider =
+    StateProvider<ChallengeInvite?>((ref) => null);
 
 final todayLeaderboardProvider =
     FutureProvider.autoDispose.family<DailyLeaderboardSummary?, String>(
@@ -210,6 +248,23 @@ final weeklyLeagueProvider =
     return ref.watch(cloudSyncServiceProvider).fetchWeeklyLeague(
           dateKey: dateKey,
         );
+  },
+);
+
+final studyGroupServiceProvider = Provider<StudyGroupService>((ref) {
+  final cloudSync = ref.watch(cloudSyncServiceProvider);
+  if (!cloudSync.isEnabled) return const NoopStudyGroupService();
+  return HttpStudyGroupService(
+    httpClient: ref.watch(httpClientProvider),
+    cloudSyncService: cloudSync,
+    cloudConfig: CloudConfig.production,
+  );
+});
+
+final myStudyGroupsProvider =
+    FutureProvider.autoDispose.family<List<StudyGroupSummary>, String>(
+  (ref, dateKey) {
+    return ref.watch(studyGroupServiceProvider).fetchMyGroups(dateKey);
   },
 );
 

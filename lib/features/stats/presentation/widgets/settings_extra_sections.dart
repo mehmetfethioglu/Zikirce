@@ -20,7 +20,19 @@ class SettingsMembershipCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final palette = context.palette;
     final monState = ref.watch(monetizationControllerProvider);
-    final isPlus = monState.entitlement.isPlusActive;
+    final ent = monState.entitlement;
+    final isPlus = ent.isPlusActive;
+    final expMs = ent.expiresAtEpochMs;
+    final plusSubtitle = !isPlus
+        ? 'Çevrimdışı ses paketi, SM-2 kampı & 23 eser'
+        : (expMs == null
+            ? 'Ömür Boyu Aktif • Tüm özellikler açık'
+            : (() {
+                final dt = DateTime.fromMillisecondsSinceEpoch(expMs);
+                final dd = dt.day.toString().padLeft(2, '0');
+                final mm = dt.month.toString().padLeft(2, '0');
+                return '$dd.$mm.${dt.year} tarihine kadar aktif';
+              })());
 
     return GameTactileCard(
       padding: EdgeInsets.zero,
@@ -31,11 +43,7 @@ class SettingsMembershipCard extends ConsumerWidget {
           ListTile(
             leading: Icon(Icons.workspace_premium_rounded, color: palette.coral),
             title: const Text('Cühela Plus'),
-            subtitle: Text(
-              isPlus
-                  ? 'Aktif • Tüm eserler & temalar açık'
-                  : 'Tüm 23 eseri aç veya Akçe sandığı al',
-            ),
+            subtitle: Text(plusSubtitle),
             trailing: Icon(Icons.chevron_right_rounded, color: palette.inkMuted),
             onTap: () => showCuhelaPlusSheet(context),
           ),

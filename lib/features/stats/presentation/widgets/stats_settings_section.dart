@@ -9,6 +9,7 @@ import '../../../../data/models/shop_item.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
 import '../../../progress/state/progress_controller.dart';
 import 'cloud_sync_section.dart';
+import 'offline_audio_card.dart';
 import 'player_avatar_widget.dart';
 import 'settings_extra_sections.dart';
 import 'settings_reminder_card.dart';
@@ -18,10 +19,12 @@ class StatsSettingsSection extends ConsumerWidget {
     super.key,
     required this.progress,
     required this.onResetRequested,
+    this.onDeleteAccountRequested,
   });
 
   final PlayerProgress progress;
   final VoidCallback onResetRequested;
+  final VoidCallback? onDeleteAccountRequested;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -59,6 +62,8 @@ class StatsSettingsSection extends ConsumerWidget {
         Text('Ses & Dokunsal Deneyim', style: theme.textTheme.titleLarge),
         const SizedBox(height: 8),
         _AudioHapticsCard(progress: progress, controller: controller),
+        const SizedBox(height: 12),
+        OfflineAudioCard(progress: progress),
         const SizedBox(height: 18),
         Text('Görünüm & Tema', style: theme.textTheme.titleLarge),
         const SizedBox(height: 10),
@@ -85,6 +90,18 @@ class StatsSettingsSection extends ConsumerWidget {
           icon: const Icon(Icons.restart_alt_rounded),
           label: const Text('İlerlemeyi Sıfırla'),
         ),
+        if (onDeleteAccountRequested != null) ...[
+          const SizedBox(height: 10),
+          OutlinedButton.icon(
+            onPressed: onDeleteAccountRequested,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: palette.danger,
+              side: BorderSide(color: palette.danger.withValues(alpha: 0.65)),
+            ),
+            icon: const Icon(Icons.delete_forever_rounded),
+            label: const Text('Hesabımı ve Bulut Verilerimi Kalıcı Sil'),
+          ),
+        ],
       ],
     );
   }

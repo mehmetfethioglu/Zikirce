@@ -56,6 +56,9 @@ class _FakeVoiceNarrationService implements VoiceNarrationService {
   }
 
   @override
+  Future<void> clearCache() async {}
+
+  @override
   void dispose() {}
 }
 

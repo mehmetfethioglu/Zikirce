@@ -7,6 +7,7 @@ import 'package:in_app_purchase/in_app_purchase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../domain/monetization_models.dart';
+import 'cloud_entitlement_client.dart';
 
 /// Dependency Inversion contract for Cühela Plus IAP & SHA-256 sealed vault.
 abstract interface class CuhelaMonetizationService {
@@ -63,6 +64,7 @@ class StoreCuhelaMonetizationService implements CuhelaMonetizationService {
   StoreCuhelaMonetizationService({
     required SharedPreferences sharedPreferences,
     InAppPurchase? iapClient,
+    this.cloudClient = const NoopCloudEntitlementClient(),
   })  : _prefs = sharedPreferences,
         _iap = iapClient;
 
@@ -71,6 +73,7 @@ class StoreCuhelaMonetizationService implements CuhelaMonetizationService {
 
   final SharedPreferences _prefs;
   final InAppPurchase? _iap;
+  final CloudEntitlementClient cloudClient;
 
   StreamSubscription<List<PurchaseDetails>>? _subscription;
   final Map<String, ProductDetails> _products = {};
@@ -115,7 +118,17 @@ class StoreCuhelaMonetizationService implements CuhelaMonetizationService {
       }
       final parsed = jsonDecode(payload);
       if (parsed is! Map<String, dynamic>) return const CuhelaEntitlementState();
-      _cached = CuhelaEntitlementState.fromJson(parsed);
+      var loaded = CuhelaEntitlementState.fromJson(parsed);
+      final nowMs = DateTime.now().millisecondsSinceEpoch;
+      if (loaded.isExpiredAt(nowMs)) {
+        loaded = loaded.copyWith(
+          isPlusActive: false,
+          clearActivePlan: true,
+          updatedAtEpochMs: nowMs,
+        );
+        await saveEntitlement(loaded);
+      }
+      _cached = loaded;
       return _cached;
     } on Exception catch (error) {
       debugPrint('Failed to load entitlement vault: $error');
@@ -132,6 +145,7 @@ class StoreCuhelaMonetizationService implements CuhelaMonetizationService {
     _onUpdate = onUpdate;
     _onError = onError;
     if (_storeReady) return;
+    unawaited(_syncRemoteEntitlement());
     final iap = _iap ?? InAppPurchase.instance;
     try {
       final available = await iap.isAvailable();
@@ -165,12 +179,43 @@ class StoreCuhelaMonetizationService implements CuhelaMonetizationService {
           if (tier.isConsumable) {
             _onUpdate?.call(_cached, 500, '+500 Akçe hesabına eklendi!');
           } else {
-            final next = _cached.copyWith(
-              isPlusActive: true,
-              activePlanId: tier.sku,
-              purchasedSkus: {..._cached.purchasedSkus, tier.sku},
-              updatedAtEpochMs: DateTime.now().millisecondsSinceEpoch,
+            final nowMs = DateTime.now().millisecondsSinceEpoch;
+            final duration = tier.subscriptionDuration;
+            final localExpiresAt =
+                duration == null ? null : nowMs + duration.inMilliseconds;
+            final rawServerToken =
+                p.verificationData.serverVerificationData.trim();
+            final rawLocalToken =
+                p.verificationData.localVerificationData.trim();
+            final receiptData = rawServerToken.isNotEmpty
+                ? rawServerToken
+                : (rawLocalToken.isNotEmpty
+                    ? rawLocalToken
+                    : (p.purchaseID ?? '${tier.sku}_$nowMs'));
+            final platformName =
+                (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)
+                    ? 'ios'
+                    : 'android';
+
+            final verified = await cloudClient.verifyPurchase(
+              sku: tier.sku,
+              platform: platformName,
+              verificationData: receiptData,
             );
+            final mergedSkus = {..._cached.purchasedSkus, tier.sku};
+            final next = verified != null && verified.isEffectivelyActiveAt(nowMs)
+                ? verified.copyWith(
+                    purchasedSkus: {...mergedSkus, ...verified.purchasedSkus},
+                  )
+                : _cached.copyWith(
+                    isPlusActive: true,
+                    activePlanId: tier.sku,
+                    purchasedSkus: mergedSkus,
+                    expiresAtEpochMs: localExpiresAt,
+                    clearExpiresAt: localExpiresAt == null,
+                    verificationSource: 'store_local',
+                    updatedAtEpochMs: nowMs,
+                  );
             await saveEntitlement(next);
             _onUpdate?.call(next, 0, '${tier.title} aktifleştirildi!');
           }
@@ -245,5 +290,35 @@ class StoreCuhelaMonetizationService implements CuhelaMonetizationService {
   void dispose() {
     unawaited(_subscription?.cancel());
     _subscription = null;
+  }
+
+  Future<void> _syncRemoteEntitlement() async {
+    final remote = await cloudClient.fetchEntitlement();
+    if (remote == null) return;
+    final nowMs = DateTime.now().millisecondsSinceEpoch;
+    if (remote.isEffectivelyActiveAt(nowMs)) {
+      final changed = !_cached.isPlusActive ||
+          _cached.activePlanId != remote.activePlanId ||
+          _cached.expiresAtEpochMs != remote.expiresAtEpochMs;
+      if (!changed) return;
+      final merged = remote.copyWith(
+        purchasedSkus: {..._cached.purchasedSkus, ...remote.purchasedSkus},
+      );
+      await saveEntitlement(merged);
+      _onUpdate?.call(merged, 0, 'Cühela Plus hesabınla eşitlendi!');
+      return;
+    }
+    if (!remote.isPlusActive &&
+        _cached.isPlusActive &&
+        _cached.expiresAtEpochMs != null &&
+        remote.verificationSource != 'none') {
+      final expired = _cached.copyWith(
+        isPlusActive: false,
+        clearActivePlan: true,
+        updatedAtEpochMs: nowMs,
+      );
+      await saveEntitlement(expired);
+      _onUpdate?.call(expired, 0, 'Cühela Plus aboneliğinin süresi doldu.');
+    }
   }
 }

@@ -293,6 +293,44 @@ class HttpCloudAccountService implements CloudAccountService {
     }
   }
 
+  @override
+  Future<CloudAccountDeleteResult> deleteAccount() async {
+    if (!_config.isEnabled) {
+      await _prefs.remove(_statusCacheKey);
+      await _cloudSync.resetIdentity();
+      return const CloudAccountDeleteResult(
+        ok: true,
+        message: 'Yerel hesap kimliği sıfırlandı.',
+      );
+    }
+    try {
+      final uri = Uri.parse('${_config.apiBaseUrl}/v1/account');
+      final resp = await _client
+          .delete(uri, headers: _cloudSync.buildAuthHeaders())
+          .timeout(_config.requestTimeout);
+      if (resp.statusCode == 200 || resp.statusCode == 404) {
+        await _prefs.remove(_statusCacheKey);
+        await _cloudSync.resetIdentity();
+        return const CloudAccountDeleteResult(
+          ok: true,
+          message: 'Hesabınız ve tüm bulut verileriniz kalıcı olarak silindi.',
+        );
+      }
+      final decoded = _tryDecodeMap(resp.body);
+      return CloudAccountDeleteResult(
+        ok: false,
+        message: _extractErrorMessage(decoded) ??
+            'Hesap silinemedi (${resp.statusCode}). Lütfen tekrar deneyin.',
+      );
+    } on Exception catch (error) {
+      debugPrint('Account deletion failed: $error');
+      return const CloudAccountDeleteResult(
+        ok: false,
+        message: 'Bağlantı sağlanamadı. Lütfen internetinizi kontrol edin.',
+      );
+    }
+  }
+
   Future<http.Response> _postJson(
     String path, {
     required Map<String, String> headers,

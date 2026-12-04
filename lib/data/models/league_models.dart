@@ -39,6 +39,30 @@ class WeeklyLeagueMember {
 }
 
 @immutable
+class WeeklyLeagueLastResult {
+  const WeeklyLeagueLastResult({
+    required this.weekKey,
+    required this.outcome,
+    required this.rank,
+    required this.tier,
+  });
+
+  factory WeeklyLeagueLastResult.fromJson(Map<String, dynamic> json) {
+    return WeeklyLeagueLastResult(
+      weekKey: (json['weekKey'] as String?) ?? '',
+      outcome: (json['outcome'] as String?) ?? 'stayed',
+      rank: (json['rank'] as num?)?.toInt() ?? 1,
+      tier: (json['tier'] as num?)?.toInt() ?? 0,
+    );
+  }
+
+  final String weekKey;
+  final String outcome;
+  final int rank;
+  final int tier;
+}
+
+@immutable
 class WeeklyLeagueSummary {
   const WeeklyLeagueSummary({
     required this.weekKey,
@@ -51,10 +75,12 @@ class WeeklyLeagueSummary {
     required this.demotionCount,
     required this.entries,
     this.playerRank,
+    this.lastWeekResult,
   });
 
   factory WeeklyLeagueSummary.fromJson(Map<String, dynamic> json) {
     final rawEntries = (json['entries'] as List<dynamic>?) ?? const [];
+    final rawLast = json['lastWeekResult'];
     return WeeklyLeagueSummary(
       weekKey: (json['weekKey'] as String?) ?? '',
       tier: (json['tier'] as num?)?.toInt() ?? 0,
@@ -65,6 +91,9 @@ class WeeklyLeagueSummary {
       promotionCount: (json['promotionCount'] as num?)?.toInt() ?? 0,
       demotionCount: (json['demotionCount'] as num?)?.toInt() ?? 0,
       playerRank: (json['playerRank'] as num?)?.toInt(),
+      lastWeekResult: rawLast is Map<String, dynamic>
+          ? WeeklyLeagueLastResult.fromJson(rawLast)
+          : null,
       entries: List<WeeklyLeagueMember>.unmodifiable(
         rawEntries.map((e) => WeeklyLeagueMember.fromJson(e as Map<String, dynamic>)),
       ),
@@ -80,5 +109,6 @@ class WeeklyLeagueSummary {
   final int promotionCount;
   final int demotionCount;
   final int? playerRank;
+  final WeeklyLeagueLastResult? lastWeekResult;
   final List<WeeklyLeagueMember> entries;
 }

@@ -68,13 +68,14 @@
     <section class="card">
       <span class="pill accent">TÜRKÇE • KVKK / GOOGLE PLAY / APP STORE</span>
       <h2>Cühela Gizlilik Politikası</h2>
-      <p><strong>Uygulama:</strong> Cühela (Paket Kimliği: <code>com.akarworks.cuhela</code>) &bull; <strong>Geliştirici:</strong> AkarWorks &bull; <strong>Son Güncelleme:</strong> 29 Kasım 2026 &bull; <strong>İletişim:</strong> <a href="mailto:akarbilisimteknolojileri@gmail.com">akarbilisimteknolojileri@gmail.com</a></p>
+      <p><strong>Uygulama:</strong> Cühela (Paket Kimliği: <code>com.akarworks.cuhela</code>) &bull; <strong>Geliştirici:</strong> AkarWorks &bull; <strong>Son Güncelleme:</strong> 4 Aralık 2026 &bull; <strong>İletişim:</strong> <a href="mailto:akarbilisimteknolojileri@gmail.com">akarbilisimteknolojileri@gmail.com</a></p>
 
-      <h3>1. Toplanan ve Cihazda Saklanan Veriler</h3>
+      <h3>1. Toplanan, Cihazda Saklanan ve Buluta Aktarılan Veriler</h3>
       <ul>
-        <li><strong>Cihaz İçi Yerel İlerleme ve Tercihler:</strong> Oyun ilerlemeniz, çözülen bölümler, kazanılan puan/akçe bakiyesi, rozetler, yazı boyutu, ses ve oynanış tercihleri yalnızca cihazınızın yerel depolama alanında (SharedPreferences / uygulama dosyaları) saklanır.</li>
-        <li><strong>Profil Fotoğrafı (Kamera ve Galeri İzni):</strong> Profiliniz için fotoğraf seçtiğinizde veya çektiğinizde görsel yalnızca cihazınızın özel uygulama klasörüne kaydedilir. Profil fotoğrafları sunucularımıza yüklenmez, üçüncü taraflarla paylaşılmaz.</li>
-        <li><strong>Günün Meydan Okuması ve Günlük Sıralama:</strong> Günün Meydan Okuması'na katıldığınızda seçtiğiniz takma ad, skor, çözüm süresi ve rastgele oluşturulan anonim oyuncu kimliği yalnızca günlük liderlik tablosunu göstermek amacıyla HTTPS üzerinden güvenli biçimde sunucuya iletilir.</li>
+        <li><strong>Cihaz İçi Yerel Veriler ve Profil Fotoğrafı:</strong> Oyun ilerlemeniz, çözülen bölümler, kazanılan puan/akçe bakiyesi, rozetler, ses önbelleği ve tercihler cihazınızın yerel depolamasında saklanır. Seçtiğiniz veya çektiğiniz profil fotoğrafı <strong>yalnızca cihazınızda</strong> tutulur; sunucularımıza yüklenmez.</li>
+        <li><strong>Bulut Eşitleme ve Hesap Bağlantısı (Google / Apple / Kurtarma Kodu):</strong> İlerlemenizi cihazlar arasında yedeklemek için takma adınız, oyun ilerleme JSON veriniz (`player_sync`) ve isteğe bağlı bağladığınız Google veya Apple kimlik eşlemesi (`player_auth_links`, maskelenmiş `email_hint`) şifreli HTTPS üzerinden birinci taraf Cloudflare D1 veritabanımızda saklanır.</li>
+        <li><strong>Günün Meydan Okuması ve Divan Ligi:</strong> 27-Soru günlük yarışmaya katıldığınızda seçtiğiniz takma ad, skor ve çözüm süresi anonim oyuncu kimliğiyle sunucuya kaydedilir. Diğer oyuncuların listelerinde ham oyuncu kimliğiniz gizlenir.</li>
+        <li><strong>Birinci Taraf Anonim Performans ve Çökme Telemetrisi:</strong> Uygulama kararlılığını korumak için anonim `playerId`, uygulama sürümü, platform, temel oturum adımları (`app_events`) ve hata izleri (`app_crashes`) yalnızca kendi Cloudflare D1 tablomuza yazılır.</li>
         <li><strong>Uygulama İçi Satın Alımlar:</strong> Cühela Plus abonelikleri ve Akçe paketleri tamamen Google Play Billing ve Apple App Store (StoreKit) altyapısı üzerinden işlenir. Ödeme kartı veya fatura bilgilerinize geliştirici tarafından erişilmez.</li>
       </ul>
 
@@ -82,27 +83,28 @@
       <ul>
         <li>Cühela <strong>reklamsızdır</strong>; üçüncü taraf reklam ağları, reklam SDK'ları veya Reklam Kimliği (AD_ID) takibi kullanılmaz.</li>
         <li>Kişisel verileriniz üçüncü taraflara satılmaz, kiralanmaz veya pazarlama amacıyla paylaşılmaz.</li>
-        <li>Çevrimiçi sıralama ve içerik senkronizasyonu istekleri şifreli HTTPS bağlantısı üzerinden aktarılır.</li>
+        <li>Çevrimiçi eşitleme ve içerik istekleri şifreli HTTPS bağlantısı üzerinden aktarılır.</li>
       </ul>
 
       <h3>3. Çocukların Gizliliği (13+ Hedef Kitle)</h3>
       <p>Cühela 13 yaş ve üzeri kullanıcılar için tasarlanmıştır. Geliştirici 13 yaşın altındaki çocuklardan bilerek kişisel veri toplamaz.</p>
 
-      <h3>4. Veri Saklama, Sıfırlama ve Silme Haklarınız</h3>
-      <p>Uygulama içi <strong>Ayarlar</strong> ekranından yerel ilerlemenizi ve profil verilerinizi sıfırlayabilir, uygulamayı kaldırarak cihazdaki tüm yerel kayıtları silebilir veya sunucu/sıralama kayıtlarıyla ilgili veri silme talepleriniz için doğrudan iletişime geçebilirsiniz.</p>
+      <h3>4. Veri Saklama, Hesap Silme ve İletişim Haklarınız</h3>
+      <p>Uygulama içi <strong>Ayarlar &rarr; Hesabımı ve Bulut Verilerimi Kalıcı Sil</strong> seçeneğiyle bulut yedeğinizi, OAuth hesap bağlantınızı, kurtarma kodunuzu, sıralama/lig kayıtlarınızı, telemetri kayıtlarınızı ve cihazınızdaki tüm yerel verileri tek adımda kalıcı olarak silebilirsiniz. Dilerseniz ek talepleriniz için doğrudan e-posta da gönderebilirsiniz.</p>
       <a class="cta" href="mailto:akarbilisimteknolojileri@gmail.com?subject=C%C3%BChela%20Gizlilik%20ve%20Veri%20Silme%20Talebi">Veri Talebi: akarbilisimteknolojileri@gmail.com</a>
     </section>
 
     <section class="card" lang="en">
       <span class="pill">ENGLISH SUMMARY</span>
       <h2>Privacy Policy — Cühela</h2>
-      <p><strong>App:</strong> Cühela (<code>com.akarworks.cuhela</code>) &bull; <strong>Developer:</strong> AkarWorks &bull; <strong>Effective Date:</strong> November 29, 2026 &bull; <strong>Contact:</strong> <a href="mailto:akarbilisimteknolojileri@gmail.com">akarbilisimteknolojileri@gmail.com</a></p>
+      <p><strong>App:</strong> Cühela (<code>com.akarworks.cuhela</code>) &bull; <strong>Developer:</strong> AkarWorks &bull; <strong>Effective Date:</strong> December 4, 2026 &bull; <strong>Contact:</strong> <a href="mailto:akarbilisimteknolojileri@gmail.com">akarbilisimteknolojileri@gmail.com</a></p>
       <ul>
-        <li><strong>Local Storage &amp; Profile Photo:</strong> Game progress, badges, preferences, and optional profile photos picked from your gallery or camera are stored strictly on your device and are never uploaded to developer servers.</li>
-        <li><strong>Daily Challenge Leaderboard:</strong> When participating in the Daily Challenge, your chosen nickname, score, completion time, and a random anonymous player identifier are transmitted over encrypted HTTPS solely to compute daily rankings.</li>
+        <li><strong>Local Storage &amp; Profile Photo:</strong> Game preferences, audio cache, and optional profile photos picked from your gallery or camera are stored strictly on your device; profile photos are never uploaded to servers.</li>
+        <li><strong>Cloud Sync &amp; Optional Sign-In:</strong> Game progress (`player_sync`), chosen nickname, optional Google/Apple sign-in link (`player_auth_links` and masked `email_hint`), and recovery code hashes are stored over HTTPS on our first-party Cloudflare D1 backend so you can back up and restore progress across devices.</li>
+        <li><strong>Leaderboard &amp; First-Party Telemetry:</strong> Daily Challenge scores, weekly league standings, and anonymous app performance/crash logs (`app_events`, `app_crashes`) are stored on our first-party backend. Public leaderboard responses mask other players' internal identifiers.</li>
         <li><strong>In-App Purchases:</strong> Cühela Plus and Akçe packs are processed securely by Google Play Billing and Apple App Store (StoreKit). AkarWorks never receives or stores payment card details.</li>
         <li><strong>No Ads &amp; No Data Selling:</strong> Cühela is ad-free, does not use Advertising ID (AD_ID) tracking, and does not sell or share personal data with third parties. Intended for audiences aged 13+.</li>
-        <li><strong>Deletion Requests:</strong> You can clear local progress in Settings or email <a href="mailto:akarbilisimteknolojileri@gmail.com">akarbilisimteknolojileri@gmail.com</a> to request deletion of leaderboard records.</li>
+        <li><strong>Permanent Account &amp; Data Deletion:</strong> You can permanently delete all cloud and local records directly in the app via <strong>Ayarlar &rarr; Hesabımı ve Bulut Verilerimi Kalıcı Sil</strong> (<code>DELETE /v1/account</code>), or email <a href="mailto:akarbilisimteknolojileri@gmail.com">akarbilisimteknolojileri@gmail.com</a>.</li>
       </ul>
     </section>
   </main>

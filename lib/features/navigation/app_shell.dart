@@ -5,6 +5,7 @@ import '../lobby/presentation/screens/home_lobby_screen.dart';
 import '../onboarding/presentation/screens/welcome_onboarding_screen.dart';
 import '../progress/state/auto_cloud_sync_gate.dart';
 import '../progress/state/progress_controller.dart';
+import 'deep_link_gate.dart';
 
 class AppShell extends ConsumerWidget {
   const AppShell({super.key});
@@ -15,11 +16,13 @@ class AppShell extends ConsumerWidget {
       progressControllerProvider.select((s) => s.progress.hasSeenOnboarding),
     );
     if (!hasSeenOnboarding) {
-      return const WelcomeOnboardingScreen();
+      return const DeepLinkGate(child: WelcomeOnboardingScreen());
     }
 
-    return const AutoCloudSyncGate(
-      child: Scaffold(body: HomeLobbyScreen()),
+    return const DeepLinkGate(
+      child: AutoCloudSyncGate(
+        child: Scaffold(body: HomeLobbyScreen()),
+      ),
     );
   }
 }

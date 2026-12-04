@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
+import '../../../../core/services/voice_narration_service.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/dictionary_entry.dart';
+import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../puzzle/presentation/widgets/word_meaning_sheet.dart';
 import '../../state/dictionary_provider.dart';
@@ -49,6 +51,10 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
     final entries = ref.watch(dictionaryEntriesProvider);
     final progress =
         ref.watch(progressControllerProvider.select((s) => s.progress));
+    final isPlusActive = ref.watch(
+      monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
+    );
+    final srsRepo = ref.watch(srsRepositoryProvider);
 
     return Scaffold(
       appBar: AppBar(title: const Text('Kelime Sandığım')),
@@ -73,6 +79,8 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
                       progress: progress,
                       dictRepo: dictRepo,
                       controller: controller,
+                      srsRepository: srsRepo,
+                      isPlusActive: isPlusActive,
                     ),
                   ],
                   const SizedBox(height: 10),
@@ -143,8 +151,20 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
 
   void _openEntrySheet(BuildContext context, DictionaryEntry entry) {
     final dictRepo = ref.read(dictionaryRepositoryProvider);
+    final levelRepo = ref.read(levelRepositoryProvider);
     final progress = ref.read(progressControllerProvider).progress;
     final related = dictRepo.findRelated(entry, limit: 4);
+    final examples = <({String source, String sentence})>[];
+    final seenSentences = <String>{};
+    for (final lvl in levelRepo.levels) {
+      if (lvl.words.any((w) => w.word == entry.key)) {
+        final sentence = lvl.renderFullSentence();
+        if (seenSentences.add(sentence)) {
+          examples.add((source: lvl.source, sentence: sentence));
+          if (examples.length >= 3) break;
+        }
+      }
+    }
 
     WordMeaningSheet.showFromEntry(
       context,
@@ -152,6 +172,13 @@ class _DictionaryScreenState extends ConsumerState<DictionaryScreen> {
       isSaved: progress.savedWords.contains(entry.key),
       masteryLevel: progress.masteryOf(entry.key),
       relatedEntries: related,
+      exampleQuotes: examples,
+      onSpeakWord: () => unawaited(
+        ref.read(voiceNarrationServiceProvider).playClip(
+              entry.key,
+              VoiceClipKind.word,
+            ),
+      ),
       onToggleSave: () =>
           ref.read(progressControllerProvider.notifier).toggleSavedWord(entry.key),
       onSelectRelated: (rel) {

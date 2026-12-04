@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 
+import 'player_progress_codec.dart';
 import 'shop_item.dart';
 
 /// Persistent player state stored locally via `SharedPreferences`.
@@ -118,132 +119,8 @@ class PlayerProgress {
     );
   }
 
-  factory PlayerProgress.fromJson(Map<String, dynamic> json) {
-    final discovered = ((json['discoveredWords'] as List<dynamic>?) ?? const [])
-        .map((e) => e as String)
-        .toSet();
-    final rawMastery = (json['wordMastery'] as Map<String, dynamic>?) ?? const {};
-    final parsedMastery = <String, int>{
-      for (final w in discovered) w: 1,
-      for (final entry in rawMastery.entries)
-        entry.key: (entry.value as int? ?? 1).clamp(1, 3),
-    };
-    final owned = <String>{
-      ...ShopCatalog.defaultOwnedIds,
-      ...((json['ownedShopItemIds'] as List<dynamic>?) ?? const [])
-          .map((e) => e as String),
-    };
-    final unlockedPacks = <String>{
-      ...ShopCatalog.defaultUnlockedPackIds,
-      ...((json['unlockedPackIds'] as List<dynamic>?) ?? const [])
-          .map((e) => e as String),
-    };
-    final rawSelectedPack =
-        (json['selectedPackId'] as String?) ?? ShopCatalog.defaultPackId;
-    final selectedPack = rawSelectedPack.startsWith('pack_')
-        ? ShopCatalog.defaultPackId
-        : rawSelectedPack;
-    final rawScores =
-        (json['dailyChallengeScores'] as Map<String, dynamic>?) ?? const {};
-    final parsedScores = <String, int>{
-      for (final entry in rawScores.entries)
-        entry.key: (entry.value as int? ?? 0).clamp(0, 27),
-    };
-    final rawSessionStars =
-        (json['sessionStars'] as Map<String, dynamic>?) ?? const {};
-    final parsedSessionStars = <String, int>{
-      for (final entry in rawSessionStars.entries)
-        entry.key: (entry.value as int? ?? 0).clamp(0, 3),
-    };
-
-    return PlayerProgress(
-      currentLevelId: (json['currentLevelId'] as int?) ?? 1,
-      coins: (json['coins'] as int?) ?? 150,
-      completedLevelIds:
-          ((json['completedLevelIds'] as List<dynamic>?) ?? const [])
-              .map((e) => e as int)
-              .toSet(),
-      completedDailyDates:
-          ((json['completedDailyDates'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      streakDays: (json['streakDays'] as int?) ?? 0,
-      lastDailyDate: json['lastDailyDate'] as String?,
-      discoveredWords: discovered,
-      savedWords: ((json['savedWords'] as List<dynamic>?) ?? const [])
-          .map((e) => e as String)
-          .toSet(),
-      wordMastery: Map<String, int>.unmodifiable(parsedMastery),
-      totalBonusWords: (json['totalBonusWords'] as int?) ?? 0,
-      dailyQuestDate: json['dailyQuestDate'] as String?,
-      dailyQuotesCompleted: (json['dailyQuotesCompleted'] as int?) ?? 0,
-      dailySemanticSolves: (json['dailySemanticSolves'] as int?) ?? 0,
-      dailyEnrichmentCount: (json['dailyEnrichmentCount'] as int?) ?? 0,
-      claimedDailyQuestIds:
-          ((json['claimedDailyQuestIds'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      activeLevelId: json['activeLevelId'] as int?,
-      activeFoundWords:
-          ((json['activeFoundWords'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      activeBonusWords:
-          ((json['activeBonusWords'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      activeRevealedCells:
-          ((json['activeRevealedCells'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      ownedShopItemIds: Set<String>.unmodifiable(owned),
-      selectedShareThemeId: (json['selectedShareThemeId'] as String?) ??
-          ShopCatalog.defaultShareThemeId,
-      selectedBoardThemeId: (json['selectedBoardThemeId'] as String?) ??
-          ShopCatalog.defaultBoardThemeId,
-      selectedSealId:
-          (json['selectedSealId'] as String?) ?? ShopCatalog.defaultSealId,
-      totalStarsEarned: (json['totalStarsEarned'] as int?) ?? 0,
-      sessionsCompleted: (json['sessionsCompleted'] as int?) ?? 0,
-      bestCombo: (json['bestCombo'] as int?) ?? 0,
-      unlockedPackIds: Set<String>.unmodifiable(unlockedPacks),
-      selectedPackId: selectedPack,
-      streakFreezeCount: (json['streakFreezeCount'] as int?) ?? 0,
-      soundEnabled: (json['soundEnabled'] as bool?) ?? true,
-      voiceNarrationEnabled: (json['voiceNarrationEnabled'] as bool?) ?? true,
-      musicEnabled: (json['musicEnabled'] as bool?) ?? true,
-      hapticsEnabled: (json['hapticsEnabled'] as bool?) ?? true,
-      hasSeenOnboarding: (json['hasSeenOnboarding'] as bool?) ?? false,
-      rewardedCompletedPackIds:
-          ((json['rewardedCompletedPackIds'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      lastQuickReviewBonusDate: json['lastQuickReviewBonusDate'] as String?,
-      selectedSessionQuoteCount:
-          ((json['selectedSessionQuoteCount'] as int?) ?? 4).clamp(3, 6),
-      dailyChallengeScores: Map<String, int>.unmodifiable(parsedScores),
-      avatarPath: json['avatarPath'] as String?,
-      avatarPresetId: json['avatarPresetId'] as String?,
-      largeTextEnabled: (json['largeTextEnabled'] as bool?) ?? false,
-      autoMeaningEcho: (json['autoMeaningEcho'] as bool?) ?? true,
-      completedDailyQuoteDates:
-          ((json['completedDailyQuoteDates'] as List<dynamic>?) ?? const [])
-              .map((e) => e as String)
-              .toSet(),
-      dailyChestStreak: ((json['dailyChestStreak'] as int?) ?? 0).clamp(0, 7),
-      lastChestClaimDate: json['lastChestClaimDate'] as String?,
-      bonusJarCount: ((json['bonusJarCount'] as int?) ?? 0).clamp(0, 4),
-      selectedCompanionAccessoryId:
-          (json['selectedCompanionAccessoryId'] as String?) ??
-              ShopCatalog.defaultCompanionAccessoryId,
-      dailyReminderEnabled: (json['dailyReminderEnabled'] as bool?) ?? true,
-      dailyReminderHour: ((json['dailyReminderHour'] as int?) ?? 20).clamp(0, 23),
-      sessionStars: Map<String, int>.unmodifiable(parsedSessionStars),
-      lastClaimedLeagueWeekKey: json['lastClaimedLeagueWeekKey'] as String?,
-      lastSeenReleaseVersion:
-          (json['lastSeenReleaseVersion'] as String?) ?? '',
-    );
-  }
+  factory PlayerProgress.fromJson(Map<String, dynamic> json) =>
+      PlayerProgressCodec.fromJson(json);
 
   final int currentLevelId;
   final int coins;
@@ -436,60 +313,5 @@ class PlayerProgress {
     );
   }
 
-  Map<String, dynamic> toJson() {
-    return {
-      'currentLevelId': currentLevelId,
-      'coins': coins,
-      'completedLevelIds': completedLevelIds.toList()..sort(),
-      'completedDailyDates': completedDailyDates.toList()..sort(),
-      'streakDays': streakDays,
-      'lastDailyDate': lastDailyDate,
-      'discoveredWords': discoveredWords.toList()..sort(),
-      'savedWords': savedWords.toList()..sort(),
-      'wordMastery': wordMastery,
-      'totalBonusWords': totalBonusWords,
-      'dailyQuestDate': dailyQuestDate,
-      'dailyQuotesCompleted': dailyQuotesCompleted,
-      'dailySemanticSolves': dailySemanticSolves,
-      'dailyEnrichmentCount': dailyEnrichmentCount,
-      'claimedDailyQuestIds': claimedDailyQuestIds.toList()..sort(),
-      'activeLevelId': activeLevelId,
-      'activeFoundWords': activeFoundWords.toList()..sort(),
-      'activeBonusWords': activeBonusWords.toList()..sort(),
-      'activeRevealedCells': activeRevealedCells.toList()..sort(),
-      'ownedShopItemIds': ownedShopItemIds.toList()..sort(),
-      'selectedShareThemeId': selectedShareThemeId,
-      'selectedBoardThemeId': selectedBoardThemeId,
-      'selectedSealId': selectedSealId,
-      'totalStarsEarned': totalStarsEarned,
-      'sessionsCompleted': sessionsCompleted,
-      'bestCombo': bestCombo,
-      'unlockedPackIds': unlockedPackIds.toList()..sort(),
-      'selectedPackId': selectedPackId,
-      'streakFreezeCount': streakFreezeCount,
-      'soundEnabled': soundEnabled,
-      'voiceNarrationEnabled': voiceNarrationEnabled,
-      'musicEnabled': musicEnabled,
-      'hapticsEnabled': hapticsEnabled,
-      'hasSeenOnboarding': hasSeenOnboarding,
-      'rewardedCompletedPackIds': rewardedCompletedPackIds.toList()..sort(),
-      'lastQuickReviewBonusDate': lastQuickReviewBonusDate,
-      'selectedSessionQuoteCount': selectedSessionQuoteCount,
-      'dailyChallengeScores': dailyChallengeScores,
-      'avatarPath': avatarPath,
-      'avatarPresetId': avatarPresetId,
-      'largeTextEnabled': largeTextEnabled,
-      'autoMeaningEcho': autoMeaningEcho,
-      'completedDailyQuoteDates': completedDailyQuoteDates.toList()..sort(),
-      'dailyChestStreak': dailyChestStreak,
-      'lastChestClaimDate': lastChestClaimDate,
-      'bonusJarCount': bonusJarCount,
-      'selectedCompanionAccessoryId': selectedCompanionAccessoryId,
-      'dailyReminderEnabled': dailyReminderEnabled,
-      'dailyReminderHour': dailyReminderHour,
-      'sessionStars': sessionStars,
-      'lastClaimedLeagueWeekKey': lastClaimedLeagueWeekKey,
-      'lastSeenReleaseVersion': lastSeenReleaseVersion,
-    };
-  }
+  Map<String, dynamic> toJson() => PlayerProgressCodec.toJson(this);
 }

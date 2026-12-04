@@ -43,14 +43,23 @@ class RewardedBonusService {
   RewardedBonusService({
     required SharedPreferences sharedPreferences,
     this.gateway = const SponsorFreeRewardedGateway(
-      delay: Duration(milliseconds: 350),
+      delay: Duration.zero,
     ),
     this.telemetry = const NoopTelemetryService(),
   }) : _prefs = sharedPreferences;
 
   static const int maxDailyClaims = 3;
   static const int coinGiftAmount = 25;
+  static const int freeAtelierDailyClaims = 1;
+  static const int freeAtelierGiftAmount = 15;
+  static const int plusAtelierGiftAmount = 30;
   static const int timeoutBonusSeconds = 20;
+
+  static int atelierDailyLimit({required bool isPlusActive}) =>
+      isPlusActive ? maxDailyClaims : freeAtelierDailyClaims;
+
+  static int atelierGiftAmount({required bool isPlusActive}) =>
+      isPlusActive ? plusAtelierGiftAmount : freeAtelierGiftAmount;
 
   final SharedPreferences _prefs;
   final RewardedAdGateway gateway;
@@ -65,6 +74,33 @@ class RewardedBonusService {
       (maxDailyClaims - claimsUsedToday(dateKey)).clamp(0, maxDailyClaims);
 
   bool canClaimToday(String dateKey) => remainingClaimsToday(dateKey) > 0;
+
+  int remainingAtelierClaimsToday(String dateKey, {required bool isPlusActive}) {
+    final limit = atelierDailyLimit(isPlusActive: isPlusActive);
+    return (limit - claimsUsedToday(dateKey)).clamp(0, limit);
+  }
+
+  Future<bool> claimAtelierGift({
+    required String dateKey,
+    required bool isPlusActive,
+  }) async {
+    final limit = atelierDailyLimit(isPlusActive: isPlusActive);
+    final used = claimsUsedToday(dateKey);
+    if (used >= limit) return false;
+
+    final granted = await gateway.presentOffer(
+      placement: RewardedBonusPlacement.atelierCoinGift,
+      isPlusActive: isPlusActive,
+    );
+    if (!granted) return false;
+
+    await _prefs.setInt(_key(dateKey), used + 1);
+    telemetry.track('rewarded_claim', {
+      'placement': RewardedBonusPlacement.atelierCoinGift.name,
+      'plus': isPlusActive,
+    });
+    return true;
+  }
 
   Future<bool> claimReward({
     required RewardedBonusPlacement placement,

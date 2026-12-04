@@ -112,6 +112,10 @@ class _FakeOnboardingAccountService implements CloudAccountService {
 
   @override
   Future<bool> unlinkProvider(AuthProviderType provider) async => true;
+
+  @override
+  Future<CloudAccountDeleteResult> deleteAccount() async =>
+      const CloudAccountDeleteResult(ok: true, message: 'deleted');
 }
 
 class _TestDictRepo implements DictionaryRepository {

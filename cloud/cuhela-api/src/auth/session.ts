@@ -37,6 +37,39 @@ export async function verifyPlayerSession(
   return sessionRow !== null && timingSafeEqualHex(sessionRow.token_hash, tokenHash);
 }
 
+export async function verifyExistingOrBindSession(
+  db: D1Database,
+  playerId: string,
+  tokenHash: string,
+  options: { bindIfUnclaimed?: boolean } = {},
+): Promise<boolean> {
+  const syncRow = await db
+    .prepare('SELECT token_hash FROM player_sync WHERE player_id = ?')
+    .bind(playerId)
+    .first<{ token_hash: string }>();
+  if (syncRow) {
+    return verifyPlayerSession(db, playerId, tokenHash, syncRow.token_hash);
+  }
+
+  const anySession = await db
+    .prepare('SELECT 1 AS hit FROM player_sessions WHERE player_id = ? LIMIT 1')
+    .bind(playerId)
+    .first<{ hit: number }>();
+  if (anySession) {
+    return verifyPlayerSession(db, playerId, tokenHash);
+  }
+
+  if (options.bindIfUnclaimed) {
+    await db
+      .prepare(
+        'INSERT OR IGNORE INTO player_sessions (token_hash, player_id, created_at) VALUES (?, ?, ?)',
+      )
+      .bind(tokenHash, playerId, Date.now())
+      .run();
+  }
+  return true;
+}
+
 export async function issueDeviceSession(
   db: D1Database,
   playerId: string,

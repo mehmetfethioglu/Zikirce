@@ -37,6 +37,7 @@ class _OnboardingQuickPlayStepState extends State<OnboardingQuickPlayStep> {
   ];
 
   int _step = 0;
+  int _wrongAttempts = 0;
   bool _completed = false;
   String? _wrongFeedback;
 
@@ -44,7 +45,10 @@ class _OnboardingQuickPlayStepState extends State<OnboardingQuickPlayStep> {
     if (_completed) return;
     final current = _blanks[_step];
     if (word != current.answer) {
-      setState(() => _wrongFeedback = 'İpucuna bir göz at ve tekrar dene!');
+      setState(() {
+        _wrongAttempts += 1;
+        _wrongFeedback = 'İpucuna bir göz at ve tekrar dene!';
+      });
       return;
     }
     if (_step + 1 < _blanks.length) {
@@ -203,14 +207,30 @@ class _OnboardingQuickPlayStepState extends State<OnboardingQuickPlayStep> {
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(color: palette.warm),
                     ),
-                    child: Text(
-                      'Harika! İlk vecizeni çözdün ✨',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
-                        color: palette.ink,
-                      ),
+                    child: Column(
+                      children: [
+                        Text(
+                          'Harika! İlk vecizeni çözdün ✨',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w900,
+                            color: palette.ink,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          _wrongAttempts == 0
+                              ? 'İlk Ölçüm: %100 • Kâtip Adayı'
+                              : 'İlk Ölçüm: %${(100 - _wrongAttempts * 15).clamp(55, 90)} • Cühelalıktan Hikmete',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: palette.accent,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
               ],

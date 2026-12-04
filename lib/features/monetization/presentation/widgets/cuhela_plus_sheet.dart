@@ -76,11 +76,21 @@ class CuhelaPlusSheet extends ConsumerWidget {
   const CuhelaPlusSheet({super.key});
 
   static const List<String> _perks = [
-    'Tüm 23 Risale-i Nur külliyat eseri sınırsız açık',
-    'Özel paylaşım kartı temaları ve altın profil çerçevesi',
-    'Her oturumda ekstra ipucu ve süre avantajı',
-    'Reklamsız, dingin edebiyat ve kelime deneyimi',
+    'Seçili eserlerin sesli kelimelerini çevrimdışı indir (5.840 ses)',
+    'SM-2 Akıllı Tekrar & 10 soruluk Zayıf Kelime Kampı',
+    'Tüm 23 Risale-i Nur Külliyatı eseri & özel hat/tezhip temaları',
+    'Her oturumda ekstra süre/ipucu ve reklamsız destekçi deneyimi',
   ];
+
+  String _expiryLabel(CuhelaEntitlementState ent) {
+    if (!ent.isPlusActive) return 'Tüm külliyat & çevrimdışı ses paketi';
+    final exp = ent.expiresAtEpochMs;
+    if (exp == null) return 'Ömür Boyu Plus Aktif';
+    final dt = DateTime.fromMillisecondsSinceEpoch(exp);
+    final dd = dt.day.toString().padLeft(2, '0');
+    final mm = dt.month.toString().padLeft(2, '0');
+    return '$dd.$mm.${dt.year} tarihine kadar aktif';
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -101,7 +111,10 @@ class CuhelaPlusSheet extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          _PlusSheetBanner(isActive: monState.entitlement.isPlusActive),
+          _PlusSheetBanner(
+            isActive: monState.entitlement.isPlusActive,
+            subtitle: _expiryLabel(monState.entitlement),
+          ),
           Flexible(
             child: ListView(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 22),
@@ -179,9 +192,10 @@ class CuhelaPlusSheet extends ConsumerWidget {
 }
 
 class _PlusSheetBanner extends StatelessWidget {
-  const _PlusSheetBanner({required this.isActive});
+  const _PlusSheetBanner({required this.isActive, required this.subtitle});
 
   final bool isActive;
+  final String subtitle;
 
   @override
   Widget build(BuildContext context) {
@@ -215,7 +229,7 @@ class _PlusSheetBanner extends StatelessWidget {
                   ),
                 ),
                 Text(
-                  'Külliyat hazinesini ve özel stüdyoyu aç',
+                  subtitle,
                   style: TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,

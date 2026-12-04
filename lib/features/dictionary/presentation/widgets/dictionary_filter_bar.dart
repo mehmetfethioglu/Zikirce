@@ -5,6 +5,8 @@ import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/repositories/dictionary_repository.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../../data/srs_repository.dart';
+import '../../domain/srs_engine.dart';
 import '../../state/dictionary_provider.dart';
 import 'quick_review_sheet.dart';
 
@@ -14,21 +16,38 @@ class QuickReviewBanner extends StatelessWidget {
     required this.progress,
     required this.dictRepo,
     required this.controller,
+    this.srsRepository,
+    this.isPlusActive = false,
   });
 
   final PlayerProgress progress;
   final DictionaryRepository dictRepo;
   final ProgressController controller;
+  final SrsRepository? srsRepository;
+  final bool isPlusActive;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
+    final dueCount = srsRepository == null
+        ? progress.discoveredWords.length
+        : SrsEngine.countDueWords(
+            progress.discoveredWords,
+            srsRepository!.loadCards(),
+            nowMs: DateTime.now().millisecondsSinceEpoch,
+          );
+    final titleText = isPlusActive
+        ? 'Zayıf Kelime Kampı (10 Soru)'
+        : 'SM-2 Akıllı Tekrar ($dueCount bekliyor)';
+
     return InkWell(
       onTap: () => showModernPopup<void>(
         context: context,
         builder: (_) => QuickReviewSheet(
           progress: progress,
           dictionaryRepository: dictRepo,
+          srsRepository: srsRepository,
+          isPlusActive: isPlusActive,
           onAnswer: (wordKey, correct) => controller.recordRecallAnswer(
             wordKey: wordKey,
             correct: correct,
@@ -54,7 +73,7 @@ class QuickReviewBanner extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Hızlı Tekrar (5 Soru)',
+                    titleText,
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,

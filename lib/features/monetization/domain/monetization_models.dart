@@ -56,6 +56,12 @@ enum CuhelaPlanTier {
   final bool isSubscription;
   final bool isConsumable;
 
+  Duration? get subscriptionDuration => switch (this) {
+        CuhelaPlanTier.monthly => const Duration(days: 30),
+        CuhelaPlanTier.yearly => const Duration(days: 365),
+        CuhelaPlanTier.lifetime || CuhelaPlanTier.akcePack500 => null,
+      };
+
   static CuhelaPlanTier? fromSku(String sku) {
     for (final tier in CuhelaPlanTier.values) {
       if (tier.sku == sku) return tier;
@@ -71,6 +77,8 @@ class CuhelaEntitlementState {
     this.activePlanId,
     this.purchasedSkus = const <String>{},
     this.updatedAtEpochMs = 0,
+    this.expiresAtEpochMs,
+    this.verificationSource = 'local',
   });
 
   factory CuhelaEntitlementState.fromJson(Map<String, dynamic> json) {
@@ -81,7 +89,12 @@ class CuhelaEntitlementState {
       isPlusActive: (json['isPlusActive'] as bool?) ?? false,
       activePlanId: json['activePlanId'] as String?,
       purchasedSkus: Set<String>.unmodifiable(skus),
-      updatedAtEpochMs: (json['updatedAtEpochMs'] as int?) ?? 0,
+      updatedAtEpochMs: (json['updatedAtEpochMs'] as num?)?.toInt() ?? 0,
+      expiresAtEpochMs: (json['expiresAtEpochMs'] as num?)?.toInt() ??
+          (json['expiresAt'] as num?)?.toInt(),
+      verificationSource: (json['verificationSource'] as String?) ??
+          (json['verifiedSource'] as String?) ??
+          'local',
     );
   }
 
@@ -89,6 +102,16 @@ class CuhelaEntitlementState {
   final String? activePlanId;
   final Set<String> purchasedSkus;
   final int updatedAtEpochMs;
+  final int? expiresAtEpochMs;
+  final String verificationSource;
+
+  bool isExpiredAt(int nowEpochMs) {
+    final exp = expiresAtEpochMs;
+    return isPlusActive && exp != null && exp <= nowEpochMs;
+  }
+
+  bool isEffectivelyActiveAt(int nowEpochMs) =>
+      isPlusActive && !isExpiredAt(nowEpochMs);
 
   CuhelaEntitlementState copyWith({
     bool? isPlusActive,
@@ -96,6 +119,9 @@ class CuhelaEntitlementState {
     bool clearActivePlan = false,
     Set<String>? purchasedSkus,
     int? updatedAtEpochMs,
+    int? expiresAtEpochMs,
+    bool clearExpiresAt = false,
+    String? verificationSource,
   }) {
     return CuhelaEntitlementState(
       isPlusActive: isPlusActive ?? this.isPlusActive,
@@ -103,6 +129,9 @@ class CuhelaEntitlementState {
           clearActivePlan ? null : (activePlanId ?? this.activePlanId),
       purchasedSkus: purchasedSkus ?? this.purchasedSkus,
       updatedAtEpochMs: updatedAtEpochMs ?? this.updatedAtEpochMs,
+      expiresAtEpochMs:
+          clearExpiresAt ? null : (expiresAtEpochMs ?? this.expiresAtEpochMs),
+      verificationSource: verificationSource ?? this.verificationSource,
     );
   }
 
@@ -112,6 +141,8 @@ class CuhelaEntitlementState {
       'activePlanId': activePlanId,
       'purchasedSkus': purchasedSkus.toList()..sort(),
       'updatedAtEpochMs': updatedAtEpochMs,
+      'expiresAtEpochMs': expiresAtEpochMs,
+      'verificationSource': verificationSource,
     };
   }
 }

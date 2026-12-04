@@ -4,6 +4,7 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../leaderboard/domain/leaderboard_engine.dart';
+import '../../../leaderboard/presentation/widgets/study_group_sheet.dart';
 import '../../../leaderboard/presentation/widgets/weekly_cohort_sheet.dart';
 import '../../../progress/state/retention_engine.dart';
 
@@ -76,6 +77,15 @@ class DivanLeagueCard extends StatelessWidget {
               onPressed: () => showWeeklyCohortSheet(context),
               icon: const Icon(Icons.groups_rounded, size: 17),
               label: const Text("Haftalık 20'li Lig Grubumu Gör"),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => showStudyGroupSheet(context),
+              icon: const Icon(Icons.menu_book_rounded, size: 17),
+              label: const Text('Özel Ders Halkası / Arkadaş Ligi'),
             ),
           ),
         ],

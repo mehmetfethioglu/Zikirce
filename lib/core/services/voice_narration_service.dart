@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../config/cloud_config.dart';
+import 'voice_cache_pruner.dart';
 
 enum VoiceClipKind { word, meaning }
 
@@ -68,6 +69,7 @@ abstract interface class VoiceNarrationService {
     Duration gap = const Duration(milliseconds: 350),
   });
   Future<void> stop();
+  Future<void> clearCache();
   void dispose();
 }
 
@@ -94,6 +96,9 @@ class NoopVoiceNarrationService implements VoiceNarrationService {
   Future<void> stop() async {}
 
   @override
+  Future<void> clearCache() async {}
+
+  @override
   void dispose() {}
 }
 
@@ -102,6 +107,8 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
     required http.Client httpClient,
     CloudConfig cloudConfig = CloudConfig.production,
     Future<Directory> Function()? cacheDirResolver,
+    this.maxCacheBytes = 40 * 1024 * 1024,
+    this.pruneEveryNWrites = 10,
     this._customPlayer,
   })  : _client = httpClient,
         _config = cloudConfig,
@@ -110,6 +117,8 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
   final http.Client _client;
   final CloudConfig _config;
   final Future<Directory> Function() _cacheDirResolver;
+  final int maxCacheBytes;
+  final int pruneEveryNWrites;
   final Future<void> Function(Source source, {required bool waitComplete})?
       _customPlayer;
 
@@ -120,6 +129,7 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
   Completer<void>? _activeWaiter;
   Future<void> _playerOp = Future<void>.value();
   int _playEpoch = 0;
+  int _writesSincePrune = 0;
   bool _disposed = false;
 
   Future<T> _serializedPlayerOp<T>(Future<T> Function() action) {
@@ -210,6 +220,18 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
       final tmp = File('${target.path}.tmp');
       await tmp.writeAsBytes(resp.bodyBytes, flush: true);
       await tmp.rename(target.path);
+      _writesSincePrune += 1;
+      if (_writesSincePrune >= pruneEveryNWrites) {
+        _writesSincePrune = 0;
+        final audioRoot = Directory(
+          '${rootDir.path}${Platform.pathSeparator}cuhela_audio',
+        );
+        await pruneVoiceCache(
+          audioRoot,
+          maxBytes: maxCacheBytes,
+          keepPaths: {target.path},
+        );
+      }
       return target;
     } catch (error) {
       debugPrint('Voice clip fetch skipped ($cacheKey): $error');
@@ -364,6 +386,20 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
 
   @override
   Future<void> stop() => _interruptPlayback();
+
+  @override
+  Future<void> clearCache() async {
+    _missingKeys.clear();
+    _writesSincePrune = 0;
+    if (kIsWeb) return;
+    try {
+      final rootDir = await _cacheDirResolver();
+      final audioRoot = Directory(
+        '${rootDir.path}${Platform.pathSeparator}cuhela_audio',
+      );
+      await clearVoiceCacheDir(audioRoot);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {

@@ -1,4 +1,5 @@
-import { verifyPlayerSession } from '../auth/session';
+import { verifyExistingOrBindSession } from '../auth/session';
+import { checkRateLimit, rateLimitResponse } from '../rate_limit';
 import {
   errorResponse,
   extractAuthHeaders,
@@ -76,6 +77,15 @@ export async function handleClaimNickname(
     return errorResponse('UNAUTHORIZED', 'Missing or invalid player credentials', 401);
   }
 
+  const rl = await checkRateLimit(env.DB, {
+    key: `nick:${auth.playerId}`,
+    limit: 10,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
   let body: ClaimNicknameBody;
   try {
     body = (await request.json()) as ClaimNicknameBody;
@@ -94,16 +104,13 @@ export async function handleClaimNickname(
   }
 
   const tokenHash = await sha256Hex(auth.token);
-  const existing = await env.DB.prepare(
-    'SELECT token_hash FROM player_sync WHERE player_id = ?',
-  )
-    .bind(auth.playerId)
-    .first<{ token_hash: string }>();
-
-  if (
-    existing &&
-    !(await verifyPlayerSession(env.DB, auth.playerId, tokenHash, existing.token_hash))
-  ) {
+  const authorized = await verifyExistingOrBindSession(
+    env.DB,
+    auth.playerId,
+    tokenHash,
+    { bindIfUnclaimed: true },
+  );
+  if (!authorized) {
     return errorResponse('FORBIDDEN', 'Invalid player token', 403);
   }
 

@@ -281,3 +281,14 @@ class NicknameClaimResult {
   final bool isTaken;
   final String? message;
 }
+
+@immutable
+class CloudAccountDeleteResult {
+  const CloudAccountDeleteResult({
+    required this.ok,
+    required this.message,
+  });
+
+  final bool ok;
+  final String message;
+}

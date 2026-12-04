@@ -6,6 +6,8 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/dictionary_entry.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../../data/repositories/dictionary_repository.dart';
+import '../../data/srs_repository.dart';
+import '../../domain/srs_engine.dart';
 
 class QuickReviewSheet extends StatefulWidget {
   const QuickReviewSheet({
@@ -14,12 +16,16 @@ class QuickReviewSheet extends StatefulWidget {
     required this.dictionaryRepository,
     required this.onAnswer,
     required this.onFinish,
+    this.srsRepository,
+    this.isPlusActive = false,
   });
 
   final PlayerProgress progress;
   final DictionaryRepository dictionaryRepository;
   final void Function(String wordKey, bool correct) onAnswer;
   final void Function(int correctCount) onFinish;
+  final SrsRepository? srsRepository;
+  final bool isPlusActive;
 
   @override
   State<QuickReviewSheet> createState() => _QuickReviewSheetState();
@@ -27,6 +33,7 @@ class QuickReviewSheet extends StatefulWidget {
 
 class _QuickReviewSheetState extends State<QuickReviewSheet> {
   late final List<_ReviewQuestion> _questions;
+  final Set<String> _retriedKeys = <String>{};
   int _currentIndex = 0;
   int _correctCount = 0;
   String? _selectedKey;
@@ -40,20 +47,34 @@ class _QuickReviewSheetState extends State<QuickReviewSheet> {
 
   List<_ReviewQuestion> _buildQuestions() {
     final rng = Random();
+    final targetCount = widget.isPlusActive ? 10 : 5;
     final discoveredEntries = <DictionaryEntry>[];
-    for (final key in widget.progress.discoveredWords) {
-      final e = widget.dictionaryRepository.lookup(key);
-      if (e != null) discoveredEntries.add(e);
+
+    if (widget.srsRepository != null) {
+      final cards = widget.srsRepository!.loadCards();
+      final dueKeys = SrsEngine.selectDueWordKeys(
+        widget.progress.discoveredWords,
+        cards,
+        nowMs: DateTime.now().millisecondsSinceEpoch,
+        limit: targetCount,
+      );
+      for (final key in dueKeys) {
+        final e = widget.dictionaryRepository.lookup(key);
+        if (e != null) discoveredEntries.add(e);
+      }
+    } else {
+      for (final key in widget.progress.discoveredWords) {
+        final e = widget.dictionaryRepository.lookup(key);
+        if (e != null) discoveredEntries.add(e);
+      }
+      discoveredEntries.sort((a, b) {
+        final ma = widget.progress.masteryOf(a.key);
+        final mb = widget.progress.masteryOf(b.key);
+        return ma.compareTo(mb);
+      });
     }
 
-    // Prioritize words with mastery 1 or 2
-    discoveredEntries.sort((a, b) {
-      final ma = widget.progress.masteryOf(a.key);
-      final mb = widget.progress.masteryOf(b.key);
-      return ma.compareTo(mb);
-    });
-
-    final targets = discoveredEntries.take(5).toList(growable: false);
+    final targets = discoveredEntries.take(targetCount).toList(growable: false);
     final questions = <_ReviewQuestion>[];
     for (final target in targets) {
       final distractors = widget.dictionaryRepository
@@ -122,7 +143,10 @@ class _QuickReviewSheetState extends State<QuickReviewSheet> {
         const SizedBox(height: 16),
         Row(
           children: [
-            Text('Hızlı Tekrar', style: theme.textTheme.titleLarge),
+            Text(
+              widget.isPlusActive ? 'Zayıf Kelime Kampı' : 'SM-2 Hızlı Tekrar',
+              style: theme.textTheme.titleLarge,
+            ),
             const Spacer(),
             Text(
               '${_currentIndex + 1} / ${_questions.length}',
@@ -220,32 +244,48 @@ class _QuickReviewSheetState extends State<QuickReviewSheet> {
       }
     }
 
-    return InkWell(
-      onTap: answered
-          ? null
-          : () {
-              final correct = option.key == correctKey;
-              setState(() {
-                _selectedKey = option.key;
-                if (correct) _correctCount += 1;
-              });
-              widget.onAnswer(correctKey, correct);
-            },
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: border),
-        ),
-        child: Text(
-          option.display,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w600,
-            color: fg,
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      excludeSemantics: true,
+      label: option.display,
+      child: InkWell(
+        onTap: answered
+            ? null
+            : () {
+                final correct = option.key == correctKey;
+                setState(() {
+                  _selectedKey = option.key;
+                  if (correct) {
+                    _correctCount += 1;
+                  } else if (_retriedKeys.add(correctKey)) {
+                    final currentQ = _questions[_currentIndex];
+                    final reshuffled = List<DictionaryEntry>.from(currentQ.options)
+                      ..shuffle(Random());
+                    _questions.add(
+                      _ReviewQuestion(target: currentQ.target, options: reshuffled),
+                    );
+                  }
+                });
+                widget.srsRepository?.recordAnswer(correctKey, correct: correct);
+                widget.onAnswer(correctKey, correct);
+              },
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: border),
+          ),
+          child: Text(
+            option.display,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w600,
+              color: fg,
+            ),
           ),
         ),
       ),

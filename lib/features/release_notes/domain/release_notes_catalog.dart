@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.7.0';
-const int kCurrentBuildNumber = 17;
+const String kCurrentAppVersion = '4.8.0';
+const int kCurrentBuildNumber = 18;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,37 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.8.0',
+      dateLabel: 'Aralık 2026',
+      headline: 'Özel Ders Halkası, Lig Terfisi, Akıllı Tekrar & Sesli Sözlük',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.school_rounded,
+          title: 'Özel Ders Halkası & Haftalık Lig Terfisi',
+          detail:
+              '30 kişiye kadar özel ders halkası kurun veya kodla katılın; haftalık Divan Ligi’nde gerçek terfi ve düşme deneyimi yaşayın.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.psychology_alt_rounded,
+          title: 'Akıllı Tekrar (SM-2) & Çevrimdışı Ses Paketi',
+          detail:
+              'Unutmaya yüz tutan kelimeleri bilimsel aralıklarla tekrar edin ve tek dokunuşla çevrimdışı ses paketini indirin.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.menu_book_rounded,
+          title: 'Külliyat Vecize Örnekleri & Kelime Telaffuzu',
+          detail:
+              'Sözlük kartlarında kelimenin Külliyat’ta geçtiği örnek vecizeleri görün ve telaffuzunu dinleyin.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.verified_user_rounded,
+          title: 'Cühela Plus Doğrulama, Hesap Silme & Erişilebilirlik',
+          detail:
+              'Sunucu doğrulamalı Plus üyelik, tek dokunuşla hesap silme ve kapsamlı ekran okuyucu desteği eklendi.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.7.0',
       dateLabel: 'Aralık 2026',

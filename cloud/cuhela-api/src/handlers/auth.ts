@@ -8,11 +8,14 @@ import {
   getLinkedProviders,
   issueDeviceSession,
   normalizeRecoveryCode,
+  verifyExistingOrBindSession,
   verifyPlayerSession,
 } from '../auth/session';
+import { checkRateLimit, rateLimitResponse } from '../rate_limit';
 import {
   errorResponse,
   extractAuthHeaders,
+  extractClientIp,
   jsonResponse,
   logInfo,
   sanitizeNickname,
@@ -330,6 +333,15 @@ export async function handleRestoreWithRecoveryCode(
   request: Request,
   env: Env,
 ): Promise<Response> {
+  const rl = await checkRateLimit(env.DB, {
+    key: `restore:${extractClientIp(request)}`,
+    limit: 10,
+    windowMs: 900_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
   let body: Record<string, unknown>;
   try {
     const parsed = await request.json();
@@ -381,4 +393,47 @@ export async function handleRestoreWithRecoveryCode(
     progress: JSON.parse(syncRow.progress_json) as Record<string, unknown>,
     linkedProviders,
   });
+}
+
+export async function handleDeleteAccount(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const auth = extractAuthHeaders(request);
+  if (!auth) {
+    return errorResponse('UNAUTHORIZED', 'Missing or invalid player credentials', 401);
+  }
+
+  const rl = await checkRateLimit(env.DB, {
+    key: `delete:${extractClientIp(request)}`,
+    limit: 5,
+    windowMs: 300_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
+  const tokenHash = await sha256Hex(auth.token);
+  const authorized = await verifyExistingOrBindSession(env.DB, auth.playerId, tokenHash);
+  if (!authorized) {
+    return errorResponse('FORBIDDEN', 'Invalid player token', 403);
+  }
+
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM player_auth_links WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM player_recovery_codes WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM player_sessions WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM player_entitlements WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM weekly_league_tiers WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM weekly_league_members WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM study_group_members WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM study_groups WHERE owner_player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM daily_leaderboard WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM app_events WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM app_crashes WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM player_sync WHERE player_id = ?').bind(auth.playerId),
+  ]);
+
+  logInfo('account_deleted', { playerId: auth.playerId });
+  return jsonResponse({ status: 'deleted' });
 }

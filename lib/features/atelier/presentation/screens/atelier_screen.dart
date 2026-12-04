@@ -45,7 +45,15 @@ class AtelierScreen extends ConsumerWidget {
           const RewardedGiftCard(),
           if (packs.isNotEmpty) ...[
             const SizedBox(height: 20),
-            Text('Vecize Paketleri', style: theme.textTheme.titleLarge),
+            Text(
+              'Risale-i Nur Külliyatı (23 Eser)',
+              style: theme.textTheme.titleLarge,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              'Tüm eserler Akçe ile açılabilir; Cühela Plus ile anında tümüne ve çevrimdışı sese erişirsin.',
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: 10),
             for (final pack in packs) ...[
               PackShopTile(

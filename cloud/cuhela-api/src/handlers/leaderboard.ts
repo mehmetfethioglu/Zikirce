@@ -1,13 +1,20 @@
+import { verifyExistingOrBindSession } from '../auth/session';
+import { checkRateLimit, rateLimitResponse } from '../rate_limit';
 import { resolveUniqueNickname } from './nickname';
 import { syncPlayerWeeklyCohort } from './league';
 import {
   errorResponse,
   extractAuthHeaders,
+  isDateKeyWithinWindow,
   isValidDateKey,
   isValidPlayerId,
   jsonResponse,
   logInfo,
+  sha256Hex,
+  toPublicPlayerId,
 } from '../utils';
+
+export const MAX_DAILY_SCORE = 25000;
 
 export type LeaderboardScope = 'daily' | 'weekly' | 'all';
 
@@ -186,15 +193,23 @@ export async function fetchLeaderboardSummary(
     }
   }
 
-  const topEntries = topResults.map((row, index) => ({
-    playerId: row.player_id,
-    nickname: row.nickname,
-    score: Number(row.score),
-    elapsedMs: Number(row.elapsed_ms ?? 0),
-    totalScore: Number(row.total_score ?? row.score),
-    rank: index + 1,
-    isCurrentPlayer: playerId !== null && row.player_id === playerId,
-  }));
+  const topEntries = await Promise.all(
+    topResults.map(async (row, index) => {
+      const isCurrentPlayer = playerId !== null && row.player_id === playerId;
+      const publicId = isCurrentPlayer
+        ? row.player_id
+        : await toPublicPlayerId(row.player_id);
+      return {
+        playerId: publicId,
+        nickname: row.nickname,
+        score: Number(row.score),
+        elapsedMs: Number(row.elapsed_ms ?? 0),
+        totalScore: Number(row.total_score ?? row.score),
+        rank: index + 1,
+        isCurrentPlayer,
+      };
+    }),
+  );
 
   return {
     dateKey,
@@ -217,6 +232,26 @@ export async function handleSubmitDailyScore(
     return errorResponse('UNAUTHORIZED', 'Missing or invalid player credentials', 401);
   }
 
+  const rl = await checkRateLimit(env.DB, {
+    key: `score:${auth.playerId}`,
+    limit: 15,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
+  const tokenHash = await sha256Hex(auth.token);
+  const authorized = await verifyExistingOrBindSession(
+    env.DB,
+    auth.playerId,
+    tokenHash,
+    { bindIfUnclaimed: true },
+  );
+  if (!authorized) {
+    return errorResponse('FORBIDDEN', 'Invalid player token', 403);
+  }
+
   let body: SubmitScoreBody;
   try {
     body = (await request.json()) as SubmitScoreBody;
@@ -228,16 +263,27 @@ export async function handleSubmitDailyScore(
   const score = typeof body.score === 'number' ? body.score : -1;
   const elapsedMs = typeof body.elapsedMs === 'number' ? body.elapsedMs : -1;
 
+  if (!isValidDateKey(dateKey) || !isDateKeyWithinWindow(dateKey)) {
+    return errorResponse(
+      'INVALID_DATE_WINDOW',
+      'Date key must be within +/- 1 UTC day of today',
+      400,
+    );
+  }
+
   if (
-    !isValidDateKey(dateKey) ||
     !Number.isInteger(score) ||
     score < 0 ||
-    score > 100000 ||
+    score > MAX_DAILY_SCORE ||
     !Number.isInteger(elapsedMs) ||
     elapsedMs < 0 ||
     elapsedMs > 3600000
   ) {
-    return errorResponse('INVALID_SCORE', 'Invalid dateKey, score (0..100000) or elapsedMs', 400);
+    return errorResponse(
+      'INVALID_SCORE',
+      `Invalid score (0..${MAX_DAILY_SCORE}) or elapsedMs`,
+      400,
+    );
   }
 
   const nickname = await resolveUniqueNickname(env.DB, body.nickname, auth.playerId);

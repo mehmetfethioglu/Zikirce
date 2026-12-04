@@ -1,4 +1,11 @@
-import { errorResponse, isValidPlayerId, jsonResponse, logInfo } from '../utils';
+import { checkRateLimit, rateLimitResponse } from '../rate_limit';
+import {
+  errorResponse,
+  extractClientIp,
+  isValidPlayerId,
+  jsonResponse,
+  logInfo,
+} from '../utils';
 
 interface RawEventInput {
   name?: unknown;
@@ -41,6 +48,15 @@ export async function handleTelemetryBatch(
   request: Request,
   env: Env,
 ): Promise<Response> {
+  const rl = await checkRateLimit(env.DB, {
+    key: `telemetry:${extractClientIp(request)}`,
+    limit: 20,
+    windowMs: 60_000,
+  });
+  if (!rl.allowed) {
+    return rateLimitResponse(rl.retryAfterSec);
+  }
+
   let body: { events?: unknown; crashes?: unknown };
   try {
     const parsed = await request.json();

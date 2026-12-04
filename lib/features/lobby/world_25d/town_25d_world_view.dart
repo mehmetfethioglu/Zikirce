@@ -357,54 +357,58 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       progress: widget.progress, isPlusActive: widget.isPlusActive,
     );
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final vw = constraints.maxWidth;
-        final vh = constraints.maxHeight;
-        if (vw <= 0 || vh <= 0) return const SizedBox.shrink();
-        final aspect = _assets.mapData.mapWidth / _assets.mapData.mapHeight;
-        final stageSize = Size(vw, vh);
-        final townRect = computeTownRect(stageSize, aspect);
+    return Semantics(
+      container: true,
+      label: 'Medrese şehir haritası',
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final vw = constraints.maxWidth;
+          final vh = constraints.maxHeight;
+          if (vw <= 0 || vh <= 0) return const SizedBox.shrink();
+          final aspect = _assets.mapData.mapWidth / _assets.mapData.mapHeight;
+          final stageSize = Size(vw, vh);
+          final townRect = computeTownRect(stageSize, aspect);
 
-        if (!_cameraInitialized || _lastViewport != Size(vw, vh)) {
-          _transformController.value = computeCenteredTownMatrix(
-            viewportW: vw, viewportH: vh, mapW: stageSize.width, mapH: stageSize.height, topSafeInset: topSafe,
+          if (!_cameraInitialized || _lastViewport != Size(vw, vh)) {
+            _transformController.value = computeCenteredTownMatrix(
+              viewportW: vw, viewportH: vh, mapW: stageSize.width, mapH: stageSize.height, topSafeInset: topSafe,
+            );
+            _cameraInitialized = true;
+            _lastViewport = Size(vw, vh);
+            _lastStageSize = stageSize;
+            _lastTownRect = townRect;
+            _lastTopSafe = topSafe;
+          }
+
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: TownInteractiveStage(
+                  transformController: _transformController, stageSize: stageSize, townRect: townRect,
+                  isWalkingRoute: _isWalkingRoute, assets: _assets, halilPos: _halilPos, halilDir: _halilDir,
+                  isWalking: _isWalkingRoute || _joystickDriver.isWalking, walkFrame: _walkFrame,
+                  entryFade: _entryFade, destinationRipple: _destinationRipple,
+                  landmarks: stage.landmarks, hotspots: stage.hotspots, unlockedAnchorIds: stage.unlockedIds,
+                  selectedAnchorId: widget.selectedAnchorId, daily27Completed: widget.daily27Completed,
+                  onMapTap: (details) => _handleMapTap(details, townRect, stage.landmarks),
+                ),
+              ),
+              Positioned(
+                right: 14, bottom: botSafe + 16,
+                child: JoystickCornerDock(
+                  showJoystick: _showJoystick, palette: palette,
+                  onToggle: () {
+                    if (_showJoystick) _joystickDriver.stop();
+                    setState(() => _showJoystick = !_showJoystick);
+                  },
+                  onRecenter: _animateToOverviewCamera,
+                  onJoystickChanged: (vec) { if (!_isWalkingRoute) _joystickDriver.updateInput(vec); },
+                ),
+              ),
+            ],
           );
-          _cameraInitialized = true;
-          _lastViewport = Size(vw, vh);
-          _lastStageSize = stageSize;
-          _lastTownRect = townRect;
-          _lastTopSafe = topSafe;
-        }
-
-        return Stack(
-          children: [
-            Positioned.fill(
-              child: TownInteractiveStage(
-                transformController: _transformController, stageSize: stageSize, townRect: townRect,
-                isWalkingRoute: _isWalkingRoute, assets: _assets, halilPos: _halilPos, halilDir: _halilDir,
-                isWalking: _isWalkingRoute || _joystickDriver.isWalking, walkFrame: _walkFrame,
-                entryFade: _entryFade, destinationRipple: _destinationRipple,
-                landmarks: stage.landmarks, hotspots: stage.hotspots, unlockedAnchorIds: stage.unlockedIds,
-                selectedAnchorId: widget.selectedAnchorId, daily27Completed: widget.daily27Completed,
-                onMapTap: (details) => _handleMapTap(details, townRect, stage.landmarks),
-              ),
-            ),
-            Positioned(
-              right: 14, bottom: botSafe + 16,
-              child: JoystickCornerDock(
-                showJoystick: _showJoystick, palette: palette,
-                onToggle: () {
-                  if (_showJoystick) _joystickDriver.stop();
-                  setState(() => _showJoystick = !_showJoystick);
-                },
-                onRecenter: _animateToOverviewCamera,
-                onJoystickChanged: (vec) { if (!_isWalkingRoute) _joystickDriver.updateInput(vec); },
-              ),
-            ),
-          ],
-        );
-      },
+        },
+      ),
     );
   }
 }

@@ -3,12 +3,12 @@
 ## 1. Google Play Store & App Store Başlık / Alt Başlık / Açıklama
 
 ### Türkçe (`tr-TR`) — Ana Pazar
-- **Uygulama Adı (≤30 karakter):** `Cühela — Kelime & Vecize` *(24 kr)*
+- **Uygulama Adı (≤30 karakter):** `Cühela — Risale Lügat & 27Soru` *(30 kr)*
 - **Kısa Açıklama / Alt Başlık:**
-  - App Store Alt Başlık (≤30): `Türkçe Kelime Avı & 27 Soru` *(28 kr)*
-  - Google Play Kısa Açıklama (≤80): `27 harfli hızlı bilgi çarkı, kelime avı ve Risale-i Nur vecize keşfi. Çevrimdışı!` *(83 -> 78 kr:)* `27 harfli bilgi çarkı, kelime avı ve Risale-i Nur vecize stüdyosu!` *(68 kr)*
+  - App Store Alt Başlık (≤30): `Risale-i Nur Lügat & 27 Soru` *(28 kr)*
+  - Google Play Kısa Açıklama (≤80): `43.000+ lügat, 5.840 sesli kelime, SM-2 tekrar ve 23 eserlik Risale-i Nur oyunu` *(80 kr)*
 - **Anahtar Kelimeler (`iOS Keywords` — 100 kr sınırı):**
-  `kelime oyunu,türkçe lügat,risale,vecize,bulmaca,bilgi yarışması,27 soru,osmanlıca,hafıza,çevrimdışı` *(97 kr)*
+  `risale-i nur,osmanlıca sözlük,lügat,kelime oyunu,vecize,27 soru,sm2 tekrar,sesli sözlük,çevrimdışı` *(96 kr)*
 
 #### Tam Açıklama (`tr-TR`)
 > **Karanlıktan Hikmete.** Günlük telaş içinde 5 dakikanı zihnini ve gönlünü bileyen bir kelime yolculuğuna ayır.
@@ -21,14 +21,17 @@
 > - **Günün Tek Vecizesi & 7 Günlük Hikmet Sandığı:** Günde 2 dakikalık kısa odak oturumu, seri koruma mührü ve spoiler'sız paylaşım kartı.
 >
 > **Öne Çıkan Özellikler:**
-> - Stüdyo kalitesinde **sesli kelime ve anlam anlatımı** (oyunda doğal telaffuz).
+> - Stüdyo kalitesinde **5.840 sesli kelime ve anlam anlatımı** + Ayarlar'dan tek dokunuşla **çevrimdışı ses paketi indirme**.
+> - **SM-2 Akıllı Tekrar & Zayıf Kelime Kampı:** Keşfettiğin kelimeleri bilimsel unutma eğrisine göre pekiştir.
 > - **Sıralamalı Divan Ligi:** Her hafta 20 kişilik gerçek oyuncu gruplarında yükselme/korunma mücadelesi.
 > - **Editöryal Paylaşım Atölyesi:** Çözdüğün vecizeleri altın yaldız, gece mavi veya tezhip temalı kartlara dönüştürüp paylaş.
-> - **Tam Çevrimdışı & İsteğe Bağlı Bulut Yedek:** Google veya Apple hesabınla ilerlemeni cihazlar arasında güvenle taşı.
+> - **Tam Çevrimdışı & İsteğe Bağlı Bulut Yedek:** Google veya Apple hesabınla ilerlemeni ve süreli/ömür boyu **Cühela Plus** hakkını cihazlar arasında güvenle taşı.
 
 ---
 
 ### English (`en-US`) — Global Listing
+
+> **UYARI:** Uygulama içi İngilizce yerelleştirme (`l10n`) tamamlanana kadar mağaza yayını yalnızca `tr-TR` hedefiyle açılmalıdır. İngilizce mağaza vitrininden indirip %100 Türkçe ekran gören kullanıcıların olumsuz puan vermemesi için `en-US` listelemesi `l10n` sonrası aktif edilmelidir.
 - **App Name (≤30 chars):** `Cühela — Turkish Word & Wisdom` *(30 chars)*
 - **Subtitle (iOS ≤30):** `27-Letter Quiz & Word Hunt` *(26 chars)*
 - **Short Description (Play ≤80):** `Turkish vocabulary hunt, 27-letter speed quiz & classic wisdom quotes. Offline!` *(79 chars)*
@@ -52,8 +55,9 @@
 ## 3. Veri Güvenliği (Google Play Data Safety & Apple Privacy Nutrition Label)
 
 - **Profil Fotoğrafı:** Yalnızca cihaz içi yerel depolama; hiçbir sunucuya yüklenmez.
-- **İsteğe Bağlı Bulut Eşitleme / Google & Apple Girişi:** İlerleme JSON'ı, kullanıcı adı ve doğrulanmış kimlik hash'i şifreli HTTPS ile Cloudflare D1 üzerinde saklanır (`cuhela-api.kilerce.workers.dev`); hesap kaldırma/bağlantı kesme Ayarlar'dan doğrudan yapılabilir.
+- **İsteğe Bağlı Bulut Eşitleme / Google & Apple Girişi:** İlerleme JSON'ı, kullanıcı adı ve doğrulanmış kimlik hash'i şifreli HTTPS ile Cloudflare D1 üzerinde saklanır (`cuhela-api.kilerce.workers.dev`); hesap bağlantısı kesme ve **tüm bulut + cihaz verilerini kalıcı silme** (`DELETE /v1/account`) doğrudan **Ayarlar → Hesabımı ve Bulut Verilerimi Kalıcı Sil** adımından yapılabilir.
 - **Anonim Performans & Çökme Telemetrisi:** Yalnızca anonim `playerId`, sürüm, platform, oturum tamamlama adımları ve hata stack-trace özeti kendi birinci taraf Cloudflare D1 tablomuza (`app_events`, `app_crashes`) yazılır; üçüncü taraf reklam takip SDK'sı veya IDFA satışı **yoktur**.
+- **Sıralama & Lig Gizliliği:** Kamuya açık günlük sıralama ve haftalık lig yanıtları diğer oyuncuların ham `playerId` değerini maskeler (`pub_*`).
 - **Ödeme:** `in_app_purchase` (Google Play Billing / StoreKit 2) üzerinden **Cühela Plus**; kart bilgisi uygulama tarafından görülmez/işlenmez.
 
 ---

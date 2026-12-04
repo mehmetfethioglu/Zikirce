@@ -128,6 +128,13 @@ class _CohortListBody extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (summary.lastWeekResult != null) ...[
+          _LastWeekResultBanner(
+            result: summary.lastWeekResult!,
+            palette: palette,
+          ),
+          const SizedBox(height: 8),
+        ],
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
@@ -178,6 +185,50 @@ class _CohortListBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _LastWeekResultBanner extends StatelessWidget {
+  const _LastWeekResultBanner({
+    required this.result,
+    required this.palette,
+  });
+
+  final WeeklyLeagueLastResult result;
+  final AppPalette palette;
+
+  @override
+  Widget build(BuildContext context) {
+    final (msg, color) = switch (result.outcome) {
+      'promoted' => (
+          'Geçen hafta #${result.rank} oldun ve bir üst lige yükseldin!',
+          palette.accent,
+        ),
+      'demoted' => (
+          'Geçen hafta #${result.rank} oldun; bu hafta yeniden yüksel!',
+          palette.coral,
+        ),
+      _ => (
+          'Geçen hafta #${result.rank} olarak ligdeki yerini korudun.',
+          palette.warm,
+        ),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.4)),
+      ),
+      child: Text(
+        msg,
+        style: TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w800,
+          color: color,
+        ),
+      ),
     );
   }
 }

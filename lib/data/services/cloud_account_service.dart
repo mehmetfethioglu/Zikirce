@@ -12,6 +12,7 @@ abstract interface class CloudAccountService {
   Future<bool> unlinkProvider(AuthProviderType provider);
   Future<RecoveryCodeResult> generateRecoveryCode(PlayerProgress localProgress);
   Future<CloudAuthResult> restoreWithRecoveryCode(String rawCode);
+  Future<CloudAccountDeleteResult> deleteAccount();
 }
 
 class NoopCloudAccountService implements CloudAccountService {
@@ -53,5 +54,12 @@ class NoopCloudAccountService implements CloudAccountService {
       const CloudAuthResult(
         status: CloudAuthActionStatus.error,
         message: 'Çevrimdışı modda kurtarma kodu kullanılamaz.',
+      );
+
+  @override
+  Future<CloudAccountDeleteResult> deleteAccount() async =>
+      const CloudAccountDeleteResult(
+        ok: true,
+        message: 'Çevrimdışı modda yerel hesap sıfırlandı.',
       );
 }

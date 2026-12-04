@@ -14,6 +14,8 @@ class WordMeaningSheet extends StatelessWidget {
     required this.isSaved,
     this.masteryLevel = 0,
     this.relatedEntries = const [],
+    this.exampleQuotes = const [],
+    this.onSpeakWord,
     required this.onToggleSave,
     this.onSelectRelated,
   });
@@ -25,6 +27,8 @@ class WordMeaningSheet extends StatelessWidget {
   final bool isSaved;
   final int masteryLevel;
   final List<DictionaryEntry> relatedEntries;
+  final List<({String source, String sentence})> exampleQuotes;
+  final VoidCallback? onSpeakWord;
   final VoidCallback onToggleSave;
   final void Function(DictionaryEntry entry)? onSelectRelated;
 
@@ -34,6 +38,8 @@ class WordMeaningSheet extends StatelessWidget {
     required bool isSaved,
     int masteryLevel = 0,
     List<DictionaryEntry> relatedEntries = const [],
+    List<({String source, String sentence})> exampleQuotes = const [],
+    VoidCallback? onSpeakWord,
     required VoidCallback onToggleSave,
     void Function(DictionaryEntry entry)? onSelectRelated,
   }) {
@@ -47,6 +53,8 @@ class WordMeaningSheet extends StatelessWidget {
         initialSaved: isSaved,
         masteryLevel: masteryLevel,
         relatedEntries: relatedEntries,
+        exampleQuotes: exampleQuotes,
+        onSpeakWord: onSpeakWord,
         onToggleSave: onToggleSave,
         onSelectRelated: onSelectRelated,
       ),
@@ -135,6 +143,22 @@ class WordMeaningSheet extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (onSpeakWord != null) ...[
+                  Semantics(
+                    button: true,
+                    label: '$wordDisplay telaffuzunu dinle',
+                    child: IconButton.filledTonal(
+                      tooltip: 'Telaffuzu dinle',
+                      onPressed: onSpeakWord,
+                      style: IconButton.styleFrom(
+                        backgroundColor: palette.accentSoft,
+                        foregroundColor: palette.accent,
+                      ),
+                      icon: const Icon(Icons.volume_up_rounded),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
                 IconButton.filledTonal(
                   tooltip: isSaved ? 'Kayıttan çıkar' : 'Kaydet',
                   onPressed: onToggleSave,
@@ -182,6 +206,54 @@ class WordMeaningSheet extends StatelessWidget {
                 meaning,
                 style: theme.textTheme.bodyMedium?.copyWith(color: palette.ink),
               ),
+            ],
+            if (exampleQuotes.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Text(
+                'KÜLLİYATTA GEÇTİĞİ VECİZELER',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.0,
+                  color: palette.inkMuted,
+                ),
+              ),
+              const SizedBox(height: 8),
+              for (final q in exampleQuotes) ...[
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: palette.canvas,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: palette.border),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        q.sentence,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: palette.ink,
+                          height: 1.38,
+                        ),
+                      ),
+                      if (q.source.isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          q.source,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: palette.accent,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
             ],
             if (relatedEntries.isNotEmpty) ...[
               const SizedBox(height: 18),
@@ -232,6 +304,8 @@ class _MeaningSheetWrapper extends StatefulWidget {
     required this.initialSaved,
     required this.masteryLevel,
     required this.relatedEntries,
+    required this.exampleQuotes,
+    this.onSpeakWord,
     required this.onToggleSave,
     this.onSelectRelated,
   });
@@ -243,6 +317,8 @@ class _MeaningSheetWrapper extends StatefulWidget {
   final bool initialSaved;
   final int masteryLevel;
   final List<DictionaryEntry> relatedEntries;
+  final List<({String source, String sentence})> exampleQuotes;
+  final VoidCallback? onSpeakWord;
   final VoidCallback onToggleSave;
   final void Function(DictionaryEntry entry)? onSelectRelated;
 
@@ -263,6 +339,8 @@ class _MeaningSheetWrapperState extends State<_MeaningSheetWrapper> {
       isSaved: _saved,
       masteryLevel: widget.masteryLevel,
       relatedEntries: widget.relatedEntries,
+      exampleQuotes: widget.exampleQuotes,
+      onSpeakWord: widget.onSpeakWord,
       onToggleSave: () {
         setState(() => _saved = !_saved);
         widget.onToggleSave();

@@ -16,6 +16,7 @@ abstract interface class CloudSyncService {
   DateTime? get lastSyncedAt;
   Map<String, String> buildAuthHeaders();
   Future<void> replaceIdentity(CloudIdentity next, {int? syncedUpdatedAtMs});
+  Future<void> resetIdentity();
   Future<CloudIdentity> updateNickname(String nickname);
   Future<NicknameClaimResult> claimNickname(String nickname);
   Future<CloudSyncResult> syncProgress(PlayerProgress localProgress);
@@ -59,6 +60,9 @@ class NoopCloudSyncService implements CloudSyncService {
     CloudIdentity next, {
     int? syncedUpdatedAtMs,
   }) async {}
+
+  @override
+  Future<void> resetIdentity() async {}
 
   @override
   Future<CloudIdentity> updateNickname(String nickname) async => CloudIdentity(
@@ -185,6 +189,18 @@ class HttpCloudSyncService implements CloudSyncService {
       await _prefs.setInt(localUpdatedAtPrefKey, syncedUpdatedAtMs);
     }
     _cachedIdentity = clean;
+  }
+
+  @override
+  Future<void> resetIdentity() async {
+    await Future.wait([
+      _prefs.remove(_playerIdKey),
+      _prefs.remove(_secretKey),
+      _prefs.remove(_nicknameKey),
+      _prefs.remove(_lastSyncedKey),
+      _prefs.remove(localUpdatedAtPrefKey),
+    ]);
+    _cachedIdentity = null;
   }
 
   @override

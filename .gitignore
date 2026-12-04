@@ -51,6 +51,7 @@ app.*.map.json
 cloud/cuhela-api/node_modules/
 cloud/cuhela-api/.wrangler/
 cloud/cuhela-api/dist/
+cloud/cuhela-api/dist-test/
 .wrangler/
 
 # TTS audition outputs

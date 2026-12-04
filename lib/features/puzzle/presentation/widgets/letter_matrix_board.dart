@@ -80,24 +80,28 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
         final (cellColorMap, solvedLines) = _computeSolvedColors();
         final activeSet = widget.activePath.toSet();
 
-        return Center(
-          child: _BoardGlassFrame(
-            padding: framePad,
-            isComboHot: widget.isComboHot,
-            child: SizedBox(
-              width: boardW,
-              height: boardH,
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (d) => _onTapUp(d.localPosition, rows, cols, cellSize, gap),
-                onPanStart: (d) => _onPanStart(d.localPosition, rows, cols, cellSize, gap),
-                onPanUpdate: (d) => _onPanUpdate(d.localPosition, rows, cols, cellSize, gap),
-                onPanEnd: (_) => _onPanEnd(),
-                onPanCancel: _onPanEnd,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned.fill(
+        return Semantics(
+          container: true,
+          label:
+              'Harf matrisi: ${widget.foundWords.length} / ${widget.level.words.length} kelime bulundu',
+          child: Center(
+            child: _BoardGlassFrame(
+              padding: framePad,
+              isComboHot: widget.isComboHot,
+              child: SizedBox(
+                width: boardW,
+                height: boardH,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTapUp: (d) => _onTapUp(d.localPosition, rows, cols, cellSize, gap),
+                  onPanStart: (d) => _onPanStart(d.localPosition, rows, cols, cellSize, gap),
+                  onPanUpdate: (d) => _onPanUpdate(d.localPosition, rows, cols, cellSize, gap),
+                  onPanEnd: (_) => _onPanEnd(),
+                  onPanCancel: _onPanEnd,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
                       child: CustomPaint(
                         painter: _MatrixRibbonPainter(
                           solvedLines: solvedLines,
@@ -125,6 +129,7 @@ class _LetterMatrixBoardState extends State<LetterMatrixBoard> {
               ),
             ),
           ),
+        ),
         );
       },
     );

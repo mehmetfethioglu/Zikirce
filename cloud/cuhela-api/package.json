@@ -6,6 +6,7 @@
   "scripts": {
     "types": "wrangler types",
     "typecheck": "tsc --noEmit",
+    "test": "tsc -p tsconfig.test.json && node -e \"require('fs').writeFileSync('dist-test/package.json', JSON.stringify({type:'commonjs'}))\" && node --test dist-test/test/*.test.js",
     "deploy": "wrangler deploy",
     "db:migrate:local": "wrangler d1 migrations apply cuhela-db --local",
     "db:migrate:remote": "wrangler d1 migrations apply cuhela-db --remote"

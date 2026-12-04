@@ -1,4 +1,15 @@
 import {
+  handleCreateGroup,
+  handleGetMyGroups,
+  handleJoinGroup,
+  handleLeaveGroup,
+} from './handlers/groups';
+import {
+  handleGetEntitlement,
+  handleVerifyEntitlement,
+} from './handlers/entitlements';
+import {
+  handleDeleteAccount,
   handleGenerateRecoveryCode,
   handleGetAuthStatus,
   handleOAuthLinkOrRestore,
@@ -92,6 +103,18 @@ export default {
         return await handleRestoreWithRecoveryCode(request, env);
       }
 
+      if (path === '/v1/account' && request.method === 'DELETE') {
+        return await handleDeleteAccount(request, env);
+      }
+
+      if (path === '/v1/entitlement' && request.method === 'GET') {
+        return await handleGetEntitlement(request, env);
+      }
+
+      if (path === '/v1/entitlement/verify' && request.method === 'POST') {
+        return await handleVerifyEntitlement(request, env);
+      }
+
       if (path === '/v1/profile/nickname' && request.method === 'POST') {
         return await handleClaimNickname(request, env);
       }
@@ -108,8 +131,24 @@ export default {
         return await handleGetWeeklyLeague(request, env);
       }
 
+      if (path === '/v1/groups/create' && request.method === 'POST') {
+        return await handleCreateGroup(request, env);
+      }
+
+      if (path === '/v1/groups/join' && request.method === 'POST') {
+        return await handleJoinGroup(request, env);
+      }
+
+      if (path === '/v1/groups/leave' && request.method === 'POST') {
+        return await handleLeaveGroup(request, env);
+      }
+
+      if (path === '/v1/groups/mine' && request.method === 'GET') {
+        return await handleGetMyGroups(request, env);
+      }
+
       if (path.startsWith('/c/') && request.method === 'GET') {
-        return handleChallengeLanding(path.slice(3));
+        return handleChallengeLanding(path.slice(3), env);
       }
 
       if (path === '/v1/telemetry/batch' && request.method === 'POST') {

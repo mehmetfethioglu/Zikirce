@@ -1,6 +1,6 @@
 export const CORS_HEADERS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, PUT, POST, OPTIONS',
+  'Access-Control-Allow-Methods': 'GET, PUT, POST, DELETE, OPTIONS',
   'Access-Control-Allow-Headers':
     'Content-Type, X-Cuhela-Player-Id, X-Cuhela-Token, X-Lugat-Player-Id, X-Lugat-Token, If-None-Match',
   'Access-Control-Max-Age': '86400',
@@ -57,6 +57,44 @@ export function sanitizeNickname(raw: unknown): string {
 
 export function isValidDateKey(raw: string): boolean {
   return DATE_KEY_RE.test(raw);
+}
+
+export function isDateKeyWithinWindow(
+  dateKey: string,
+  nowMs = Date.now(),
+  maxDeltaDays = 1,
+): boolean {
+  if (!isValidDateKey(dateKey)) return false;
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const targetDayMs = Date.UTC(y, m - 1, d);
+  const parsed = new Date(targetDayMs);
+  if (
+    parsed.getUTCFullYear() !== y ||
+    parsed.getUTCMonth() !== m - 1 ||
+    parsed.getUTCDate() !== d
+  ) {
+    return false;
+  }
+  const now = new Date(nowMs);
+  const todayUtcMs = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+  );
+  return Math.abs(targetDayMs - todayUtcMs) <= maxDeltaDays * 86400000;
+}
+
+export async function toPublicPlayerId(playerId: string): Promise<string> {
+  const digest = await sha256Hex(`cuhela_pub_v1:${playerId}`);
+  return `pub_${digest.slice(0, 12)}`;
+}
+
+export function extractClientIp(request: Request): string {
+  const cfIp = request.headers.get('CF-Connecting-IP')?.trim();
+  if (cfIp) return cfIp;
+  const forwarded = request.headers.get('X-Forwarded-For')?.split(',')[0]?.trim();
+  if (forwarded) return forwarded;
+  return 'unknown';
 }
 
 export function isValidPlayerId(raw: string): boolean {
