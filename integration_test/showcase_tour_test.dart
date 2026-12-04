@@ -1,5 +1,4 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -109,6 +108,11 @@ const List<_ShowcaseChapter> _chapters = [
   ),
 ];
 
+void _emit(String line) {
+  // ignore: avoid_print
+  print(line);
+}
+
 Future<void> _pumpFrames(
   WidgetTester tester,
   int count, {
@@ -122,99 +126,95 @@ Future<void> _pumpFrames(
 List<_ShowcaseChapter> _resolveActiveChapters() {
   final raw = _featureFilterEnv.trim().toLowerCase();
   if (raw.isEmpty || raw == 'all') return _chapters;
-  final tokens = raw.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+  final tokens =
+      raw.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
   final matched = _chapters
-      .where((c) => tokens.any((tok) => c.id.toLowerCase().contains(tok) || c.route.toLowerCase().contains(tok)))
+      .where((c) => tokens.any((tok) =>
+          c.id.toLowerCase().contains(tok) ||
+          c.route.toLowerCase().contains(tok)))
       .toList();
   return matched.isEmpty ? _chapters : matched;
 }
 
 void main() {
-  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+  IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('Zikirce Full Feature Showcase Tour', (WidgetTester tester) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool('IsOnboardingCompleted', true);
-    await prefs.setString('SelectedCity', 'İstanbul');
-    await prefs.setString(
-      FridayGreetingService.prefKeyLastShownDate,
-      FridayGreetingService.formatDateKey(DateTime.now()),
-    );
+  testWidgets(
+    'Zikirce Full Feature Showcase Tour',
+    timeout: const Timeout(Duration(minutes: 6)),
+    (WidgetTester tester) async {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool('IsOnboardingCompleted', true);
+      await prefs.setString('SelectedCity', 'İstanbul');
+      await prefs.setString(
+        FridayGreetingService.prefKeyLastShownDate,
+        FridayGreetingService.formatDateKey(DateTime.now()),
+      );
 
-    app.main(<String>[]);
-    await _pumpFrames(tester, 18);
+      app.main(<String>[]);
+      await _pumpFrames(tester, 18);
 
-    // Signal runner to start screen recording right after splash finishes
-    debugPrint('SHOWCASE_TOUR_START');
-    await _pumpFrames(tester, 10);
+      _emit('SHOWCASE_TOUR_START');
+      await _pumpFrames(tester, 8);
 
-    var androidSurfaceConverted = false;
-    final chapters = _resolveActiveChapters();
+      final chapters = _resolveActiveChapters();
 
-    for (final chapter in chapters) {
-      final startMs = DateTime.now().millisecondsSinceEpoch;
-      try {
-        appRouter.go(chapter.route);
-        await _pumpFrames(tester, 10);
-
-        if (Platform.isAndroid && !androidSurfaceConverted) {
-          try {
-            await binding.convertFlutterSurfaceToImage();
-            androidSurfaceConverted = true;
-            await _pumpFrames(tester, 2);
-          } catch (e) {
-            debugPrint('[ShowcaseTour] Surface conversion notice: $e');
-          }
-        }
-
+      for (final chapter in chapters) {
+        final startMs = DateTime.now().millisecondsSinceEpoch;
         try {
-          await binding.takeScreenshot(chapter.id);
+          appRouter.go(chapter.route);
+          await _pumpFrames(tester, 8);
+
+          _emit('SHOWCASE_SHOT:${chapter.id}');
+          await _pumpFrames(tester, 6);
+
+          if (chapter.tapCounter) {
+            final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+            final center = Offset(size.width / 2, size.height * 0.54);
+            for (var i = 0; i < 4; i++) {
+              await tester.tapAt(center);
+              await _pumpFrames(
+                tester,
+                3,
+                step: const Duration(milliseconds: 220),
+              );
+            }
+          } else if (chapter.scrollDown) {
+            final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+            await tester.dragFrom(
+              Offset(size.width / 2, size.height * 0.72),
+              Offset(0, -size.height * 0.25),
+            );
+            await _pumpFrames(tester, 6);
+          } else {
+            await _pumpFrames(tester, 6);
+          }
+
+          if (chapter.closeSheetAfter) {
+            final navContext = appRootNavigatorKey.currentContext;
+            if (navContext != null && navContext.mounted) {
+              await Navigator.of(navContext).maybePop();
+              await _pumpFrames(tester, 4);
+            }
+          }
         } catch (e) {
-          debugPrint('[ShowcaseTour] Screenshot failed for ${chapter.id}: $e');
+          _emit('[ShowcaseTour] Chapter error (${chapter.id}): $e');
         }
 
-        if (chapter.tapCounter) {
-          final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-          final center = Offset(size.width / 2, size.height * 0.54);
-          for (var i = 0; i < 4; i++) {
-            await tester.tapAt(center);
-            await _pumpFrames(tester, 3, step: const Duration(milliseconds: 220));
-          }
-        } else if (chapter.scrollDown) {
-          final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-          await tester.dragFrom(
-            Offset(size.width / 2, size.height * 0.72),
-            Offset(0, -size.height * 0.25),
-          );
-          await _pumpFrames(tester, 6);
-        } else {
-          await _pumpFrames(tester, 6);
-        }
-
-        if (chapter.closeSheetAfter) {
-          final navContext = appRootNavigatorKey.currentContext;
-          if (navContext != null && navContext.mounted) {
-            await Navigator.of(navContext).maybePop();
-            await _pumpFrames(tester, 4);
-          }
-        }
-      } catch (e) {
-        debugPrint('[ShowcaseTour] Chapter error (${chapter.id}): $e');
+        final endMs = DateTime.now().millisecondsSinceEpoch;
+        final marker = jsonEncode({
+          'id': chapter.id,
+          'title': chapter.title,
+          'route': chapter.route,
+          'start_epoch_ms': startMs,
+          'end_epoch_ms': endMs,
+          'screenshot': '${chapter.id}.png',
+        });
+        _emit('SHOWCASE_MARKER:$marker');
       }
 
-      final endMs = DateTime.now().millisecondsSinceEpoch;
-      final marker = jsonEncode({
-        'id': chapter.id,
-        'title': chapter.title,
-        'route': chapter.route,
-        'start_epoch_ms': startMs,
-        'end_epoch_ms': endMs,
-        'screenshot': '${chapter.id}.png',
-      });
-      debugPrint('SHOWCASE_MARKER:$marker');
-    }
-
-    await _pumpFrames(tester, 6);
-    debugPrint('SHOWCASE_TOUR_END');
-  });
+      await _pumpFrames(tester, 6);
+      _emit('SHOWCASE_TOUR_END');
+    },
+  );
 }
