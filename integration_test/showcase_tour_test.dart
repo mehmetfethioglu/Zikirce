@@ -1,0 +1,220 @@
+import 'dart:convert';
+import 'dart:io';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:integration_test/integration_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:zikirce/app/router/app_router.dart';
+import 'package:zikirce/core/services/friday_greeting_service.dart';
+import 'package:zikirce/main.dart' as app;
+
+class _ShowcaseChapter {
+  final String id;
+  final String title;
+  final String route;
+  final bool tapCounter;
+  final bool closeSheetAfter;
+  final bool scrollDown;
+
+  const _ShowcaseChapter({
+    required this.id,
+    required this.title,
+    required this.route,
+    this.tapCounter = false,
+    this.closeSheetAfter = false,
+    this.scrollDown = true,
+  });
+}
+
+const String _featureFilterEnv =
+    String.fromEnvironment('FEATURE_FILTER', defaultValue: 'all');
+
+const List<_ShowcaseChapter> _chapters = [
+  _ShowcaseChapter(
+    id: '01_dashboard',
+    title: 'Bismillah Ana Ekran',
+    route: '/',
+  ),
+  _ShowcaseChapter(
+    id: '02_zikir_counter',
+    title: 'Akıllı Zikirmatik',
+    route: '/zikir',
+    tapCounter: true,
+    scrollDown: false,
+  ),
+  _ShowcaseChapter(
+    id: '03_zikir_list',
+    title: 'Zikir Listesi & Seçim',
+    route: '/zikir?openSheet=1',
+    closeSheetAfter: true,
+    scrollDown: false,
+  ),
+  _ShowcaseChapter(
+    id: '04_prayer_times',
+    title: 'Namaz Vakitleri & Kaza',
+    route: '/namaz',
+  ),
+  _ShowcaseChapter(
+    id: '05_qibla',
+    title: 'Kıble Pusulası',
+    route: '/qibla',
+    scrollDown: false,
+  ),
+  _ShowcaseChapter(
+    id: '06_kuran_hub',
+    title: "Kur'an-ı Kerim Hub",
+    route: '/kuran',
+  ),
+  _ShowcaseChapter(
+    id: '07_mushaf',
+    title: 'Diyanet Mushaf Okuyucu',
+    route: '/mushaf?page=1',
+    scrollDown: false,
+  ),
+  _ShowcaseChapter(
+    id: '08_mukabele',
+    title: 'Mukabele & Hatim',
+    route: '/mukabele?page=1&juz=1',
+    scrollDown: false,
+  ),
+  _ShowcaseChapter(
+    id: '09_ezber',
+    title: 'Sure & Dua Ezber',
+    route: '/ezber',
+  ),
+  _ShowcaseChapter(
+    id: '10_irfan',
+    title: 'İrfan Meydanı & Farzlar',
+    route: '/irfan',
+  ),
+  _ShowcaseChapter(
+    id: '11_fiqh',
+    title: 'Fıkıh & İlmihal Kütüphanesi',
+    route: '/fiqh',
+  ),
+  _ShowcaseChapter(
+    id: '12_kulliyat',
+    title: 'İslami Külliyat & Tefsir',
+    route: '/kulliyat',
+  ),
+  _ShowcaseChapter(
+    id: '13_stats',
+    title: 'İstatistikler & Seri',
+    route: '/stats',
+  ),
+  _ShowcaseChapter(
+    id: '14_settings',
+    title: 'Ayarlar, Tema & Widgetlar',
+    route: '/settings',
+  ),
+];
+
+Future<void> _pumpFrames(
+  WidgetTester tester,
+  int count, {
+  Duration step = const Duration(milliseconds: 250),
+}) async {
+  for (var i = 0; i < count; i++) {
+    await tester.pump(step);
+  }
+}
+
+List<_ShowcaseChapter> _resolveActiveChapters() {
+  final raw = _featureFilterEnv.trim().toLowerCase();
+  if (raw.isEmpty || raw == 'all') return _chapters;
+  final tokens = raw.split(',').map((t) => t.trim()).where((t) => t.isNotEmpty).toList();
+  final matched = _chapters
+      .where((c) => tokens.any((tok) => c.id.toLowerCase().contains(tok) || c.route.toLowerCase().contains(tok)))
+      .toList();
+  return matched.isEmpty ? _chapters : matched;
+}
+
+void main() {
+  final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('Zikirce Full Feature Showcase Tour', (WidgetTester tester) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('IsOnboardingCompleted', true);
+    await prefs.setString('SelectedCity', 'İstanbul');
+    await prefs.setString(
+      FridayGreetingService.prefKeyLastShownDate,
+      FridayGreetingService.formatDateKey(DateTime.now()),
+    );
+
+    app.main(<String>[]);
+    await _pumpFrames(tester, 18);
+
+    // Signal runner to start screen recording right after splash finishes
+    debugPrint('SHOWCASE_TOUR_START');
+    await _pumpFrames(tester, 10);
+
+    var androidSurfaceConverted = false;
+    final chapters = _resolveActiveChapters();
+
+    for (final chapter in chapters) {
+      final startMs = DateTime.now().millisecondsSinceEpoch;
+      try {
+        appRouter.go(chapter.route);
+        await _pumpFrames(tester, 10);
+
+        if (Platform.isAndroid && !androidSurfaceConverted) {
+          try {
+            await binding.convertFlutterSurfaceToImage();
+            androidSurfaceConverted = true;
+            await _pumpFrames(tester, 2);
+          } catch (e) {
+            debugPrint('[ShowcaseTour] Surface conversion notice: $e');
+          }
+        }
+
+        try {
+          await binding.takeScreenshot(chapter.id);
+        } catch (e) {
+          debugPrint('[ShowcaseTour] Screenshot failed for ${chapter.id}: $e');
+        }
+
+        if (chapter.tapCounter) {
+          final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+          final center = Offset(size.width / 2, size.height * 0.54);
+          for (var i = 0; i < 4; i++) {
+            await tester.tapAt(center);
+            await _pumpFrames(tester, 3, step: const Duration(milliseconds: 220));
+          }
+        } else if (chapter.scrollDown) {
+          final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+          await tester.dragFrom(
+            Offset(size.width / 2, size.height * 0.72),
+            Offset(0, -size.height * 0.25),
+          );
+          await _pumpFrames(tester, 6);
+        } else {
+          await _pumpFrames(tester, 6);
+        }
+
+        if (chapter.closeSheetAfter) {
+          final navContext = appRootNavigatorKey.currentContext;
+          if (navContext != null && navContext.mounted) {
+            await Navigator.of(navContext).maybePop();
+            await _pumpFrames(tester, 4);
+          }
+        }
+      } catch (e) {
+        debugPrint('[ShowcaseTour] Chapter error (${chapter.id}): $e');
+      }
+
+      final endMs = DateTime.now().millisecondsSinceEpoch;
+      final marker = jsonEncode({
+        'id': chapter.id,
+        'title': chapter.title,
+        'route': chapter.route,
+        'start_epoch_ms': startMs,
+        'end_epoch_ms': endMs,
+        'screenshot': '${chapter.id}.png',
+      });
+      debugPrint('SHOWCASE_MARKER:$marker');
+    }
+
+    await _pumpFrames(tester, 6);
+    debugPrint('SHOWCASE_TOUR_END');
+  });
+}
