@@ -43,6 +43,9 @@ def _ensure_android_permissions_clear():
         subprocess.run(["adb", "shell", "input", "tap", "540", "1300"], capture_output=True, check=False)
         time.sleep(0.6)
         subprocess.run(["adb", "shell", "input", "keyevent", "66"], capture_output=True, check=False)
+    if "Application Not Responding" in win or "AppNotResponding" in win:
+        subprocess.run(["adb", "shell", "input", "tap", "540", "1230"], capture_output=True, check=False)
+        time.sleep(0.4)
 
 while True:
     text = log_file.read_text(encoding="utf-8", errors="ignore") if log_file.exists() else ""
@@ -96,6 +99,9 @@ PY
 if [ "$PLATFORM" = "android" ]; then
   adb shell svc power stayon true || true
   adb shell wm dismiss-keyguard || true
+  adb shell settings put global hide_error_dialogs 1 || true
+  adb shell settings put secure anr_show_background 0 || true
+  adb shell am force-stop com.google.android.apps.nexuslauncher || true
   adb shell settings put global sysui_demo_allowed 1 || true
   adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941 || true
   adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false || true

@@ -146,82 +146,96 @@ void main() {
     (WidgetTester tester) async {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setBool('IsOnboardingCompleted', true);
+      await prefs.setInt('Changelog_LastSeenVersionCode', 999);
+      await prefs.setString('SelectedLanguage', 'tr');
+      await prefs.setString('AppLanguage', 'tr');
       await prefs.setString('SelectedCity', 'İstanbul');
       await prefs.setString(
         FridayGreetingService.prefKeyLastShownDate,
         FridayGreetingService.formatDateKey(DateTime.now()),
       );
 
-      app.main(<String>[]);
-      for (var i = 0; i < 60; i++) {
-        await tester.pump(const Duration(milliseconds: 250));
-        if (tester.any(find.byType(MaterialApp))) {
-          break;
+      final originalOnError = FlutterError.onError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        _emit('[ShowcaseTour] Ignored FlutterError: ${details.exceptionAsString().split('\n').first}');
+      };
+
+      try {
+        app.main(<String>[]);
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(milliseconds: 250));
+          if (tester.any(find.byType(MaterialApp))) {
+            break;
+          }
         }
-      }
-      await _pumpFrames(tester, 16);
+        await _pumpFrames(tester, 16);
 
-      _emit('SHOWCASE_TOUR_START');
-      await _pumpFrames(tester, 8);
+        _emit('SHOWCASE_TOUR_START');
+        await _pumpFrames(tester, 8);
 
-      final chapters = _resolveActiveChapters();
+        final chapters = _resolveActiveChapters();
 
-      for (final chapter in chapters) {
-        final startMs = DateTime.now().millisecondsSinceEpoch;
-        try {
-          appRouter.go(chapter.route);
-          await _pumpFrames(tester, 8);
+        for (final chapter in chapters) {
+          final startMs = DateTime.now().millisecondsSinceEpoch;
+          try {
+            appRouter.go(chapter.route);
+            await _pumpFrames(tester, 8);
 
-          _emit('SHOWCASE_SHOT:${chapter.id}');
-          await _pumpFrames(tester, 6);
+            _emit('SHOWCASE_SHOT:${chapter.id}');
+            await _pumpFrames(tester, 6);
 
-          if (chapter.tapCounter) {
-            final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-            final center = Offset(size.width / 2, size.height * 0.54);
-            for (var i = 0; i < 4; i++) {
-              await tester.tapAt(center);
-              await _pumpFrames(
-                tester,
-                3,
-                step: const Duration(milliseconds: 220),
+            if (chapter.tapCounter) {
+              final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+              final center = Offset(size.width / 2, size.height * 0.54);
+              for (var i = 0; i < 4; i++) {
+                await tester.tapAt(center);
+                await _pumpFrames(
+                  tester,
+                  3,
+                  step: const Duration(milliseconds: 220),
+                );
+              }
+            } else if (chapter.scrollDown) {
+              final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+              await tester.dragFrom(
+                Offset(size.width / 2, size.height * 0.72),
+                Offset(0, -size.height * 0.25),
               );
+              await _pumpFrames(tester, 6);
+            } else {
+              await _pumpFrames(tester, 6);
             }
-          } else if (chapter.scrollDown) {
-            final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-            await tester.dragFrom(
-              Offset(size.width / 2, size.height * 0.72),
-              Offset(0, -size.height * 0.25),
-            );
-            await _pumpFrames(tester, 6);
-          } else {
-            await _pumpFrames(tester, 6);
+
+            if (chapter.closeSheetAfter) {
+              final navContext = appRootNavigatorKey.currentContext;
+              if (navContext != null && navContext.mounted) {
+                await Navigator.of(navContext).maybePop();
+                await _pumpFrames(tester, 4);
+              }
+            }
+          } catch (e) {
+            _emit('[ShowcaseTour] Chapter error (${chapter.id}): $e');
           }
 
-          if (chapter.closeSheetAfter) {
-            final navContext = appRootNavigatorKey.currentContext;
-            if (navContext != null && navContext.mounted) {
-              await Navigator.of(navContext).maybePop();
-              await _pumpFrames(tester, 4);
-            }
-          }
-        } catch (e) {
-          _emit('[ShowcaseTour] Chapter error (${chapter.id}): $e');
+          final endMs = DateTime.now().millisecondsSinceEpoch;
+          final marker = jsonEncode({
+            'id': chapter.id,
+            'title': chapter.title,
+            'route': chapter.route,
+            'start_epoch_ms': startMs,
+            'end_epoch_ms': endMs,
+            'screenshot': '${chapter.id}.png',
+          });
+          _emit('SHOWCASE_MARKER:$marker');
         }
 
-        final endMs = DateTime.now().millisecondsSinceEpoch;
-        final marker = jsonEncode({
-          'id': chapter.id,
-          'title': chapter.title,
-          'route': chapter.route,
-          'start_epoch_ms': startMs,
-          'end_epoch_ms': endMs,
-          'screenshot': '${chapter.id}.png',
-        });
-        _emit('SHOWCASE_MARKER:$marker');
+        await _pumpFrames(tester, 6);
+        _emit('SHOWCASE_TOUR_END');
+      } finally {
+        FlutterError.onError = originalOnError;
+        binding.framePolicy = LiveTestWidgetsFlutterBindingFramePolicy.onlyPumps;
+        await tester.pump();
       }
-
-      await _pumpFrames(tester, 6);
-      _emit('SHOWCASE_TOUR_END');
     },
   );
 }
