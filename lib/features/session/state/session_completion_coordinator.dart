@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/turkish_text.dart';
 import '../../leaderboard/domain/irfan_score_policy.dart';
+import '../../lobby/world_25d/town_loot_controller.dart';
 import '../../progress/state/progress_controller.dart';
 import 'session_quiz_builder.dart';
 import 'session_state.dart';
@@ -66,6 +67,15 @@ abstract final class SessionCompletionCoordinator {
     final ledgerResult = await ref
         .read(dailySessionLedgerProvider)
         .addBonusPoints(dateKey: todayKey, points: irfanPoints);
+
+    unawaited(
+      ref.read(townLootControllerProvider.notifier).spawnSessionHarvest(
+            packId: state.session.pack.id,
+            earnedCoins: earnedCoins,
+            earnedIrfanPoints: irfanPoints,
+            packs: ref.read(levelRepositoryProvider).packs,
+          ),
+    );
 
     unawaited(
       ref.read(cloudSyncServiceProvider).submitAndFetchDailyLeaderboard(

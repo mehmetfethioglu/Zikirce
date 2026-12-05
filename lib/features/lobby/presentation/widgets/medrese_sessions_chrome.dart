@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../domain/medrese_catalog.dart';
+import '../../world_25d/town_twilight_palette.dart';
 
 /// Top diagonal corner banner, star counter pill, and bottom launch dock
-/// for [MedreseSessionsScreen].
+/// for [MedreseSessionsScreen], harmonized with Yol A petroleum-glass & gold.
 class MedreseDiagonalHeaderBanner extends StatelessWidget {
   const MedreseDiagonalHeaderBanner({
     super.key,
@@ -18,8 +18,7 @@ class MedreseDiagonalHeaderBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
-    final bannerColor = Color.lerp(palette.accent, spec.primaryAccent, 0.35)!;
+    final bannerColor = Color.lerp(TownTwilightPalette.courtyardMid, spec.primaryAccent, 0.34)!;
     final topPad = MediaQuery.paddingOf(context).top;
     const triW = 296.0;
     final triH = topPad * 1.45 + 196.0;
@@ -45,7 +44,7 @@ class MedreseDiagonalHeaderBanner extends StatelessWidget {
                   tooltip: 'Medreseden çık',
                   padding: EdgeInsets.zero,
                   constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                  icon: const Icon(Icons.arrow_back_rounded, color: Colors.white),
+                  icon: const Icon(Icons.arrow_back_rounded, color: TownTwilightPalette.hudText),
                 ),
               ),
               Positioned(
@@ -66,10 +65,10 @@ class MedreseDiagonalHeaderBanner extends StatelessWidget {
                         Text(
                           titleUpper,
                           maxLines: 1,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 19,
                             fontWeight: FontWeight.w900,
-                            color: palette.warm,
+                            color: TownTwilightPalette.goldSoft,
                             letterSpacing: 0.6,
                             height: 1.05,
                           ),
@@ -80,7 +79,7 @@ class MedreseDiagonalHeaderBanner extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: Colors.white,
+                            color: TownTwilightPalette.hudText,
                           ),
                         ),
                       ],
@@ -122,40 +121,42 @@ class MedreseStarCounterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
       decoration: BoxDecoration(
-        color: palette.surface.withValues(alpha: 0.96),
+        color: TownTwilightPalette.hudSurface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: palette.border, width: 1.4),
-        boxShadow: [
+        border: Border.all(
+          color: TownTwilightPalette.gold.withValues(alpha: 0.55),
+          width: 1.4,
+        ),
+        boxShadow: const [
           BoxShadow(
-            color: palette.ink.withValues(alpha: 0.14),
-            offset: const Offset(0, 3),
-            blurRadius: 8,
+            color: Color(0x55081418),
+            offset: Offset(0, 3),
+            blurRadius: 10,
           ),
         ],
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.star_rounded, size: 20, color: palette.warm),
+          const Icon(Icons.star_rounded, size: 20, color: TownTwilightPalette.gold),
           const SizedBox(width: 6),
           Text(
             '$earned',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w900,
-              color: palette.coral,
+              color: TownTwilightPalette.goldSoft,
             ),
           ),
           Text(
             ' / $maxStars',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 13.5,
               fontWeight: FontWeight.w800,
-              color: palette.ink,
+              color: TownTwilightPalette.hudTextMuted,
             ),
           ),
         ],
@@ -182,18 +183,20 @@ class MedreseSessionLaunchDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = context.palette;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
       decoration: BoxDecoration(
-        color: palette.surface.withValues(alpha: 0.96),
+        color: TownTwilightPalette.hudBg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: palette.inkOutline, width: 1.5),
-        boxShadow: [
+        border: Border.all(
+          color: TownTwilightPalette.gold.withValues(alpha: 0.55),
+          width: 1.4,
+        ),
+        boxShadow: const [
           BoxShadow(
-            color: palette.ink.withValues(alpha: 0.16),
-            offset: const Offset(0, 4),
-            blurRadius: 12,
+            color: Color(0x66081418),
+            offset: Offset(0, 5),
+            blurRadius: 14,
           ),
         ],
       ),
@@ -207,10 +210,10 @@ class MedreseSessionLaunchDock extends StatelessWidget {
                   spec.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                  style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w900,
-                    color: palette.ink,
+                    color: TownTwilightPalette.hudText,
                   ),
                 ),
               ),
@@ -223,16 +226,24 @@ class MedreseSessionLaunchDock extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
                         color: quoteCount == count
-                            ? palette.accent
-                            : palette.surfaceMuted,
+                            ? TownTwilightPalette.emerald
+                            : TownTwilightPalette.courtyardTop,
                         borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: quoteCount == count
+                              ? TownTwilightPalette.emeraldGlow
+                              : TownTwilightPalette.hudBorder,
+                          width: 1.0,
+                        ),
                       ),
                       child: Text(
                         '$count',
                         style: TextStyle(
                           fontSize: 11.5,
                           fontWeight: FontWeight.w900,
-                          color: quoteCount == count ? Colors.white : palette.ink,
+                          color: quoteCount == count
+                              ? Colors.white
+                              : TownTwilightPalette.hudTextMuted,
                         ),
                       ),
                     ),
@@ -244,7 +255,7 @@ class MedreseSessionLaunchDock extends StatelessWidget {
           TactileGameButton(
             expanded: true,
             compact: true,
-            color: palette.accent,
+            color: TownTwilightPalette.emerald,
             icon: Icons.play_arrow_rounded,
             label: 'Oturum #${currentNode.sessionNumber} Başlat ($quoteCount Vecize)',
             onPressed: onStart,

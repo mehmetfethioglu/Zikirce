@@ -132,8 +132,8 @@ List<ValleyTreeSpot> buildValleyTreesForPath({
   return trees;
 }
 
-/// Paints a 2.5D sculpted Şanlıurfa pistachio, olive, or cypress tree matching the top-right
-/// sunlight and bottom-left ground shadows of the main town map.
+/// Paints a 2.5D twilight Şanlıurfa pistachio, olive, or cypress tree harmonized
+/// with Yol A's moonlit petroleum courtyard and candlelit 3-star glints.
 void paintValleyTree(Canvas canvas, ValleyTreeSpot tree, {required bool isDark}) {
   final c = tree.pos;
   final s = tree.scale;
@@ -143,14 +143,14 @@ void paintValleyTree(Canvas canvas, ValleyTreeSpot tree, {required bool isDark})
   canvas.rotate(-0.34);
   canvas.drawOval(
     Rect.fromCenter(center: Offset.zero, width: 32.0 * s, height: 14.0 * s),
-    Paint()..color = Color.fromRGBO(28, 38, 18, isDark ? 0.42 : 0.24),
+    Paint()..color = const Color(0x55081418),
   );
   canvas.restore();
 
   if (tree.kind == ValleyTreeKind.cypress) {
-    _paintCypress(canvas, c, s, isDark);
+    _paintCypress(canvas, c, s);
   } else {
-    _paintCanopyTree(canvas, c, s, tree.kind == ValleyTreeKind.olive, isDark);
+    _paintCanopyTree(canvas, c, s, tree.kind == ValleyTreeKind.olive);
   }
 
   if (tree.hasThreeStars) {
@@ -160,26 +160,26 @@ void paintValleyTree(Canvas canvas, ValleyTreeSpot tree, {required bool isDark})
       Offset(c.dx + 8.0 * s, c.dy - 18.0 * s),
     ];
     for (final g in glints) {
-      canvas.drawCircle(g, 3.8 * s, Paint()..color = const Color(0x55F6D365));
-      canvas.drawCircle(g, 1.9 * s, Paint()..color = const Color(0xFFFFE588));
+      canvas.drawCircle(g, 4.6 * s, Paint()..color = const Color(0x77E7A84E));
+      canvas.drawCircle(g, 2.0 * s, Paint()..color = const Color(0xFFFFE588));
     }
   }
 }
 
-void _paintCypress(Canvas canvas, Offset base, double s, bool isDark) {
+void _paintCypress(Canvas canvas, Offset base, double s) {
   canvas.drawRRect(
     RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(base.dx, base.dy - 4.0 * s), width: 5.5 * s, height: 10.0 * s),
       const Radius.circular(2),
     ),
-    Paint()..color = const Color(0xFF5D462E),
+    Paint()..color = const Color(0xFF473729),
   );
 
-  final tiers = [
-    (dy: -14.0, rx: 10.0, ry: 12.0, col: isDark ? const Color(0xFF2D4722) : const Color(0xFF476B2B)),
-    (dy: -25.0, rx: 8.5, ry: 11.5, col: isDark ? const Color(0xFF365529) : const Color(0xFF587F36)),
-    (dy: -35.0, rx: 6.2, ry: 10.0, col: isDark ? const Color(0xFF426731) : const Color(0xFF6B9443)),
-    (dy: -43.0, rx: 3.6, ry: 7.0, col: isDark ? const Color(0xFF517C3B) : const Color(0xFF83AB54)),
+  const tiers = [
+    (dy: -14.0, rx: 10.0, ry: 12.0, col: Color(0xFF173332)),
+    (dy: -25.0, rx: 8.5, ry: 11.5, col: Color(0xFF1F4240)),
+    (dy: -35.0, rx: 6.2, ry: 10.0, col: Color(0xFF295652)),
+    (dy: -43.0, rx: 3.6, ry: 7.0, col: Color(0xFF366E67)),
   ];
   for (final t in tiers) {
     canvas.drawOval(
@@ -189,24 +189,18 @@ void _paintCypress(Canvas canvas, Offset base, double s, bool isDark) {
   }
 }
 
-void _paintCanopyTree(Canvas canvas, Offset base, double s, bool isOlive, bool isDark) {
+void _paintCanopyTree(Canvas canvas, Offset base, double s, bool isOlive) {
   canvas.drawRRect(
     RRect.fromRectAndRadius(
       Rect.fromCenter(center: Offset(base.dx, base.dy - 6.0 * s), width: 6.8 * s, height: 14.0 * s),
       const Radius.circular(3),
     ),
-    Paint()..color = const Color(0xFF6A4E34),
+    Paint()..color = const Color(0xFF4D3B2C),
   );
 
-  final shadowCol = isDark
-      ? const Color(0xFF284022)
-      : (isOlive ? const Color(0xFF4C6834) : const Color(0xFF456626));
-  final midCol = isDark
-      ? const Color(0xFF395831)
-      : (isOlive ? const Color(0xFF6E8D4F) : const Color(0xFF6A903B));
-  final litCol = isDark
-      ? const Color(0xFF4C7240)
-      : (isOlive ? const Color(0xFF93AE6D) : const Color(0xFF93B656));
+  const shadowCol = Color(0xFF163230);
+  final midCol = isOlive ? const Color(0xFF27524C) : const Color(0xFF234B44);
+  final litCol = isOlive ? const Color(0xFF3D7068) : const Color(0xFF34675D);
 
   canvas.drawCircle(Offset(base.dx - 7.5 * s, base.dy - 15.0 * s), 10.5 * s, Paint()..color = shadowCol);
   canvas.drawCircle(Offset(base.dx + 7.0 * s, base.dy - 15.5 * s), 10.0 * s, Paint()..color = midCol);

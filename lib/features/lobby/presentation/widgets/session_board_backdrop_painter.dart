@@ -4,11 +4,11 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
+import '../../world_25d/town_twilight_palette.dart';
 import 'valley_tree_painter.dart';
 
-/// Paints a sunlit 2.5D Şanlıurfa/Harran green valley with valley-side slopes,
-/// a winding 3D cobblestone road connecting every session node up to the Balıklıgöl
-/// limestone plaza, and sculpted roadside pistachio, olive, and cypress trees.
+/// Paints a candlelit Yol A twilight stone courtyard inside a Medrese with a
+/// winding weathered cobblestone road leading up to the Balıklıgöl sanctuary plaza.
 class SessionBoardBackdropPainter extends CustomPainter {
   const SessionBoardBackdropPainter({
     required this.palette,
@@ -28,8 +28,9 @@ class SessionBoardBackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    _paintGreenValley(canvas, size);
+    _paintTwilightCourtyard(canvas, size);
     _paintCobblestoneRoad(canvas, size);
+    _paintNodeLanternGlows(canvas);
 
     final trees = buildValleyTreesForPath(
       nodeCenters: nodeCenters,
@@ -38,57 +39,95 @@ class SessionBoardBackdropPainter extends CustomPainter {
       threeStarIndices: threeStarIndices,
     );
     for (final tree in trees) {
-      paintValleyTree(canvas, tree, isDark: isDark);
+      paintValleyTree(canvas, tree, isDark: true);
     }
   }
 
-  void _paintGreenValley(Canvas canvas, Size size) {
+  void _paintTwilightCourtyard(Canvas canvas, Size size) {
     final fullRect = Offset.zero & size;
-    final valleyShader = LinearGradient(
+    final courtyardShader = const LinearGradient(
       begin: Alignment.topCenter,
       end: Alignment.bottomCenter,
-      colors: isDark
-          ? const [Color(0xFF1F2F21), Color(0xFF283A2A), Color(0xFF223123)]
-          : const [Color(0xFF9EB171), Color(0xFFAEBE83), Color(0xFFA4B579)],
+      colors: [
+        TownTwilightPalette.courtyardTop,
+        TownTwilightPalette.courtyardMid,
+        TownTwilightPalette.courtyardBottom,
+      ],
     ).createShader(fullRect);
-    canvas.drawRect(fullRect, Paint()..shader = valleyShader);
+    canvas.drawRect(fullRect, Paint()..shader = courtyardShader);
 
-    // Subtle darker undulating valley-side slopes along left & right edges
-    final leftSlope = Path()..moveTo(0, 0);
-    final rightSlope = Path()..moveTo(size.width, 0);
+    // Subtle stone colonnade borders along left & right edges
+    final leftWall = Path()..moveTo(0, 0);
+    final rightWall = Path()..moveTo(size.width, 0);
     for (var y = 0.0; y <= size.height + 60; y += 90.0) {
-      final wave = math.sin(y * 0.011) * 14.0;
-      leftSlope.lineTo(34.0 + wave, y);
-      rightSlope.lineTo(size.width - 34.0 + wave, y);
+      final wave = math.sin(y * 0.011) * 12.0;
+      leftWall.lineTo(32.0 + wave, y);
+      rightWall.lineTo(size.width - 32.0 + wave, y);
     }
-    leftSlope..lineTo(0, size.height)..close();
-    rightSlope..lineTo(size.width, size.height)..close();
+    leftWall..lineTo(0, size.height)..close();
+    rightWall..lineTo(size.width, size.height)..close();
 
-    final slopeColor = isDark ? const Color(0x44131E15) : const Color(0x337D914E);
-    canvas.drawPath(leftSlope, Paint()..color = slopeColor);
-    canvas.drawPath(rightSlope, Paint()..color = slopeColor);
+    final wallPaint = Paint()..color = const Color(0x440B171B);
+    canvas.drawPath(leftWall, wallPaint);
+    canvas.drawPath(rightWall, wallPaint);
 
-    // Subtle warm sunlit patches across the meadow
-    final sunColor = isDark ? const Color(0x149CC075) : const Color(0x28F6E8AE);
+    // Soft twilight ambient pools across the courtyard floor
+    final moonPaint = Paint()..color = const Color(0x144FB09C);
     for (var y = 140.0; y < size.height; y += 260.0) {
       final cx = size.width * (y % 520 < 260 ? 0.36 : 0.64);
       canvas.drawOval(
         Rect.fromCenter(center: Offset(cx, y), width: size.width * 0.65, height: 110),
-        Paint()..color = sunColor,
+        moonPaint,
       );
     }
 
-    // Small meadow grass tufts along the valley floor
-    final tuftPaint = Paint()
-      ..color = isDark ? const Color(0x554B6E39) : const Color(0x556D8542)
-      ..strokeWidth = 1.6
+    // Subtle courtyard stone joints & twilight moss flecks
+    final fleckPaint = Paint()
+      ..color = const Color(0x384FB09C)
+      ..strokeWidth = 1.5
       ..strokeCap = StrokeCap.round;
     for (var row = 0; row * 82.0 < size.height; row++) {
       final py = row * 82.0 + 36.0;
       final px = ((row * 97 + 41) % 78 + 11) * size.width / 100.0;
-      canvas.drawLine(Offset(px, py), Offset(px - 3, py - 5), tuftPaint);
-      canvas.drawLine(Offset(px, py), Offset(px + 3, py - 6), tuftPaint);
+      canvas.drawLine(Offset(px, py), Offset(px - 3, py - 4), fleckPaint);
+      canvas.drawLine(Offset(px, py), Offset(px + 3, py - 5), fleckPaint);
     }
+  }
+
+  void _paintNodeLanternGlows(Canvas canvas) {
+    final limit = math.min(lastUnlockedIndex, nodeCenters.length - 1);
+    for (var i = 0; i <= limit; i++) {
+      final c = nodeCenters[i];
+      final isActive = i == lastUnlockedIndex;
+      final radius = isActive ? 86.0 : 62.0;
+      final glowColor = isActive ? TownTwilightPalette.gold : TownTwilightPalette.emeraldGlow;
+      final alpha = isActive ? 0.24 : 0.14;
+      canvas.drawCircle(
+        c,
+        radius,
+        Paint()
+          ..shader = RadialGradient(
+            colors: [
+              glowColor.withValues(alpha: alpha),
+              Colors.transparent,
+            ],
+          ).createShader(Rect.fromCircle(center: c, radius: radius)),
+      );
+    }
+
+    canvas.drawCircle(
+      summitCenter,
+      118.0,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            TownTwilightPalette.emeraldGlow.withValues(alpha: 0.22),
+            TownTwilightPalette.gold.withValues(alpha: 0.08),
+            Colors.transparent,
+          ],
+          stops: const [0.0, 0.52, 1.0],
+        ).createShader(Rect.fromCircle(center: summitCenter, radius: 118.0)),
+    );
   }
 
   void _paintCobblestoneRoad(Canvas canvas, Size size) {
@@ -101,13 +140,12 @@ class SessionBoardBackdropPainter extends CustomPainter {
 
     final roadPath = _buildSmoothRoadPath(anchors);
 
-    // 1. Soft 3D elevation drop shadow under road
     canvas.save();
     canvas.translate(-4.0, 6.0);
     canvas.drawPath(
       roadPath,
       Paint()
-        ..color = Color.fromRGBO(28, 36, 18, isDark ? 0.36 : 0.22)
+        ..color = const Color(0x55081317)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 72.0
         ..strokeCap = StrokeCap.round
@@ -115,32 +153,28 @@ class SessionBoardBackdropPainter extends CustomPainter {
     );
     canvas.restore();
 
-    // 2. Outer weathered limestone curb
     canvas.drawPath(
       roadPath,
       Paint()
-        ..color = isDark ? const Color(0xFF5C5446) : const Color(0xFFB5A488)
+        ..color = const Color(0xFF283E45)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 66.0
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
 
-    // 3. Sandy mortar bed matching town_map.webp road
     canvas.drawPath(
       roadPath,
       Paint()
-        ..color = isDark ? const Color(0xFF776C59) : const Color(0xFFD8C6A7)
+        ..color = const Color(0xFF3E5056)
         ..style = PaintingStyle.stroke
         ..strokeWidth = 54.0
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
     );
 
-    // 4. Circular sanctuary limestone plaza beneath Balıklıgöl at the summit
     _paintSummitPlaza(canvas);
 
-    // 5. Individual 3D cobblestone pavers sampled along the spline
     final unlockedLimitY = (lastUnlockedIndex >= 0 && lastUnlockedIndex < nodeCenters.length)
         ? nodeCenters[lastUnlockedIndex].dy - 24.0
         : size.height;
@@ -166,14 +200,15 @@ class SessionBoardBackdropPainter extends CustomPainter {
     final plazaOuter = Rect.fromCenter(center: summitCenter, width: 172, height: 102);
     final plazaInner = Rect.fromCenter(center: summitCenter, width: 154, height: 88);
 
-    canvas.drawOval(plazaShadow, Paint()..color = const Color(0x331E2614));
-    canvas.drawOval(
-      plazaOuter,
-      Paint()..color = isDark ? const Color(0xFF665E50) : const Color(0xFFC5B496),
-    );
+    canvas.drawOval(plazaShadow, Paint()..color = const Color(0x55081317));
+    canvas.drawOval(plazaOuter, Paint()..color = const Color(0xFF334B52));
+    canvas.drawOval(plazaInner, Paint()..color = const Color(0xFF5A564B));
     canvas.drawOval(
       plazaInner,
-      Paint()..color = isDark ? const Color(0xFF817663) : const Color(0xFFE4D5B8),
+      Paint()
+        ..color = TownTwilightPalette.gold.withValues(alpha: 0.25)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.4,
     );
   }
 
@@ -190,10 +225,8 @@ class SessionBoardBackdropPainter extends CustomPainter {
     final perp = Offset(-dir.dy / len, dir.dx / len);
 
     final lateralOffsets = index.isEven ? const [-13.0, 2.0, 15.0] : const [-8.0, 9.0];
-    final stoneLight = isUnlockedSeg
-        ? (isDark ? const Color(0xFF9E9077) : const Color(0xFFEFE1C4))
-        : (isDark ? const Color(0xFF817767) : const Color(0xFFD5C7AD));
-    final stoneRim = isDark ? const Color(0xFF534A3C) : const Color(0xFFAA997D);
+    final stoneLight = isUnlockedSeg ? const Color(0xFFB5A17D) : const Color(0xFF56676D);
+    final stoneRim = isUnlockedSeg ? const Color(0xFF5E5341) : const Color(0xFF2D3B40);
 
     for (var j = 0; j < lateralOffsets.length; j++) {
       final jitter = ((index * 17 + j * 13) % 5 - 2) * 1.4;

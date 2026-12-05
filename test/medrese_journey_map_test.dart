@@ -10,10 +10,8 @@ import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/features/lobby/presentation/screens/home_lobby_screen.dart';
-import 'package:lugat/features/lobby/presentation/screens/medrese_journey_map_screen.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
 import 'package:lugat/features/lobby/presentation/widgets/isometric_journey_world.dart';
-import 'package:lugat/features/lobby/presentation/widgets/medrese_building_node.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -248,37 +246,21 @@ void main() {
   );
 
   testWidgets(
-    'Full MedreseJourneyMapScreen renders historical Medreses without overflow on narrow 360x640 screen',
+    'Locked Medrese tap opens Yol A unlock sheet cleanly without overflow on narrow 360x640 screen',
     (tester) async {
-      SharedPreferences.setMockInitialValues({});
-      final prefs = await SharedPreferences.getInstance();
+      await _pumpLobbyAtSize(tester, size: const Size(360, 640));
 
-      tester.view.physicalSize = const Size(360, 640);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(() {
-        tester.view.resetPhysicalSize();
-        tester.view.resetDevicePixelRatio();
-      });
-
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            sharedPreferencesProvider.overrideWithValue(prefs),
-            levelRepositoryProvider.overrideWithValue(_MapFakeLevelRepo()),
-            dictionaryRepositoryProvider.overrideWithValue(_MapFakeDictRepo()),
-            soundServiceProvider.overrideWithValue(const NoopSoundService()),
-          ],
-          child: MaterialApp(
-            theme: AppTheme.light(),
-            home: const MedreseJourneyMapScreen(),
-          ),
-        ),
-      );
+      await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d4')));
       await tester.pumpAndSettle();
 
-      expect(find.byType(MedreseJourneyMapScreen), findsOneWidget);
-      expect(find.byType(MedreseBuildingNode), findsNWidgets(4));
-      expect(find.text('Karaviyyin Medresesi'), findsNWidgets(2));
+      expect(find.text('Yağıbasan Medresesi'), findsOneWidget);
+      expect(find.text('Kilidi Aç'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('island_action_button')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Yağıbasan Medresesi'), findsNWidgets(2));
+      expect(find.text('100 Akçe ile Medreseyi Aç'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

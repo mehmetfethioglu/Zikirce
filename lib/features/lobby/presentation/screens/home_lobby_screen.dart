@@ -22,6 +22,8 @@ import '../../../release_notes/presentation/widgets/release_notes_sheet.dart';
 import '../../../stats/presentation/screens/stats_screen.dart';
 import '../../../stats/presentation/widgets/solved_quotes_sheet.dart';
 import '../../world_25d/lobby_island_state.dart';
+import '../../world_25d/town_loot_controller.dart';
+import '../../world_25d/town_loot_models.dart';
 import '../../world_25d/town_map_data.dart';
 import '../widgets/daily_rituals_strip.dart';
 import '../widgets/isometric_home_hud.dart';
@@ -73,6 +75,8 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
   LobbyIslandState _islandState = const LobbyIslandState.stats();
   Timer? _noticeTimer;
   bool _checkedReleaseNotes = false;
+  int _sessionHarvestCoins = 0;
+  int _sessionHarvestIrfan = 0;
 
   @override
   void initState() {
@@ -183,6 +187,30 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
     _worldController.walkToAnchor(anchorId);
   }
 
+  Future<TownLootCollectionResult> _handleHarvestCheck(Offset halilNorm) async {
+    final res = await ref
+        .read(townLootControllerProvider.notifier)
+        .collectNearby(halilNorm: halilNorm);
+    if (!mounted || res.isEmpty) return res;
+    _sessionHarvestCoins += res.totalCoins;
+    _sessionHarvestIrfan += res.totalIrfan;
+    final remaining = ref.read(townLootControllerProvider).drops;
+    if (remaining.isEmpty) {
+      final coins = _sessionHarvestCoins;
+      final irfan = _sessionHarvestIrfan;
+      _sessionHarvestCoins = 0;
+      _sessionHarvestIrfan = 0;
+      final parts = <String>[
+        if (coins > 0) '+$coins Akçe',
+        if (irfan > 0) '+$irfan İrfan',
+      ];
+      if (parts.isNotEmpty) {
+        _showNotice('Bereket Hasadı Toplandı!', subtitle: parts.join(' • '));
+      }
+    }
+    return res;
+  }
+
   @override
   Widget build(BuildContext context) {
     final nickname = ref.watch(playerNicknameProvider);
@@ -195,6 +223,13 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
     );
     final todayKey = TurkishText.dateKey(DateTime.now());
     final daily27Done = progress.completedDailyDates.contains(todayKey);
+    final lootDrops = ref.watch(townLootControllerProvider.select((s) => s.drops));
+    final anchorProg = computeMedreseAnchorProgress(
+      mapData: TownMapData.fallback,
+      packs: packs,
+      progress: progress,
+      levelsForPack: levelRepo.levelsInPack,
+    );
 
     return Stack(
       children: [
@@ -209,6 +244,11 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
                   selectedAnchorId: _islandState.anchorId,
                   daily27Completed: daily27Done,
                   isPlusActive: isPlusActive,
+                  progressedAnchorIds: anchorProg.progressedIds,
+                  completedAnchorIds: anchorProg.completedIds,
+                  activePackAnchorId: anchorProg.activePackAnchorId,
+                  lootDrops: lootDrops,
+                  onCheckHarvestAt: _handleHarvestCheck,
                   onSelectPack: (packId) =>
                       controller.selectPack(packId, bypassLock: isPlusActive),
                   onEnterMedrese: (pack) => _enterMedrese(context, pack.id),
@@ -260,6 +300,10 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
               onOpenChallenge: () => showChallengeShareSheet(context),
               onIslandAction: () => _onIslandAction(progress),
               onIslandDismiss: _dismissIsland,
+              pendingLootCount: lootDrops.length,
+              onSweepHarvest: lootDrops.isEmpty
+                  ? null
+                  : () => _worldController.walkToPoint(lootDrops.first.offset),
             ),
           ),
         ),

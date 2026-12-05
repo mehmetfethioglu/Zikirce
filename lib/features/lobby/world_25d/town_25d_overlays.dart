@@ -7,7 +7,9 @@ import 'halil_sprite_direction.dart';
 import 'town_asset_loader.dart';
 import 'town_camera_helper.dart';
 import 'town_canvas_painter.dart';
+import 'town_loot_models.dart';
 import 'town_map_data.dart';
+import 'town_twilight_palette.dart';
 import 'virtual_joystick_pad.dart';
 
 /// Descriptor for an invisible accessible tap target over a 2.5D landmark.
@@ -22,7 +24,7 @@ class TownHotspotItem {
   final String semanticLabel;
 }
 
-/// Interactive pan/zoom canvas layer rendering the 2.5D town with zero text clutter.
+/// Interactive pan/zoom canvas layer rendering the 2.5D twilight town with zero text clutter.
 class TownInteractiveStage extends StatelessWidget {
   const TownInteractiveStage({
     super.key,
@@ -43,6 +45,13 @@ class TownInteractiveStage extends StatelessWidget {
     required this.selectedAnchorId,
     required this.daily27Completed,
     required this.onMapTap,
+    this.progressedAnchorIds = const {},
+    this.completedAnchorIds = const {},
+    this.activePackAnchorId,
+    this.lootDrops = const [],
+    this.lootSpawnScale = 1.0,
+    this.floatingPops = const [],
+    this.popProgress = 0.0,
   });
 
   final TransformationController transformController;
@@ -59,8 +68,15 @@ class TownInteractiveStage extends StatelessWidget {
   final List<TownBuildingAnchor> landmarks;
   final List<TownHotspotItem> hotspots;
   final Set<String> unlockedAnchorIds;
+  final Set<String> progressedAnchorIds;
+  final Set<String> completedAnchorIds;
   final String? selectedAnchorId;
+  final String? activePackAnchorId;
   final bool daily27Completed;
+  final List<TownLootDrop> lootDrops;
+  final double lootSpawnScale;
+  final List<TownLootPop> floatingPops;
+  final double popProgress;
   final ValueChanged<TapUpDetails> onMapTap;
 
   @override
@@ -95,8 +111,15 @@ class TownInteractiveStage extends StatelessWidget {
                     destinationRipple: destinationRipple,
                     landmarks: landmarks,
                     unlockedAnchorIds: unlockedAnchorIds,
+                    progressedAnchorIds: progressedAnchorIds,
+                    completedAnchorIds: completedAnchorIds,
                     selectedAnchorId: selectedAnchorId,
+                    activePackAnchorId: activePackAnchorId,
                     daily27Completed: daily27Completed,
+                    lootDrops: lootDrops,
+                    lootSpawnScale: lootSpawnScale,
+                    floatingPops: floatingPops,
+                    popProgress: popProgress,
                   ),
                 ),
               ),
@@ -173,7 +196,6 @@ class JoystickCornerDock extends StatelessWidget {
           icon: Icons.my_location_rounded,
           tooltip: 'Haritayı ortala',
           active: false,
-          palette: palette,
           onTap: onRecenter,
         ),
         const SizedBox(width: 8),
@@ -181,7 +203,6 @@ class JoystickCornerDock extends StatelessWidget {
           icon: Icons.sports_esports_rounded,
           tooltip: showJoystick ? 'Gezgin kumandasını gizle' : 'Gezgin kumandası',
           active: showJoystick,
-          palette: palette,
           onTap: onToggle,
         ),
       ],
@@ -195,7 +216,7 @@ class JoystickCornerDock extends StatelessWidget {
         controls,
         const SizedBox(height: 8),
         VirtualJoystickPad(
-          accentColor: palette.accent,
+          accentColor: TownTwilightPalette.emeraldGlow,
           onChanged: onJoystickChanged,
         ),
       ],
@@ -208,14 +229,12 @@ class _CircularDockIconButton extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.active,
-    required this.palette,
     required this.onTap,
   });
 
   final IconData icon;
   final String tooltip;
   final bool active;
-  final AppPalette palette;
   final VoidCallback onTap;
 
   @override
@@ -228,20 +247,22 @@ class _CircularDockIconButton extends StatelessWidget {
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: active ? palette.accent : palette.surface.withValues(alpha: 0.94),
+            color: active ? TownTwilightPalette.emerald : TownTwilightPalette.hudSurface,
             shape: BoxShape.circle,
             border: Border.all(
-              color: active ? palette.accent : palette.border,
+              color: active
+                  ? TownTwilightPalette.goldSoft
+                  : TownTwilightPalette.gold.withValues(alpha: 0.48),
               width: 1.3,
             ),
             boxShadow: const [
-              BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 3)),
+              BoxShadow(color: Color(0x55091518), blurRadius: 8, offset: Offset(0, 3)),
             ],
           ),
           child: Icon(
             icon,
             size: 18,
-            color: active ? Colors.white : palette.accent,
+            color: active ? Colors.white : TownTwilightPalette.goldSoft,
           ),
         ),
       ),

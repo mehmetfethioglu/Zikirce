@@ -332,6 +332,13 @@ class ProgressController extends StateNotifier<ProgressState> {
     );
   }
 
+  Future<void> grantHarvestCoins(int amount) async {
+    if (amount <= 0) return;
+    await _saveAndCommit(
+      state.progress.copyWith(coins: state.progress.coins + amount),
+    );
+  }
+
   Future<void> toggleSavedWord(String rawWord) async {
     final key = TurkishText.normalize(rawWord);
     if (key.isEmpty) return;

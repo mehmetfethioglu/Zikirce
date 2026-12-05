@@ -4,8 +4,9 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../data/models/player_progress.dart';
 import 'lobby_island_state.dart';
 import 'lobby_island_views.dart';
+import 'town_twilight_palette.dart';
 
-/// Top floating white strip acting as an Apple-style Dynamic Island:
+/// Top floating petroleum-glass strip acting as an Apple-style Dynamic Island:
 /// shows player metrics at rest and morphs to display landmark info, walking status, and notices.
 class LobbyDynamicIsland extends StatelessWidget {
   const LobbyDynamicIsland({
@@ -53,19 +54,19 @@ class LobbyDynamicIsland extends StatelessWidget {
           vertical: isExpanded ? 11 : 7,
         ),
         decoration: BoxDecoration(
-          color: palette.surface.withValues(alpha: 0.96),
+          color: TownTwilightPalette.hudBg,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
             color: islandState.mode == LobbyIslandMode.landmark
-                ? palette.accent.withValues(alpha: 0.55)
-                : palette.border,
+                ? TownTwilightPalette.hudBorderActive
+                : TownTwilightPalette.hudBorder,
             width: 1.4,
           ),
-          boxShadow: [
+          boxShadow: const [
             BoxShadow(
-              color: palette.ink.withValues(alpha: 0.14),
-              offset: const Offset(0, 5),
-              blurRadius: 14,
+              color: Color(0x66091518),
+              offset: Offset(0, 6),
+              blurRadius: 16,
             ),
           ],
         ),

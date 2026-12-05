@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Offset;
 
 import 'package:flutter/foundation.dart';
 
@@ -212,9 +213,49 @@ TownLandmarkTap? resolveTownLandmarkTap({
   return (landmarks: landmarks, unlockedIds: unlockedIds, hotspots: hotspots);
 }
 
+/// Computes progressed, completed, and active-pack anchor IDs for Yol A landmark lighting.
+({
+  Set<String> progressedIds,
+  Set<String> completedIds,
+  String? activePackAnchorId,
+}) computeMedreseAnchorProgress({
+  required TownMapData mapData,
+  required List<QuotePack> packs,
+  required PlayerProgress progress,
+  required List<PuzzleLevel> Function(String packId) levelsForPack,
+}) {
+  final anchors = mapData.medreseAnchors;
+  final count = math.min(packs.length, anchors.length);
+  final progressedIds = <String>{};
+  final completedIds = <String>{};
+  String? activeAnchorId;
+
+  for (var i = 0; i < count; i++) {
+    final pack = packs[i];
+    final anchorId = anchors[i].id;
+    if (pack.id == progress.selectedPackId) {
+      activeAnchorId = anchorId;
+    }
+    final levels = levelsForPack(pack.id);
+    if (levels.isEmpty) continue;
+    final solved = levels.where((l) => progress.completedLevelIds.contains(l.id)).length;
+    if (solved >= levels.length) {
+      completedIds.add(anchorId);
+    } else if (solved > 0) {
+      progressedIds.add(anchorId);
+    }
+  }
+  return (
+    progressedIds: progressedIds,
+    completedIds: completedIds,
+    activePackAnchorId: activeAnchorId,
+  );
+}
+
 /// Coordinates imperative walk & recenter commands from the Dynamic Island to [Town25dWorldView].
 class TownWorldController extends ChangeNotifier {
   String? _pendingWalkAnchorId;
+  Offset? _pendingWalkPoint;
   bool _pendingRecenter = false;
 
   void walkToAnchor(String anchorId) {
@@ -222,10 +263,21 @@ class TownWorldController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void walkToPoint(Offset targetNorm) {
+    _pendingWalkPoint = targetNorm;
+    notifyListeners();
+  }
+
   String? consumeWalkAnchorId() {
     final id = _pendingWalkAnchorId;
     _pendingWalkAnchorId = null;
     return id;
+  }
+
+  Offset? consumeWalkPoint() {
+    final pt = _pendingWalkPoint;
+    _pendingWalkPoint = null;
+    return pt;
   }
 
   void requestRecenter() {

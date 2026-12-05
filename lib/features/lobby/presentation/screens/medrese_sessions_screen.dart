@@ -8,6 +8,7 @@ import '../../../../data/models/puzzle_level.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../../session/presentation/screens/session_screen.dart';
 import '../../domain/medrese_catalog.dart';
+import '../../world_25d/town_twilight_palette.dart';
 import '../widgets/medrese_sessions_chrome.dart';
 import '../widgets/medrese_valley_board.dart';
 
@@ -42,10 +43,9 @@ class MedreseSessionsScreen extends ConsumerWidget {
     final maxStars = math.max(3, sessions.length * 3);
     final currentNode = sessions.where((n) => n.isCurrent).firstOrNull ??
         (sessions.isNotEmpty ? sessions.first : null);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF233224) : const Color(0xFFA2B377),
+      backgroundColor: TownTwilightPalette.courtyardMid,
       body: Stack(
         children: [
           Positioned.fill(

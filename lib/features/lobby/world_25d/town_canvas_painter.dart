@@ -5,10 +5,13 @@ import 'package:flutter/material.dart';
 import 'halil_sprite_direction.dart';
 import 'town_asset_loader.dart';
 import 'town_camera_helper.dart';
+import 'town_loot_models.dart';
+import 'town_loot_painter.dart';
 import 'town_map_data.dart';
+import 'town_twilight_palette.dart';
 
-/// Paints the full-screen Şanlıurfa portrait 2.5D valley scene, subtle zero-text
-/// landmark markers, Halil sprite, and foreground occluders.
+/// Paints the full-screen Şanlıurfa portrait 2.5D twilight scene, candlelit
+/// landmark markers, collectible Bereket Hasadı drops, Halil sprite, and occluders.
 class TownCanvasPainter extends CustomPainter {
   const TownCanvasPainter({
     required this.assets,
@@ -21,8 +24,15 @@ class TownCanvasPainter extends CustomPainter {
     this.destinationRipple,
     this.landmarks = const [],
     this.unlockedAnchorIds = const {},
+    this.progressedAnchorIds = const {},
+    this.completedAnchorIds = const {},
     this.selectedAnchorId,
+    this.activePackAnchorId,
     this.daily27Completed = false,
+    this.lootDrops = const [],
+    this.lootSpawnScale = 1.0,
+    this.floatingPops = const [],
+    this.popProgress = 0.0,
   });
 
   final LoadedTownAssets assets;
@@ -35,24 +45,48 @@ class TownCanvasPainter extends CustomPainter {
   final Offset? destinationRipple;
   final List<TownBuildingAnchor> landmarks;
   final Set<String> unlockedAnchorIds;
+  final Set<String> progressedAnchorIds;
+  final Set<String> completedAnchorIds;
   final String? selectedAnchorId;
+  final String? activePackAnchorId;
   final bool daily27Completed;
+  final List<TownLootDrop> lootDrops;
+  final double lootSpawnScale;
+  final List<TownLootPop> floatingPops;
+  final double popProgress;
 
   @override
   void paint(Canvas canvas, Size size) {
     final fullRect = Offset.zero & size;
-    _paintExtendedValley(canvas, fullRect);
+    paintTwilightValleyBase(canvas, fullRect);
 
     final mapImage = assets.townMap;
     if (mapImage != null) {
       final src = Rect.fromLTWH(0, 0, mapImage.width.toDouble(), mapImage.height.toDouble());
-      canvas.drawImageRect(mapImage, src, townRect, Paint()..filterQuality = FilterQuality.medium);
-      _paintTownEdgeBlend(canvas, townRect, fullRect);
+      canvas.drawImageRect(
+        mapImage,
+        src,
+        townRect,
+        Paint()
+          ..filterQuality = FilterQuality.medium
+          ..colorFilter = TownTwilightPalette.mapTwilightFilter,
+      );
+      paintTwilightEdgeBlend(canvas, townRect, fullRect);
     } else {
       _paintFallbackBackdrop(canvas, townRect);
     }
 
-    _paintLandmarkMarkers(canvas);
+    paintTwilightLanternLandmarks(
+      canvas: canvas,
+      townRect: townRect,
+      landmarks: landmarks,
+      unlockedAnchorIds: unlockedAnchorIds,
+      progressedAnchorIds: progressedAnchorIds,
+      completedAnchorIds: completedAnchorIds,
+      selectedAnchorId: selectedAnchorId,
+      activePackAnchorId: activePackAnchorId,
+      daily27Completed: daily27Completed,
+    );
 
     if (destinationRipple != null) {
       final target = normToStage(destinationRipple!, townRect);
@@ -60,79 +94,33 @@ class TownCanvasPainter extends CustomPainter {
         target,
         12,
         Paint()
-          ..color = const Color(0x88E0B45C)
+          ..color = TownTwilightPalette.gold.withValues(alpha: 0.65)
           ..style = PaintingStyle.stroke
           ..strokeWidth = 2.0,
       );
     }
 
+    paintTownLootDrops(
+      canvas: canvas,
+      townRect: townRect,
+      drops: lootDrops,
+      spawnScale: lootSpawnScale,
+    );
+
     _paintHalil(canvas);
     _paintOccluders(canvas);
-  }
 
-  void _paintExtendedValley(Canvas canvas, Rect fullRect) {
-    final bgShader = const LinearGradient(
-      begin: Alignment.topCenter,
-      end: Alignment.bottomCenter,
-      colors: [Color(0xFFA0AF73), Color(0xFFA9B87D), Color(0xFFACB981), Color(0xFF9EAD72)],
-    ).createShader(fullRect);
-    canvas.drawRect(fullRect, Paint()..shader = bgShader);
-  }
-
-  void _paintTownEdgeBlend(Canvas canvas, Rect rect, Rect fullRect) {
-    if (rect.top > 2.0) {
-      final r = Rect.fromLTWH(rect.left, rect.top, rect.width, 28);
-      canvas.drawRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFFA6B479), Color(0x00A6B479)],
-          ).createShader(r),
-      );
-    }
-    if (rect.bottom < fullRect.bottom - 2.0) {
-      final r = Rect.fromLTWH(rect.left, rect.bottom - 28, rect.width, 28);
-      canvas.drawRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [Color(0xFFA3B277), Color(0x00A3B277)],
-          ).createShader(r),
-      );
-    }
-    if (rect.left > 2.0) {
-      final r = Rect.fromLTWH(rect.left, rect.top, 28, rect.height);
-      canvas.drawRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-            colors: [Color(0xFFA6B479), Color(0x00A6B479)],
-          ).createShader(r),
-      );
-    }
-    if (rect.right < fullRect.right - 2.0) {
-      final r = Rect.fromLTWH(rect.right - 28, rect.top, 28, rect.height);
-      canvas.drawRect(
-        r,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.centerRight,
-            end: Alignment.centerLeft,
-            colors: [Color(0xFFA6B479), Color(0x00A6B479)],
-          ).createShader(r),
-      );
-    }
+    paintFloatingLootPops(
+      canvas: canvas,
+      townRect: townRect,
+      pops: floatingPops,
+      popProgress: popProgress,
+    );
   }
 
   void _paintFallbackBackdrop(Canvas canvas, Rect rect) {
     final roadPaint = Paint()
-      ..color = const Color(0xFFB5A58E)
+      ..color = const Color(0xFF475C62)
       ..strokeWidth = rect.width * 0.045
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -146,50 +134,6 @@ class TownCanvasPainter extends CustomPainter {
     }
   }
 
-  void _paintLandmarkMarkers(Canvas canvas) {
-    for (final anchor in landmarks) {
-      final center = normToStage(anchor.baseOffset, townRect);
-      if (anchor.id == selectedAnchorId) {
-        final rx = (anchor.hitRadius * townRect.width * 0.92).clamp(14.0, 52.0);
-        final ry = (anchor.hitRadius * townRect.width * 0.65).clamp(11.0, 42.0);
-        final ringRect = Rect.fromCenter(center: center, width: rx * 2, height: ry * 2);
-        canvas.drawOval(ringRect, Paint()..color = const Color(0x28F6D365));
-        canvas.drawOval(
-          ringRect,
-          Paint()
-            ..color = const Color(0xFFF3C65F)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.4,
-        );
-      }
-
-      if (anchor.kind == TownLandmarkKind.daily27) {
-        final ringColor = daily27Completed ? const Color(0xAA43AA8B) : const Color(0xAA29B6D8);
-        canvas.drawOval(
-          Rect.fromCenter(center: center, width: 30, height: 19),
-          Paint()
-            ..color = ringColor
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.0,
-        );
-        canvas.drawCircle(
-          Offset(center.dx, center.dy - 12),
-          4.0,
-          Paint()..color = daily27Completed ? const Color(0xFF43AA8B) : const Color(0xFFE9B949),
-        );
-      } else if (anchor.kind == TownLandmarkKind.medrese) {
-        final unlocked = unlockedAnchorIds.contains(anchor.id);
-        final beadCenter = Offset(center.dx, center.dy - 6.0);
-        if (unlocked) {
-          canvas.drawCircle(beadCenter, 5.5, Paint()..color = const Color(0x55E9B949));
-          canvas.drawCircle(beadCenter, 3.2, Paint()..color = const Color(0xFFF4C552));
-        } else {
-          canvas.drawCircle(beadCenter, 2.8, Paint()..color = const Color(0x553A3128));
-        }
-      }
-    }
-  }
-
   void _paintHalil(Canvas canvas) {
     final foot = normToStage(halilNormPos, townRect);
     final halilMeta = assets.mapData.halil;
@@ -200,13 +144,15 @@ class TownCanvasPainter extends CustomPainter {
     final scaleOut = (1.0 - entryFade * 0.42).clamp(0.45, 1.0);
     final opacity = (1.0 - entryFade * 0.85).clamp(0.0, 1.0);
 
+    paintHalilLanternGlow(canvas, foot, drawH * scaleOut, opacity);
+
     canvas.drawOval(
       Rect.fromCenter(
         center: Offset(foot.dx, foot.dy + 1.5),
         width: drawW * 0.36 * scaleOut,
         height: drawH * 0.12 * scaleOut,
       ),
-      Paint()..color = Color.fromRGBO(22, 18, 12, 0.38 * opacity),
+      Paint()..color = Color.fromRGBO(12, 18, 20, 0.48 * opacity),
     );
 
     final ui.Image? sheet = isWalking ? assets.halilWalk : (assets.halilIdle ?? assets.halilWalk);
@@ -214,7 +160,7 @@ class TownCanvasPainter extends CustomPainter {
       canvas.drawCircle(
         Offset(foot.dx, foot.dy - drawH * 0.32),
         drawW * 0.18,
-        Paint()..color = const Color(0xFFD99A3B).withValues(alpha: opacity),
+        Paint()..color = TownTwilightPalette.gold.withValues(alpha: opacity),
       );
       return;
     }
@@ -222,8 +168,10 @@ class TownCanvasPainter extends CustomPainter {
     final frameCount = isWalking ? halilMeta.walkFrames : halilMeta.idleFrames;
     final safeFrame = spriteFrameIndex % (frameCount > 0 ? frameCount : 1);
     final src = spriteSourceRect(
-      dir: halilDir, frameIndex: safeFrame,
-      frameWidth: halilMeta.frameWidth, frameHeight: halilMeta.frameHeight,
+      dir: halilDir,
+      frameIndex: safeFrame,
+      frameWidth: halilMeta.frameWidth,
+      frameHeight: halilMeta.frameHeight,
     );
     final rowInfo = spriteRowFor(halilDir);
     final scaledW = drawW * scaleOut;
@@ -239,7 +187,9 @@ class TownCanvasPainter extends CustomPainter {
       scaledH,
     );
     canvas.drawImageRect(
-      sheet, src, dst,
+      sheet,
+      src,
+      dst,
       Paint()
         ..filterQuality = FilterQuality.medium
         ..color = Color.fromRGBO(255, 255, 255, opacity),
@@ -249,7 +199,9 @@ class TownCanvasPainter extends CustomPainter {
 
   void _paintOccluders(Canvas canvas) {
     final halilV = halilNormPos.dy;
-    final paint = Paint()..filterQuality = FilterQuality.medium;
+    final paint = Paint()
+      ..filterQuality = FilterQuality.medium
+      ..colorFilter = TownTwilightPalette.mapTwilightFilter;
     for (final occ in assets.mapData.occluders) {
       if (occ.sortV <= halilV) continue;
       final img = assets.occluders[occ.id];
@@ -272,8 +224,15 @@ class TownCanvasPainter extends CustomPainter {
         oldDelegate.entryFade != entryFade ||
         oldDelegate.destinationRipple != destinationRipple ||
         oldDelegate.selectedAnchorId != selectedAnchorId ||
+        oldDelegate.activePackAnchorId != activePackAnchorId ||
         oldDelegate.daily27Completed != daily27Completed ||
         oldDelegate.unlockedAnchorIds.length != unlockedAnchorIds.length ||
-        oldDelegate.landmarks.length != landmarks.length;
+        oldDelegate.progressedAnchorIds.length != progressedAnchorIds.length ||
+        oldDelegate.completedAnchorIds.length != completedAnchorIds.length ||
+        oldDelegate.landmarks.length != landmarks.length ||
+        oldDelegate.lootDrops.length != lootDrops.length ||
+        oldDelegate.lootSpawnScale != lootSpawnScale ||
+        oldDelegate.floatingPops.length != floatingPops.length ||
+        oldDelegate.popProgress != popProgress;
   }
 }

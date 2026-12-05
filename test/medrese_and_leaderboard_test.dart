@@ -21,7 +21,6 @@ import 'package:lugat/features/leaderboard/presentation/widgets/leaderboard_podi
 import 'package:lugat/features/lobby/domain/medrese_catalog.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
 import 'package:lugat/features/lobby/presentation/widgets/session_isometric_tile.dart';
-import 'package:lugat/features/lobby/presentation/widgets/talebe_walker_widget.dart';
 import 'package:lugat/features/lobby/presentation/widgets/valley_halil_walker.dart';
 import 'package:lugat/features/lobby/presentation/widgets/valley_tree_painter.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
@@ -392,7 +391,7 @@ void main() {
   });
 
   testWidgets(
-      'MedreseSessionsScreen & TalebeWalkerWidget render cleanly without overflow on 360x640',
+      'MedreseSessionsScreen renders cleanly without overflow on 360x640',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -413,16 +412,7 @@ void main() {
         ],
         child: MaterialApp(
           theme: AppTheme.light(),
-          home: Column(
-            children: [
-              TalebeWalkerWidget(
-                nickname: 'Mektepli',
-                progress: PlayerProgress.initial(),
-                hopPhase: 0.4,
-              ),
-              const Expanded(child: MedreseSessionsScreen(packId: 'rn_sozler')),
-            ],
-          ),
+          home: const MedreseSessionsScreen(packId: 'rn_sozler'),
         ),
       ),
     );

@@ -6,9 +6,10 @@ import '../../../progress/state/retention_engine.dart';
 import '../../../puzzle/state/daily_quest_model.dart';
 import '../../world_25d/lobby_dynamic_island.dart';
 import '../../world_25d/lobby_island_state.dart';
+import '../../world_25d/town_twilight_palette.dart';
 
-/// Floating minimal 2.5D-world HUD: Dynamic Island at the top and icon-only
-/// circular action buttons at the bottom so the map remains uncluttered.
+/// Floating minimal 2.5D-world HUD: petroleum-glass Dynamic Island at the top
+/// and icon-only circular action buttons (+ harvest pill when loot awaits) at the bottom.
 class IsometricHomeHud extends StatelessWidget {
   const IsometricHomeHud({
     super.key,
@@ -24,6 +25,8 @@ class IsometricHomeHud extends StatelessWidget {
     this.onOpenChallenge,
     required this.onIslandAction,
     required this.onIslandDismiss,
+    this.pendingLootCount = 0,
+    this.onSweepHarvest,
   });
 
   final String nickname;
@@ -38,6 +41,8 @@ class IsometricHomeHud extends StatelessWidget {
   final VoidCallback? onOpenChallenge;
   final VoidCallback onIslandAction;
   final VoidCallback onIslandDismiss;
+  final int pendingLootCount;
+  final VoidCallback? onSweepHarvest;
 
   @override
   Widget build(BuildContext context) {
@@ -73,21 +78,18 @@ class IsometricHomeHud extends StatelessWidget {
                 icon: Icons.inventory_2_rounded,
                 tooltip: 'Sandık',
                 highlightDot: chestReady,
-                palette: palette,
                 onTap: onOpenRituals,
               ),
               const SizedBox(width: 8),
               _BottomIconButton(
                 icon: Icons.format_quote_rounded,
                 tooltip: 'Çözülen Sözler',
-                palette: palette,
                 onTap: onOpenSolvedQuotes,
               ),
               const SizedBox(width: 8),
               _BottomIconButton(
                 icon: Icons.storefront_rounded,
                 tooltip: 'Atölye',
-                palette: palette,
                 onTap: onOpenAtelier,
               ),
               if (onOpenChallenge != null) ...[
@@ -95,8 +97,14 @@ class IsometricHomeHud extends StatelessWidget {
                 _BottomIconButton(
                   icon: Icons.sports_kabaddi_rounded,
                   tooltip: 'Arkadaşına Meydan Oku',
-                  palette: palette,
                   onTap: onOpenChallenge!,
+                ),
+              ],
+              if (pendingLootCount > 0 && onSweepHarvest != null) ...[
+                const SizedBox(width: 8),
+                _HarvestSweepPill(
+                  count: pendingLootCount,
+                  onTap: onSweepHarvest!,
                 ),
               ],
               const Spacer(),
@@ -108,18 +116,80 @@ class IsometricHomeHud extends StatelessWidget {
   }
 }
 
+class _HarvestSweepPill extends StatelessWidget {
+  const _HarvestSweepPill({
+    required this.count,
+    required this.onTap,
+  });
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: 'Bereket Hasadını Topla',
+      child: Semantics(
+        button: true,
+        label: 'Bereket Hasadını Topla',
+        child: GestureDetector(
+          key: const Key('lobby_harvest_pill'),
+          onTap: onTap,
+          child: Container(
+            height: 40,
+            padding: const EdgeInsets.symmetric(horizontal: 11),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF28555F), Color(0xFF19373F)],
+              ),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: TownTwilightPalette.gold, width: 1.4),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x55E7A84E),
+                  blurRadius: 10,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.toll_rounded,
+                  size: 16,
+                  color: TownTwilightPalette.gold,
+                ),
+                const SizedBox(width: 5),
+                Text(
+                  '$count',
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w900,
+                    color: TownTwilightPalette.goldSoft,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _BottomIconButton extends StatelessWidget {
   const _BottomIconButton({
     required this.icon,
     required this.tooltip,
-    required this.palette,
     required this.onTap,
     this.highlightDot = false,
   });
 
   final IconData icon;
   final String tooltip;
-  final AppPalette palette;
   final VoidCallback onTap;
   final bool highlightDot;
 
@@ -136,21 +206,24 @@ class _BottomIconButton extends StatelessWidget {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: palette.surface.withValues(alpha: 0.94),
+              color: TownTwilightPalette.hudSurface,
               shape: BoxShape.circle,
-              border: Border.all(color: palette.inkOutline, width: 1.3),
-              boxShadow: [
+              border: Border.all(
+                color: TownTwilightPalette.gold.withValues(alpha: 0.45),
+                width: 1.3,
+              ),
+              boxShadow: const [
                 BoxShadow(
-                  color: palette.ink.withValues(alpha: 0.14),
-                  offset: const Offset(0, 3),
-                  blurRadius: 6,
+                  color: Color(0x55091518),
+                  offset: Offset(0, 3),
+                  blurRadius: 8,
                 ),
               ],
             ),
             child: Stack(
               alignment: Alignment.center,
               children: [
-                Icon(icon, size: 19, color: palette.accent),
+                Icon(icon, size: 19, color: TownTwilightPalette.goldSoft),
                 if (highlightDot)
                   Positioned(
                     right: 7,
@@ -159,9 +232,9 @@ class _BottomIconButton extends StatelessWidget {
                       width: 8,
                       height: 8,
                       decoration: BoxDecoration(
-                        color: palette.coral,
+                        color: TownTwilightPalette.coral,
                         shape: BoxShape.circle,
-                        border: Border.all(color: palette.surface, width: 1.2),
+                        border: Border.all(color: TownTwilightPalette.hudSurface, width: 1.2),
                       ),
                     ),
                   ),

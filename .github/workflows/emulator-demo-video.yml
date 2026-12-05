@@ -1,0 +1,158 @@
+name: Cuhela Emulator Demo Video (Android & iOS)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'integration_test/**'
+      - '.github/workflows/emulator-demo-video.yml'
+
+jobs:
+  android-demo-video:
+    name: Android Emulator Demo Video
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies & prebuild Android debug APK
+        run: |
+          flutter pub get
+          flutter build apk --debug
+
+      - name: Run integration demo & record Android emulator video
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_6
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: |
+            mkdir -p artifacts
+            adb shell rm -f /sdcard/cuhela_android_demo.mp4
+
+            (
+              for i in $(seq 1 180); do
+                if [ -n "$(adb shell pidof com.akarworks.cuhela 2>/dev/null | tr -d '\r')" ]; then
+                  echo "App process detected; starting screenrecord..."
+                  adb shell screenrecord --bit-rate 6000000 --time-limit 175 /sdcard/cuhela_android_demo.mp4
+                  break
+                fi
+                sleep 1
+              done
+            ) &
+            REC_WATCHER_PID=$!
+
+            set +e
+            flutter test integration_test/cuhela_demo_video_test.dart -d emulator-5554
+            TEST_EXIT=$?
+            set -e
+
+            adb shell pkill -2 screenrecord || true
+            sleep 4
+            wait "$REC_WATCHER_PID" || true
+
+            adb pull /sdcard/cuhela_android_demo.mp4 artifacts/cuhela_android_demo.mp4 || true
+            test -s artifacts/cuhela_android_demo.mp4
+            ls -lh artifacts/cuhela_android_demo.mp4
+            exit "$TEST_EXIT"
+
+      - name: Upload Android demo video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cuhela-android-demo-video
+          path: artifacts/cuhela_android_demo.mp4
+          retention-days: 14
+          if-no-files-found: error
+
+  ios-demo-video:
+    name: iOS Simulator Demo Video
+    runs-on: macos-15
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Flutter dependencies & CocoaPods
+        run: |
+          flutter config --no-enable-swift-package-manager
+          flutter pub get
+          cd ios
+          pod install --repo-update
+          cd ..
+
+      - name: Boot iOS Simulator & prebuild debug app
+        run: |
+          UDID=$(python3 - << 'PY'
+          import json, subprocess
+          out = subprocess.check_output(["xcrun", "simctl", "list", "devices", "available", "-j"], text=True)
+          data = json.loads(out)["devices"]
+          candidates = []
+          for runtime, devs in data.items():
+              if "iOS" not in runtime:
+                  continue
+              for d in devs:
+                  if d.get("isAvailable") and "iPhone" in d.get("name", ""):
+                      candidates.append((runtime, d["name"], d["udid"]))
+          if not candidates:
+              raise SystemExit("No available iPhone simulator found")
+          candidates.sort(key=lambda x: (x[0], "Pro" in x[1], x[1]))
+          print(candidates[-1][2])
+          PY
+          )
+          echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          echo "Selected Simulator UDID: $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          flutter build ios --simulator --debug --no-codesign
+
+      - name: Run integration demo & record iOS Simulator video
+        run: |
+          mkdir -p artifacts
+          xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force artifacts/cuhela_ios_demo.mp4 &
+          REC_PID=$!
+          sleep 2
+
+          set +e
+          flutter test integration_test/cuhela_demo_video_test.dart -d "$SIM_UDID"
+          TEST_EXIT=$?
+          set -e
+
+          kill -INT "$REC_PID" || true
+          wait "$REC_PID" || true
+
+          test -s artifacts/cuhela_ios_demo.mp4
+          ls -lh artifacts/cuhela_ios_demo.mp4
+          exit "$TEST_EXIT"
+
+      - name: Upload iOS demo video artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cuhela-ios-demo-video
+          path: artifacts/cuhela_ios_demo.mp4
+          retention-days: 14
+          if-no-files-found: error

@@ -2,8 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../domain/medrese_catalog.dart';
+import '../../world_25d/town_twilight_palette.dart';
 
-/// 3D extruded stone stepping medallion resting on the cobblestone valley road.
+/// 3D extruded stone stepping medallion resting on the twilight courtyard cobblestone road.
 class SessionIsometricTile extends StatelessWidget {
   const SessionIsometricTile({
     super.key,
@@ -17,10 +18,8 @@ class SessionIsometricTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final topColor = node.unlocked ? palette.accent : const Color(0xFFB58A63);
-    final rimColor = node.unlocked
-        ? Color.lerp(palette.accent, palette.ink, 0.35)!
-        : const Color(0xFF7D593A);
+    final topColor = node.unlocked ? TownTwilightPalette.emerald : const Color(0xFF364B52);
+    final rimColor = node.unlocked ? const Color(0xFF1B4540) : const Color(0xFF1F2F34);
 
     return Semantics(
       label: 'Oturum ${node.sessionNumber}, '
@@ -46,8 +45,8 @@ class SessionIsometricTile extends StatelessWidget {
                     painter: _StonePedestalPainter(
                       topColor: topColor,
                       rimColor: rimColor,
-                      shadowColor: palette.ink.withValues(alpha: 0.24),
-                      highlightRing: node.isCurrent ? palette.warm : null,
+                      shadowColor: const Color(0x66081418),
+                      highlightRing: node.isCurrent ? TownTwilightPalette.gold : null,
                     ),
                   ),
                 ),
@@ -130,17 +129,17 @@ class _SpeechMarkerBadge extends StatelessWidget {
           height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: palette.ink,
+            color: TownTwilightPalette.courtyardTop,
             borderRadius: BorderRadius.circular(11),
             border: Border.all(
-              color: isCurrent ? palette.warm : Colors.transparent,
-              width: 1.8,
+              color: isCurrent ? TownTwilightPalette.gold : TownTwilightPalette.hudBorder,
+              width: 1.6,
             ),
-            boxShadow: [
+            boxShadow: const [
               BoxShadow(
-                color: palette.ink.withValues(alpha: 0.28),
-                offset: const Offset(0, 2),
-                blurRadius: 5,
+                color: Color(0x55081418),
+                offset: Offset(0, 2),
+                blurRadius: 6,
               ),
             ],
           ),
@@ -150,14 +149,14 @@ class _SpeechMarkerBadge extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w900,
-                    color: Colors.white,
+                    color: TownTwilightPalette.hudText,
                   ),
                 )
-              : const Icon(Icons.lock_rounded, size: 15, color: Colors.white),
+              : const Icon(Icons.lock_rounded, size: 15, color: TownTwilightPalette.hudTextMuted),
         ),
-        CustomPaint(
-          size: const Size(10, 5),
-          painter: _TailPainter(color: palette.ink),
+        const CustomPaint(
+          size: Size(10, 5),
+          painter: _TailPainter(color: TownTwilightPalette.courtyardTop),
         ),
       ],
     );
@@ -275,26 +274,29 @@ class BalikligolFinishTile extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0x401D2614),
-                        blurRadius: 14,
-                        offset: const Offset(-4, 6),
+                        color: TownTwilightPalette.emeraldGlow.withValues(alpha: 0.28),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
                       ),
                     ],
                     border: completed
-                        ? Border.all(color: palette.warm, width: 2.5)
+                        ? Border.all(color: TownTwilightPalette.gold, width: 2.5)
                         : null,
                   ),
                 ),
               ),
               Positioned.fill(
-                child: Image.asset(
-                  'assets/world_25d/occluder_balikligol.webp',
-                  fit: BoxFit.contain,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (_, _, _) => CustomPaint(
-                    painter: _BalikligolFallbackPainter(
-                      warmColor: palette.warm,
-                      completed: completed,
+                child: ColorFiltered(
+                  colorFilter: TownTwilightPalette.mapTwilightFilter,
+                  child: Image.asset(
+                    'assets/world_25d/occluder_balikligol.webp',
+                    fit: BoxFit.contain,
+                    filterQuality: FilterQuality.medium,
+                    errorBuilder: (_, _, _) => CustomPaint(
+                      painter: _BalikligolFallbackPainter(
+                        warmColor: palette.warm,
+                        completed: completed,
+                      ),
                     ),
                   ),
                 ),

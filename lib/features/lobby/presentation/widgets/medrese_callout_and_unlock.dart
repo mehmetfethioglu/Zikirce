@@ -1,86 +1,12 @@
 import 'package:flutter/material.dart';
 
-import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../domain/medrese_catalog.dart';
-import 'medrese_isometric_painter.dart';
+import '../../world_25d/town_twilight_palette.dart';
 
-/// Dark-ink speech bubble callout with downward tail matching Reference Image 1.
-class IsometricSpeechCallout extends StatelessWidget {
-  const IsometricSpeechCallout({
-    super.key,
-    required this.text,
-    required this.onTap,
-  });
-
-  final String text;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
-            decoration: BoxDecoration(
-              color: palette.ink,
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: palette.warm, width: 1.1),
-              boxShadow: [
-                BoxShadow(
-                  color: palette.ink.withValues(alpha: 0.25),
-                  offset: const Offset(0, 3),
-                  blurRadius: 7,
-                ),
-              ],
-            ),
-            child: Text(
-              text,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w900,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          CustomPaint(
-            size: const Size(10, 5),
-            painter: _BubbleTailPainter(color: palette.ink),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _BubbleTailPainter extends CustomPainter {
-  const _BubbleTailPainter({required this.color});
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.drawPath(
-      Path()
-        ..moveTo(0, 0)
-        ..lineTo(size.width, 0)
-        ..lineTo(size.width / 2, size.height)
-        ..close(),
-      Paint()..color = color,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _BubbleTailPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-/// Shows a sleek modal sheet when tapping a locked historical Medrese.
+/// Shows a Yol A petroleum-glass modal sheet when tapping a locked historical Medrese.
 Future<void> showLockedMedreseSheet({
   required BuildContext context,
   required QuotePack pack,
@@ -90,8 +16,6 @@ Future<void> showLockedMedreseSheet({
   required Future<bool> Function() onPurchase,
   required VoidCallback onOpenAtelier,
 }) {
-  final palette = context.palette;
-  final isDark = Theme.of(context).brightness == Brightness.dark;
   final canAfford = playerCoins >= pack.price;
 
   return showModernPopup<void>(
@@ -99,9 +23,16 @@ Future<void> showLockedMedreseSheet({
     builder: (ctx) => Container(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
       decoration: BoxDecoration(
-        color: palette.surface,
+        color: TownTwilightPalette.hudBg,
         borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: palette.border, width: 1.5),
+        border: Border.all(color: TownTwilightPalette.gold, width: 1.5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x77071215),
+            offset: Offset(0, 10),
+            blurRadius: 24,
+          ),
+        ],
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -110,52 +41,46 @@ Future<void> showLockedMedreseSheet({
             alignment: Alignment.centerRight,
             child: IconButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+              icon: const Icon(
+                Icons.close_rounded,
+                color: TownTwilightPalette.hudTextMuted,
+              ),
               visualDensity: VisualDensity.compact,
             ),
           ),
-          SizedBox(
-            width: 112,
-            height: 108,
-            child: CustomPaint(
-              painter: MedreseIsometricPainter(
-                spec: spec,
-                palette: palette,
-                unlocked: true,
-                selected: true,
-                isDark: isDark,
-              ),
-            ),
-          ),
-          const SizedBox(height: 6),
+          _LockedMedreseEmblem(accent: spec.primaryAccent),
+          const SizedBox(height: 10),
           Text(
             spec.name,
             textAlign: TextAlign.center,
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w900,
-              color: palette.ink,
+              color: TownTwilightPalette.hudText,
             ),
           ),
           const SizedBox(height: 3),
           Text(
             '${spec.city} • ${spec.yearLabel} • ${spec.eraLabel}',
-            style: TextStyle(
+            style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w800,
-              color: palette.accent,
+              color: TownTwilightPalette.gold,
             ),
           ),
           const SizedBox(height: 8),
           Text(
             '${spec.description} ($quoteCount vecize)',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: palette.inkMuted),
+            style: const TextStyle(
+              fontSize: 13,
+              color: TownTwilightPalette.hudTextMuted,
+            ),
           ),
           const SizedBox(height: 16),
           TactileGameButton(
             expanded: true,
-            color: canAfford ? palette.accent : palette.coral,
+            color: canAfford ? TownTwilightPalette.emerald : TownTwilightPalette.coral,
             icon: canAfford ? Icons.lock_open_rounded : Icons.storefront_rounded,
             label: canAfford
                 ? '${pack.price} Akçe ile Medreseyi Aç'
@@ -174,4 +99,67 @@ Future<void> showLockedMedreseSheet({
       ),
     ),
   );
+}
+
+class _LockedMedreseEmblem extends StatelessWidget {
+  const _LockedMedreseEmblem({required this.accent});
+
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 96,
+      height: 96,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: RadialGradient(
+          colors: [
+            TownTwilightPalette.gold.withValues(alpha: 0.28),
+            accent.withValues(alpha: 0.24),
+            TownTwilightPalette.courtyardTop,
+          ],
+          stops: const [0.0, 0.58, 1.0],
+        ),
+        border: Border.all(
+          color: TownTwilightPalette.gold.withValues(alpha: 0.72),
+          width: 1.6,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: TownTwilightPalette.gold.withValues(alpha: 0.24),
+            blurRadius: 18,
+          ),
+        ],
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Icon(
+            Icons.mosque_rounded,
+            size: 46,
+            color: TownTwilightPalette.goldSoft,
+          ),
+          Positioned(
+            right: 12,
+            bottom: 12,
+            child: Container(
+              width: 26,
+              height: 26,
+              decoration: BoxDecoration(
+                color: TownTwilightPalette.hudSurface,
+                shape: BoxShape.circle,
+                border: Border.all(color: TownTwilightPalette.gold, width: 1.2),
+              ),
+              child: const Icon(
+                Icons.lock_rounded,
+                size: 14,
+                color: TownTwilightPalette.gold,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }

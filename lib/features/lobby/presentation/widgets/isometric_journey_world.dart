@@ -5,6 +5,7 @@ import '../../../../data/models/puzzle_level.dart';
 import '../../domain/medrese_catalog.dart';
 import '../../world_25d/lobby_island_state.dart';
 import '../../world_25d/town_25d_world_view.dart';
+import '../../world_25d/town_loot_models.dart';
 
 /// Full-bleed 2.5D Şanlıurfa/Harran Medrese journey world delegating to
 /// [Town25dWorldView] while preserving the public lobby contract.
@@ -21,6 +22,11 @@ class IsometricJourneyWorld extends StatelessWidget {
     this.selectedAnchorId,
     this.daily27Completed = false,
     this.isPlusActive = false,
+    this.progressedAnchorIds = const {},
+    this.completedAnchorIds = const {},
+    this.activePackAnchorId,
+    this.lootDrops = const [],
+    this.onCheckHarvestAt,
     this.onLandmarkTap,
     this.onWalkStarted,
     this.onWalkEnded,
@@ -38,6 +44,11 @@ class IsometricJourneyWorld extends StatelessWidget {
   final String? selectedAnchorId;
   final bool daily27Completed;
   final bool isPlusActive;
+  final Set<String> progressedAnchorIds;
+  final Set<String> completedAnchorIds;
+  final String? activePackAnchorId;
+  final List<TownLootDrop> lootDrops;
+  final Future<TownLootCollectionResult> Function(Offset halilNorm)? onCheckHarvestAt;
   final ValueChanged<TownLandmarkTap>? onLandmarkTap;
   final ValueChanged<String>? onWalkStarted;
   final void Function({String? arrivalNotice})? onWalkEnded;
@@ -57,6 +68,11 @@ class IsometricJourneyWorld extends StatelessWidget {
       selectedAnchorId: selectedAnchorId,
       daily27Completed: daily27Completed,
       isPlusActive: isPlusActive,
+      progressedAnchorIds: progressedAnchorIds,
+      completedAnchorIds: completedAnchorIds,
+      activePackAnchorId: activePackAnchorId,
+      lootDrops: lootDrops,
+      onCheckHarvestAt: onCheckHarvestAt,
       onLandmarkTap: onLandmarkTap,
       onWalkStarted: onWalkStarted,
       onWalkEnded: onWalkEnded,

@@ -13,10 +13,12 @@ import 'town_25d_overlays.dart';
 import 'town_asset_loader.dart';
 import 'town_camera_helper.dart';
 import 'town_joystick_driver.dart';
+import 'town_loot_models.dart';
+import 'town_loot_walk_bridge.dart';
 import 'town_map_data.dart';
 
-/// Interactive 2.5D Şanlıurfa/Harran lobby world fitting all 25 landmarks cleanly
-/// on portrait screens, with Halil startup welcome stroll and follow-zoom camera.
+/// Interactive 2.5D Şanlıurfa/Harran twilight lobby world fitting all 25 landmarks
+/// on portrait screens, with Halil welcome stroll, follow-zoom, and Bereket Hasadı sweeps.
 class Town25dWorldView extends StatefulWidget {
   const Town25dWorldView({
     super.key,
@@ -30,6 +32,11 @@ class Town25dWorldView extends StatefulWidget {
     this.selectedAnchorId,
     this.daily27Completed = false,
     this.isPlusActive = false,
+    this.progressedAnchorIds = const {},
+    this.completedAnchorIds = const {},
+    this.activePackAnchorId,
+    this.lootDrops = const [],
+    this.onCheckHarvestAt,
     this.onLandmarkTap,
     this.onWalkStarted,
     this.onWalkEnded,
@@ -47,6 +54,11 @@ class Town25dWorldView extends StatefulWidget {
   final String? selectedAnchorId;
   final bool daily27Completed;
   final bool isPlusActive;
+  final Set<String> progressedAnchorIds;
+  final Set<String> completedAnchorIds;
+  final String? activePackAnchorId;
+  final List<TownLootDrop> lootDrops;
+  final Future<TownLootCollectionResult> Function(Offset halilNorm)? onCheckHarvestAt;
   final ValueChanged<TownLandmarkTap>? onLandmarkTap;
   final ValueChanged<String>? onWalkStarted;
   final void Function({String? arrivalNotice})? onWalkEnded;
@@ -64,6 +76,7 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
   late final TransformationController _transformController;
   late final AnimationController _walkController;
   late final AnimationController _cameraAnimController;
+  late final TownLootWalkBridge _lootBridge;
   late final TownJoystickDriver _joystickDriver;
 
   bool _showJoystick = false;
@@ -101,6 +114,10 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       ..addListener(_onWalkTick);
     _cameraAnimController = AnimationController(vsync: this, duration: const Duration(milliseconds: 420))
       ..addListener(_onCameraAnimTick);
+    _lootBridge = TownLootWalkBridge(
+      vsync: this,
+      onChanged: () { if (mounted) setState(() {}); },
+    );
     _joystickDriver = TownJoystickDriver(
       vsync: this,
       onStep: _onJoystickStep,
@@ -132,16 +149,12 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
 
   Future<void> _loadAssets() async {
     final loaded = await TownAssetLoader.load();
-    if (_isDisposed || !mounted) {
-      loaded.dispose();
-      return;
-    }
+    if (_isDisposed || !mounted) { loaded.dispose(); return; }
     final old = _assets;
     setState(() {
       _assets = loaded;
       _navigator = TownRoadNavigator(loaded.mapData);
-      _joystickDriver.navigator = _navigator;
-      _joystickDriver.walkFrames = loaded.mapData.halil.walkFrames;
+      _joystickDriver..navigator = _navigator..walkFrames = loaded.mapData.halil.walkFrames;
     });
     old.dispose();
   }
@@ -153,6 +166,7 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       oldWidget.worldController?.removeListener(_onWorldCommand);
       widget.worldController?.addListener(_onWorldCommand);
     }
+    _lootBridge.onLootCountChanged(oldWidget.lootDrops.length, widget.lootDrops.length);
     if (oldWidget.progress.selectedPackId != widget.progress.selectedPackId && !_isWalkingRoute) {
       final anchors = _assets.mapData.medreseAnchors;
       final idx = math.max(0, widget.packs.indexWhere((p) => p.id == widget.progress.selectedPackId));
@@ -168,10 +182,9 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
     _isDisposed = true;
     widget.worldController?.removeListener(_onWorldCommand);
     _joystickDriver.dispose();
-    _walkController.removeListener(_onWalkTick);
-    _walkController.dispose();
-    _cameraAnimController.removeListener(_onCameraAnimTick);
-    _cameraAnimController.dispose();
+    _walkController..removeListener(_onWalkTick)..dispose();
+    _cameraAnimController..removeListener(_onCameraAnimTick)..dispose();
+    _lootBridge.dispose();
     _transformController.dispose();
     _assets.dispose();
     super.dispose();
@@ -183,6 +196,8 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
     if (ctrl.consumeRecenter()) _animateToOverviewCamera();
     final anchorId = ctrl.consumeWalkAnchorId();
     if (anchorId != null) unawaited(_executeAnchorWalk(anchorId));
+    final pt = ctrl.consumeWalkPoint();
+    if (pt != null) unawaited(_walkToRoadPoint(pt));
   }
 
   void _onCameraAnimTick() {
@@ -205,6 +220,12 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
     _cameraAnimController.forward(from: 0.0);
   }
 
+  void _triggerMagnetCheck(Offset pos) => _lootBridge.checkHarvestAt(
+        pos: pos,
+        drops: widget.lootDrops,
+        onCheck: widget.onCheckHarvestAt,
+      );
+
   void _onWalkTick() {
     if (_activeRoute.isEmpty) return;
     final t = _walkController.value;
@@ -219,6 +240,7 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       _walkFrame = (t * cycles * walkFrames).floor() % walkFrames;
       _entryFade = 0.0;
     });
+    _triggerMagnetCheck(sampled.position);
 
     if (_followCameraDuringWalk && _lastViewport != null) {
       final zoomT = Curves.easeInOutCubic.transform((t / 0.35).clamp(0.0, 1.0));
@@ -232,7 +254,10 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
   }
 
   Future<void> _walkAlongPath(List<Offset> path, {required int durationMs, required bool followCamera}) async {
-    if (path.length < 2) return;
+    if (path.length < 2) {
+      _triggerMagnetCheck(_halilPos);
+      return;
+    }
     _joystickDriver.stop();
     _cameraAnimController.stop();
     _activeRoute = path;
@@ -254,6 +279,18 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       _joystickDriver.currentPos = path.last;
       _destinationRipple = null;
     });
+    _triggerMagnetCheck(path.last);
+  }
+
+  Future<void> _walkToRoadPoint(Offset targetNorm) async {
+    if (_isWalkingRoute) return;
+    final clamped = _navigator.clampToWalkable(targetNorm, maxDist: 0.03);
+    final route = _navigator.findPath(_halilPos, _navigator.nearestNodeId(clamped));
+    if ((clamped - route.last).distance > 0.006) route.add(clamped);
+    final dist = _navigator.polylineLength(route);
+    if (dist < 0.012) { _triggerMagnetCheck(clamped); return; }
+    setState(() => _destinationRipple = clamped);
+    await _walkAlongPath(route, durationMs: computeWalkDurationMs(dist), followCamera: false);
   }
 
   TownLandmarkTap? _resolveLandmarkTap(TownBuildingAnchor anchor) => resolveTownLandmarkTap(
@@ -294,20 +331,24 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       if (!mounted) return;
     }
     setState(() => _entryFade = 0.55);
-    if (anchor.kind == TownLandmarkKind.medrese) {
-      await widget.onEnterMedrese(tapInfo.pack!);
-    } else {
-      await widget.onEnterDaily27?.call();
-    }
+    if (anchor.kind == TownLandmarkKind.medrese) { await widget.onEnterMedrese(tapInfo.pack!); } else { await widget.onEnterDaily27?.call(); }
     if (!mounted) return;
     setState(() => _entryFade = 0.0);
     widget.onWalkEnded?.call();
     _animateToOverviewCamera();
+    _triggerMagnetCheck(_halilPos);
   }
 
   Future<void> _handleMapTap(TapUpDetails details, Rect townRect, List<TownBuildingAnchor> landmarks) async {
     if (_isWalkingRoute) return;
     final norm = stageToNorm(details.localPosition, townRect);
+    final tappedLoot = TownLootPolicy.findTappedDrop(tapNorm: norm, drops: widget.lootDrops);
+    if (tappedLoot != null) {
+      widget.onClearSelection?.call();
+      await _walkToRoadPoint(tappedLoot.offset);
+      return;
+    }
+
     final hit = findTappedLandmark(tapNorm: norm, landmarks: landmarks);
     if (hit != null) {
       final info = _resolveLandmarkTap(hit);
@@ -321,13 +362,7 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
     }
 
     widget.onClearSelection?.call();
-    final clamped = _navigator.clampToWalkable(norm, maxDist: 0.03);
-    final route = _navigator.findPath(_halilPos, _navigator.nearestNodeId(clamped));
-    if ((clamped - route.last).distance > 0.008) route.add(clamped);
-    final dist = _navigator.polylineLength(route);
-    if (dist < 0.015) return;
-    setState(() => _destinationRipple = clamped);
-    await _walkAlongPath(route, durationMs: computeWalkDurationMs(dist), followCamera: false);
+    await _walkToRoadPoint(norm);
   }
 
   void _onJoystickStep(Offset nextPos, HalilDirection dir, int walkFrame) {
@@ -337,6 +372,7 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
       _halilDir = dir;
       _walkFrame = walkFrame;
     });
+    _triggerMagnetCheck(nextPos);
     if (_lastViewport != null) {
       final panned = followHalilInViewport(
         current: _transformController.value, halilNorm: nextPos,
@@ -389,7 +425,11 @@ class _Town25dWorldViewState extends State<Town25dWorldView>
                   isWalking: _isWalkingRoute || _joystickDriver.isWalking, walkFrame: _walkFrame,
                   entryFade: _entryFade, destinationRipple: _destinationRipple,
                   landmarks: stage.landmarks, hotspots: stage.hotspots, unlockedAnchorIds: stage.unlockedIds,
-                  selectedAnchorId: widget.selectedAnchorId, daily27Completed: widget.daily27Completed,
+                  progressedAnchorIds: widget.progressedAnchorIds, completedAnchorIds: widget.completedAnchorIds,
+                  selectedAnchorId: widget.selectedAnchorId, activePackAnchorId: widget.activePackAnchorId,
+                  daily27Completed: widget.daily27Completed,
+                  lootDrops: widget.lootDrops, lootSpawnScale: _lootBridge.spawnScale,
+                  floatingPops: _lootBridge.floatingPops, popProgress: _lootBridge.popProgress,
                   onMapTap: (details) => _handleMapTap(details, townRect, stage.landmarks),
                 ),
               ),
