@@ -8,6 +8,7 @@ on:
       - 'integration_test/**'
       - '.github/workflows/emulator-demo-video.yml'
       - 'android/gradle/wrapper/gradle-wrapper.properties'
+      - 'android/settings.gradle.kts'
 
 jobs:
   android-demo-video:
