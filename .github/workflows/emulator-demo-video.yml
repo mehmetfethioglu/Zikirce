@@ -7,22 +7,25 @@ on:
     paths:
       - 'integration_test/**'
       - '.github/workflows/emulator-demo-video.yml'
+      - 'android/gradle/wrapper/gradle-wrapper.properties'
 
 jobs:
   android-demo-video:
     name: Android Emulator Demo Video
     runs-on: ubuntu-latest
     timeout-minutes: 35
+    env:
+      GRADLE_OPTS: "-Xmx4g -XX:MaxMetaspaceSize=1g -Dorg.gradle.daemon=false"
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Set up Java 17
+      - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
@@ -61,7 +64,7 @@ jobs:
             REC_WATCHER_PID=$!
 
             set +e
-            flutter test integration_test/cuhela_demo_video_test.dart -d emulator-5554
+            timeout 300 flutter test -r expanded integration_test/cuhela_demo_video_test.dart -d emulator-5554
             TEST_EXIT=$?
             set -e
 
@@ -128,22 +131,49 @@ jobs:
           echo "Selected Simulator UDID: $UDID"
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
+          open -a Simulator --args -CurrentDeviceUDID "$UDID"
+          sleep 6
           flutter build ios --simulator --debug --no-codesign
 
       - name: Run integration demo & record iOS Simulator video
         run: |
           mkdir -p artifacts
-          xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force artifacts/cuhela_ios_demo.mp4 &
-          REC_PID=$!
-          sleep 2
+          rm -f /tmp/ios_rec.pid
+
+          (
+            for i in $(seq 1 180); do
+              if pgrep -f "Runner.app/Runner" >/dev/null 2>&1; then
+                echo "Runner app detected; starting iOS Simulator video recording..."
+                xcrun simctl io "$SIM_UDID" recordVideo --codec=h264 --force artifacts/cuhela_ios_demo.mp4 &
+                echo $! > /tmp/ios_rec.pid
+                wait
+                break
+              fi
+              sleep 1
+            done
+          ) &
+          REC_WATCHER_PID=$!
 
           set +e
-          flutter test integration_test/cuhela_demo_video_test.dart -d "$SIM_UDID"
+          python3 - << 'PY'
+          import os, subprocess
+          sim_udid = os.environ["SIM_UDID"]
+          cmd = ["flutter", "test", "-r", "expanded", "integration_test/cuhela_demo_video_test.dart", "-d", sim_udid]
+          try:
+              raise SystemExit(subprocess.run(cmd, timeout=300).returncode)
+          except subprocess.TimeoutExpired:
+              print("ERROR: iOS integration test timed out after 300s", flush=True)
+              raise SystemExit(124)
+          PY
           TEST_EXIT=$?
           set -e
 
-          kill -INT "$REC_PID" || true
-          wait "$REC_PID" || true
+          if [ -f /tmp/ios_rec.pid ]; then
+            REC_PID=$(cat /tmp/ios_rec.pid)
+            kill -INT "$REC_PID" || true
+          fi
+          wait "$REC_WATCHER_PID" || true
+          sleep 2
 
           test -s artifacts/cuhela_ios_demo.mp4
           ls -lh artifacts/cuhela_ios_demo.mp4

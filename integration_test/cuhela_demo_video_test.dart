@@ -14,11 +14,10 @@ import 'package:lugat/features/stats/presentation/screens/stats_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _holdVideo(WidgetTester tester, Duration duration) async {
-  const step = Duration(milliseconds: 100);
-  final ticks = (duration.inMilliseconds / step.inMilliseconds).ceil();
-  for (var i = 0; i < ticks; i++) {
-    await tester.pump(step);
-    await Future<void>.delayed(step);
+  final end = DateTime.now().add(duration);
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 50));
+    await Future<void>.delayed(const Duration(milliseconds: 30));
   }
 }
 
@@ -29,9 +28,9 @@ Future<void> _waitForFinder(
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 50));
     if (finder.evaluate().isNotEmpty) return;
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 40));
   }
   expect(finder, findsWidgets);
 }
@@ -43,9 +42,9 @@ Future<void> _waitUntilGone(
 }) async {
   final deadline = DateTime.now().add(timeout);
   while (DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 50));
     if (finder.evaluate().isEmpty) return;
-    await Future<void>.delayed(const Duration(milliseconds: 100));
+    await Future<void>.delayed(const Duration(milliseconds: 40));
   }
 }
 
@@ -55,6 +54,7 @@ void main() {
   testWidgets('Cuhela Yol A & Bereket Hasadı emulator demo recording flow', (
     tester,
   ) async {
+    debugPrint('DEMO: Initializing SharedPreferences & progress...');
     final prefs = await SharedPreferences.getInstance();
     await prefs.clear();
 
@@ -93,17 +93,17 @@ void main() {
       ),
     );
 
-    // Scene 1: 2.5D Yol A Twilight Lobby & startup Halil walk + glowing Bereket Hasadı
+    debugPrint('DEMO: Scene 1 - 2.5D Yol A Twilight Lobby & Bereket Hasadı');
     await _waitForFinder(tester, find.byType(HomeLobbyScreen));
     await _waitForFinder(tester, find.byKey(const Key('lobby_harvest_pill')));
     await _holdVideo(tester, const Duration(milliseconds: 3500));
 
-    // Scene 2: Tap harvest pill -> Halil walks & magnetically sweeps coins + İrfan crystals
+    debugPrint('DEMO: Scene 2 - Bereket Hasadı Magnetic Sweep');
     await tester.tap(find.byKey(const Key('lobby_harvest_pill')));
     await _waitUntilGone(tester, find.byKey(const Key('lobby_harvest_pill')));
     await _holdVideo(tester, const Duration(milliseconds: 2200));
 
-    // Scene 3: Tap locked Yağıbasan Medresesi (Şuâlar) -> inspect Yol A unlock sheet
+    debugPrint('DEMO: Scene 3 - Locked Medrese & Yol A Unlock Sheet');
     await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d4')));
     await _waitForFinder(tester, find.byKey(const Key('island_action_button')));
     await _holdVideo(tester, const Duration(milliseconds: 1200));
@@ -113,7 +113,7 @@ void main() {
     await tester.tap(find.byIcon(Icons.close_rounded).last);
     await _holdVideo(tester, const Duration(milliseconds: 900));
 
-    // Scene 4: Tap El-Ezher Medresesi -> Halil walks in -> Alacakaranlık Taş Avlu
+    debugPrint('DEMO: Scene 4 - Walk into El-Ezher Medresesi');
     await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d2')));
     await _waitForFinder(tester, find.byKey(const Key('island_action_button')));
     await _holdVideo(tester, const Duration(milliseconds: 1000));
@@ -121,7 +121,7 @@ void main() {
     await _waitForFinder(tester, find.byType(MedreseSessionsScreen));
     await _holdVideo(tester, const Duration(milliseconds: 4000));
 
-    // Scene 5: Launch Kelime Avı session arena, showcase HUD & board, then exit cleanly
+    debugPrint('DEMO: Scene 5 - Kelime Avı Session Arena');
     final startBtn = find.textContaining('Başlat').first;
     await _waitForFinder(tester, startBtn);
     await tester.tap(startBtn);
@@ -139,7 +139,7 @@ void main() {
     await _waitForFinder(tester, find.byType(HomeLobbyScreen));
     await _holdVideo(tester, const Duration(milliseconds: 1500));
 
-    // Scene 6: Open Profile & Evolving Companion screen, then return to lobby
+    debugPrint('DEMO: Scene 6 - Profile & Evolving Companion');
     await tester.tap(find.byKey(const Key('lobby_profile_avatar')));
     await _waitForFinder(tester, find.byType(StatsScreen));
     await _holdVideo(tester, const Duration(milliseconds: 2500));
@@ -149,5 +149,6 @@ void main() {
     await _holdVideo(tester, const Duration(milliseconds: 1500));
 
     expect(tester.takeException(), isNull);
+    debugPrint('DEMO: Completed cleanly');
   });
 }
