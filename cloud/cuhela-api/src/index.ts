@@ -124,7 +124,7 @@ export default {
       }
 
       if (path === '/v1/daily/leaderboard' && request.method === 'GET') {
-        return await handleGetDailyLeaderboard(request, env);
+        return await handleGetDailyLeaderboard(request, env, ctx);
       }
 
       if (path === '/v1/league/weekly' && request.method === 'GET') {
@@ -161,6 +161,19 @@ export default {
         method: request.method,
         path,
       });
+      const msg = error instanceof Error ? error.message : String(error);
+      if (/exceeded.*limit|daily row read|code[:\s]+7500/i.test(msg)) {
+        return jsonResponse(
+          {
+            error: {
+              code: 'QUOTA_EXCEEDED',
+              message: 'Cloud database daily read limit reached; please try again shortly.',
+            },
+          },
+          503,
+          { 'Retry-After': '300' },
+        );
+      }
       return errorResponse('INTERNAL_ERROR', 'Internal server error', 500);
     }
   },

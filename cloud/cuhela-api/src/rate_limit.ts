@@ -18,7 +18,7 @@ export async function checkRateLimit(
 ): Promise<RateLimitResult> {
   const nowMs = opts.nowMs ?? Date.now();
   try {
-    await db
+    const row = await db
       .prepare(
         `INSERT INTO rate_limits (bucket_key, count, window_start)
          VALUES (?, 1, ?)
@@ -30,7 +30,8 @@ export async function checkRateLimit(
            window_start = CASE
              WHEN ? - rate_limits.window_start >= ? THEN ?
              ELSE rate_limits.window_start
-           END`,
+           END
+         RETURNING count, window_start`,
       )
       .bind(
         opts.key,
@@ -41,11 +42,6 @@ export async function checkRateLimit(
         opts.windowMs,
         nowMs,
       )
-      .run();
-
-    const row = await db
-      .prepare('SELECT count, window_start FROM rate_limits WHERE bucket_key = ?')
-      .bind(opts.key)
       .first<{ count: number; window_start: number }>();
 
     if (!row) {

@@ -1,4 +1,11 @@
 import { verifyExistingOrBindSession } from '../auth/session';
+import {
+  getCachedJson,
+  invalidateCacheByPrefix,
+  setCachedJson,
+  tryEdgeCacheMatch,
+  tryEdgeCachePut,
+} from '../cache';
 import { checkRateLimit, rateLimitResponse } from '../rate_limit';
 import { resolveUniqueNickname } from './nickname';
 import { syncPlayerWeeklyCohort } from './league';
@@ -73,19 +80,24 @@ export async function fetchLeaderboardSummary(
 
   if (scope === 'daily') {
     const topRes = await env.DB.prepare(
-      `SELECT
-         d.player_id,
-         d.nickname,
-         d.score,
-         d.elapsed_ms,
+      `WITH top10 AS (
+         SELECT d.player_id, d.nickname, d.score, d.elapsed_ms, d.updated_at
+         FROM daily_leaderboard d
+         WHERE d.date_key = ?
+         ORDER BY d.score DESC, d.updated_at ASC
+         LIMIT 10
+       )
+       SELECT
+         top10.player_id,
+         top10.nickname,
+         top10.score,
+         top10.elapsed_ms,
          COALESCE(
-           (SELECT SUM(d2.score) FROM daily_leaderboard d2 WHERE d2.player_id = d.player_id),
-           d.score
+           (SELECT SUM(d2.score) FROM daily_leaderboard d2 WHERE d2.player_id = top10.player_id),
+           top10.score
          ) AS total_score
-       FROM daily_leaderboard d
-       WHERE d.date_key = ?
-       ORDER BY d.score DESC, d.updated_at ASC
-       LIMIT 10`,
+       FROM top10
+       ORDER BY top10.score DESC, top10.updated_at ASC`,
     )
       .bind(dateKey)
       .all<LeaderboardRow>();
@@ -126,27 +138,40 @@ export async function fetchLeaderboardSummary(
     const startKey = shiftDateKey(dateKey, -6);
     const rangeBinds = scope === 'weekly' ? [startKey, dateKey] : [];
 
+    const totalScoreProjection =
+      scope === 'all'
+        ? 'top10.score AS total_score'
+        : `COALESCE(
+             (SELECT SUM(d3.score) FROM daily_leaderboard d3 WHERE d3.player_id = top10.player_id),
+             top10.score
+           ) AS total_score`;
+
     const topRes = await env.DB.prepare(
-      `SELECT
-         d.player_id,
+      `WITH top10 AS (
+         SELECT
+           d.player_id,
+           MAX(d.nickname) AS fallback_nickname,
+           SUM(d.score) AS score,
+           MIN(d.updated_at) AS first_ts
+         FROM daily_leaderboard d
+         ${whereClause}
+         GROUP BY d.player_id
+         ORDER BY score DESC, first_ts ASC
+         LIMIT 10
+       )
+       SELECT
+         top10.player_id,
          COALESCE(
            (SELECT d2.nickname FROM daily_leaderboard d2
-            WHERE d2.player_id = d.player_id
+            WHERE d2.player_id = top10.player_id
             ORDER BY d2.updated_at DESC LIMIT 1),
-           MAX(d.nickname)
+           top10.fallback_nickname
          ) AS nickname,
-         SUM(d.score) AS score,
+         top10.score AS score,
          0 AS elapsed_ms,
-         COALESCE(
-           (SELECT SUM(d3.score) FROM daily_leaderboard d3 WHERE d3.player_id = d.player_id),
-           SUM(d.score)
-         ) AS total_score,
-         MIN(d.updated_at) AS first_ts
-       FROM daily_leaderboard d
-       ${whereClause}
-       GROUP BY d.player_id
-       ORDER BY score DESC, first_ts ASC
-       LIMIT 10`,
+         ${totalScoreProjection}
+       FROM top10
+       ORDER BY top10.score DESC, top10.first_ts ASC`,
     )
       .bind(...rangeBinds)
       .all<LeaderboardRow>();
@@ -316,6 +341,7 @@ export async function handleSubmitDailyScore(
     // Keep score submission resilient if cohort sync hits an edge case.
   }
 
+  invalidateCacheByPrefix('lb:');
   logInfo('daily_score_submitted', { dateKey, playerId: auth.playerId, score });
   const summary = await fetchLeaderboardSummary(env, dateKey, auth.playerId, 'daily');
   return jsonResponse(summary);
@@ -324,16 +350,34 @@ export async function handleSubmitDailyScore(
 export async function handleGetDailyLeaderboard(
   request: Request,
   env: Env,
+  ctx?: ExecutionContext,
 ): Promise<Response> {
   const url = new URL(request.url);
   const dateKey = url.searchParams.get('date')?.trim() ?? '';
   if (!isValidDateKey(dateKey)) {
     return errorResponse('INVALID_DATE', 'Query parameter date=YYYY-MM-DD is required', 400);
   }
+  const edgeHit = await tryEdgeCacheMatch(request);
+  if (edgeHit) {
+    return edgeHit;
+  }
+
   const playerIdParam = url.searchParams.get('playerId')?.trim() ?? null;
   const playerId = playerIdParam && isValidPlayerId(playerIdParam) ? playerIdParam : null;
   const scope = parseScope(url.searchParams.get('scope')?.trim() ?? null);
+  const cacheKey = `lb:${scope}:${dateKey}:${playerId ?? 'anon'}`;
+  const maxAge = scope === 'daily' ? 30 : 90;
+
+  const cached = getCachedJson(cacheKey);
+  if (cached) {
+    const resp = jsonResponse(cached, 200, { 'Cache-Control': `public, max-age=${maxAge}` });
+    tryEdgeCachePut(request, resp, ctx);
+    return resp;
+  }
+
   const summary = await fetchLeaderboardSummary(env, dateKey, playerId, scope);
-  const maxAge = playerId ? 15 : 30;
-  return jsonResponse(summary, 200, { 'Cache-Control': `public, max-age=${maxAge}` });
+  setCachedJson(cacheKey, summary, maxAge * 1000);
+  const resp = jsonResponse(summary, 200, { 'Cache-Control': `public, max-age=${maxAge}` });
+  tryEdgeCachePut(request, resp, ctx);
+  return resp;
 }
