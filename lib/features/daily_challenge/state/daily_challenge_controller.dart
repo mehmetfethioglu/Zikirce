@@ -33,6 +33,7 @@ final dailyChallengeControllerProvider = StateNotifierProvider.autoDispose
     date,
     dict,
     sessionIndex: sessionIndex,
+    customSeed: invite?.customSeed,
     excludeKeys: invite != null ? const {} : ledger.seenWordKeysToday(dateKey),
     preferredKeys: corpusKeys,
   );

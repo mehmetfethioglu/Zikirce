@@ -32,6 +32,20 @@
       "bucket_name": "cuhela-content"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "DUEL_ROOM",
+        "class_name": "DuelRoomObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1_duel_rooms",
+      "new_sqlite_classes": ["DuelRoomObject"]
+    }
+  ],
   "vars": {
     "APP_ENV": "production",
     "MAX_SYNC_BYTES": "65536",

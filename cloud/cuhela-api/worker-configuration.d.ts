@@ -4,6 +4,7 @@
 interface __BaseEnv_Env {
 	CONTENT_BUCKET: R2Bucket;
 	DB: D1Database;
+	DUEL_ROOM: DurableObjectNamespace;
 	APP_ENV: "production";
 	MAX_SYNC_BYTES: "65536";
 	APP_STORE_URL: "";

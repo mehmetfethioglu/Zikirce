@@ -5,7 +5,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/providers/core_providers.dart';
 import '../daily_challenge/domain/challenge_invite.dart';
+import '../daily_challenge/domain/duel_models.dart';
 import '../daily_challenge/presentation/screens/daily_challenge_screen.dart';
+import '../daily_challenge/presentation/screens/live_duel_screen.dart';
 import '../progress/state/progress_controller.dart';
 
 class DeepLinkGate extends ConsumerStatefulWidget {
@@ -51,7 +53,10 @@ class _DeepLinkGateState extends ConsumerState<DeepLinkGate> {
   }
 
   Future<void> _handleRawLink(String raw) async {
-    final invite = ChallengeInvite.tryParse(raw);
+    final duelCode = DuelRoomLink.tryParse(raw);
+    final invite = duelCode != null
+        ? ChallengeInvite(dateKey: '', duelRoomCode: duelCode)
+        : ChallengeInvite.tryParse(raw);
     if (invite == null || !mounted) return;
 
     final hasSeenOnboarding =
@@ -65,7 +70,7 @@ class _DeepLinkGateState extends ConsumerState<DeepLinkGate> {
   }
 
   Future<void> _openInvite(ChallengeInvite invite) async {
-    final code = invite.toShortCode();
+    final code = invite.duelRoomCode ?? invite.toShortCode();
     final now = DateTime.now();
     if (_lastHandledCode == code &&
         _lastHandledAt != null &&
@@ -84,13 +89,14 @@ class _DeepLinkGateState extends ConsumerState<DeepLinkGate> {
 
     final nav = Navigator.maybeOf(context);
     if (nav == null) return;
-    unawaited(
-      nav.push(
-        MaterialPageRoute<void>(
-          builder: (_) => DailyChallengeScreen(invite: invite),
-        ),
-      ),
-    );
+    final route = invite.duelRoomCode != null
+        ? MaterialPageRoute<void>(
+            builder: (_) => LiveDuelScreen.join(roomCode: invite.duelRoomCode!),
+          )
+        : MaterialPageRoute<void>(
+            builder: (_) => DailyChallengeScreen(invite: invite),
+          );
+    unawaited(nav.push(route));
   }
 
   @override

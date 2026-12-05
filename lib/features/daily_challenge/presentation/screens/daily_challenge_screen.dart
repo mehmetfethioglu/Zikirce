@@ -5,15 +5,26 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../core/widgets/session_audio_controls.dart';
 import '../../domain/challenge_invite.dart';
+import '../../domain/duel_models.dart';
 import '../../state/daily_challenge_controller.dart';
 import '../../state/daily_challenge_state.dart';
 import '../widgets/alphabet_wheel_widget.dart';
 import '../widgets/daily_challenge_summary_view.dart';
+import '../widgets/live_opponent_banner.dart';
 
 class DailyChallengeScreen extends ConsumerWidget {
-  const DailyChallengeScreen({super.key, this.invite});
+  const DailyChallengeScreen({
+    super.key,
+    this.invite,
+    this.liveDuelSnapshot,
+    this.myPlayerId,
+    this.onLiveProgressChanged,
+  });
 
   final ChallengeInvite? invite;
+  final DuelRoomSnapshot? liveDuelSnapshot;
+  final String? myPlayerId;
+  final void Function(DailyChallengeState)? onLiveProgressChanged;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,6 +33,13 @@ class DailyChallengeScreen extends ConsumerWidget {
     final controller =
         ref.read(dailyChallengeControllerProvider(launchArgs).notifier);
 
+    if (onLiveProgressChanged != null) {
+      ref.listen<DailyChallengeState>(
+        dailyChallengeControllerProvider(launchArgs),
+        (_, next) => onLiveProgressChanged!(next),
+      );
+    }
+
     return Scaffold(
       body: SafeArea(
         top: false,
@@ -29,6 +47,8 @@ class DailyChallengeScreen extends ConsumerWidget {
             ? DailyChallengeSummaryView(
                 state: state,
                 invite: invite,
+                liveDuelSnapshot: liveDuelSnapshot,
+                myPlayerId: myPlayerId,
                 onReplay: () {
                   ref.invalidate(dailyChallengeControllerProvider(launchArgs));
                 },
@@ -38,6 +58,8 @@ class DailyChallengeScreen extends ConsumerWidget {
                 state: state,
                 controller: controller,
                 invite: invite,
+                liveDuelSnapshot: liveDuelSnapshot,
+                myPlayerId: myPlayerId,
                 onExit: () => Navigator.of(context).pop(),
               ),
       ),
@@ -51,12 +73,16 @@ class _ActiveChallengeBody extends StatelessWidget {
     required this.controller,
     required this.onExit,
     this.invite,
+    this.liveDuelSnapshot,
+    this.myPlayerId,
   });
 
   final DailyChallengeState state;
   final DailyChallengeController controller;
   final VoidCallback onExit;
   final ChallengeInvite? invite;
+  final DuelRoomSnapshot? liveDuelSnapshot;
+  final String? myPlayerId;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +108,13 @@ class _ActiveChallengeBody extends StatelessWidget {
           ),
           child: _ChallengeTopBar(state: state, onExit: onExit),
         ),
+        if (liveDuelSnapshot != null)
+          LiveOpponentBanner(
+            snapshot: liveDuelSnapshot!,
+            myPlayerId: myPlayerId ?? '',
+            myResolvedCount: state.resolvedCount,
+            myScore: state.livePoints,
+          ),
         Expanded(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),

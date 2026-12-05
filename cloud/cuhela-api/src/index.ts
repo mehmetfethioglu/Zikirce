@@ -21,7 +21,13 @@ import {
   handleCorpusFile,
   handleManifest,
 } from './handlers/content';
-import { handleChallengeLanding } from './handlers/challenge_link';
+import {
+  handleAppleAppSiteAssociation,
+  handleAssetLinks,
+  handleChallengeLanding,
+  handleDuelLanding,
+} from './handlers/challenge_link';
+import { handleDuelRoute } from './handlers/duel';
 import {
   handleGetDailyLeaderboard,
   handleSubmitDailyScore,
@@ -31,6 +37,8 @@ import { handleClaimNickname } from './handlers/nickname';
 import { handleGetSync, handlePutSync } from './handlers/sync';
 import { handleTelemetryBatch } from './handlers/telemetry';
 import { CORS_HEADERS, errorResponse, jsonResponse, logError } from './utils';
+
+export { DuelRoomObject } from './duel_room';
 
 export default {
   async fetch(
@@ -147,8 +155,25 @@ export default {
         return await handleGetMyGroups(request, env);
       }
 
+      if (path.startsWith('/v1/duel')) {
+        const duelResp = await handleDuelRoute(request, env, path);
+        if (duelResp) return duelResp;
+      }
+
+      if (path.startsWith('/d/') && request.method === 'GET') {
+        return handleDuelLanding(path.slice(3), env);
+      }
+
       if (path.startsWith('/c/') && request.method === 'GET') {
         return handleChallengeLanding(path.slice(3), env);
+      }
+
+      if (path === '/.well-known/apple-app-site-association' && request.method === 'GET') {
+        return handleAppleAppSiteAssociation();
+      }
+
+      if (path === '/.well-known/assetlinks.json' && request.method === 'GET') {
+        return handleAssetLinks();
       }
 
       if (path === '/v1/telemetry/batch' && request.method === 'POST') {

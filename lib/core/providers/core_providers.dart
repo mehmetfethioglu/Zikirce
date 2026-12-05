@@ -17,6 +17,7 @@ import '../../data/services/cloud_account_service.dart';
 import '../../data/services/cloud_sync_service.dart';
 import '../../data/services/content_sync_service.dart';
 import '../../data/services/daily_challenge_generator.dart';
+import '../../data/services/duel_room_service.dart';
 import '../../data/services/http_cloud_account_service.dart';
 import '../../data/services/oauth_token_provider.dart';
 import '../../data/services/session_board_generator.dart';
@@ -279,6 +280,18 @@ final dailyLeaderboardProvider = FutureProvider.autoDispose
     );
   },
 );
+
+final duelRoomServiceProvider = Provider<DuelRoomService>((ref) {
+  final cloudSync = ref.watch(cloudSyncServiceProvider);
+  if (!cloudSync.isEnabled) {
+    return const NoopDuelRoomService();
+  }
+  return HttpDuelRoomService(
+    httpClient: ref.watch(httpClientProvider),
+    cloudSyncService: cloudSync,
+    cloudConfig: CloudConfig.production,
+  );
+});
 
 class ThemeModeNotifier extends StateNotifier<ThemeMode> {
   ThemeModeNotifier(this._repository) : super(_repository.loadThemeMode());

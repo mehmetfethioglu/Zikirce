@@ -7,11 +7,15 @@ class ChallengeInvite {
     required this.dateKey,
     this.sessionIndex = 0,
     this.targetScore,
+    this.customSeed,
+    this.duelRoomCode,
   });
 
   final String dateKey;
   final int sessionIndex;
   final int? targetScore;
+  final int? customSeed;
+  final String? duelRoomCode;
 
   String toShortCode() {
     final compact = dateKey.replaceAll('-', '');
@@ -80,10 +84,13 @@ class ChallengeInvite {
       other is ChallengeInvite &&
       other.dateKey == dateKey &&
       other.sessionIndex == sessionIndex &&
-      other.targetScore == targetScore;
+      other.targetScore == targetScore &&
+      other.customSeed == customSeed &&
+      other.duelRoomCode == duelRoomCode;
 
   @override
-  int get hashCode => Object.hash(dateKey, sessionIndex, targetScore);
+  int get hashCode =>
+      Object.hash(dateKey, sessionIndex, targetScore, customSeed, duelRoomCode);
 }
 
 @immutable

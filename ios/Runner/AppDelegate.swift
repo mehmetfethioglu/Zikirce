@@ -65,7 +65,7 @@ import UIKit
     if url.scheme?.lowercased() == "cuhela" {
       return true
     }
-    return url.path.hasPrefix("/c/")
+    return url.path.hasPrefix("/c/") || url.path.hasPrefix("/d/")
   }
 
   private func dispatchDeepLink(_ link: String) {

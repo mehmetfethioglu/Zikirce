@@ -27,6 +27,20 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="cuhela" android:host="challenge" />
+                <data android:scheme="cuhela" android:host="duel" />
+            </intent-filter>
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="https"
+                    android:host="cuhela-api.kilerce.workers.dev"
+                    android:pathPrefix="/d/" />
+                <data
+                    android:scheme="https"
+                    android:host="cuhela-api.kilerce.workers.dev"
+                    android:pathPrefix="/c/" />
             </intent-filter>
         </activity>
         <meta-data

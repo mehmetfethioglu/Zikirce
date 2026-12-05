@@ -7,9 +7,11 @@ import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/daily_challenge_models.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../domain/challenge_invite.dart';
+import '../../domain/duel_models.dart';
 import '../../state/daily_challenge_state.dart';
 import 'alphabet_wheel_widget.dart';
 import 'daily_leaderboard_card.dart';
+import 'live_opponent_banner.dart';
 
 class DailyChallengeSummaryView extends ConsumerWidget {
   const DailyChallengeSummaryView({
@@ -18,12 +20,16 @@ class DailyChallengeSummaryView extends ConsumerWidget {
     required this.onReplay,
     required this.onDone,
     this.invite,
+    this.liveDuelSnapshot,
+    this.myPlayerId,
   });
 
   final DailyChallengeState state;
   final VoidCallback onReplay;
   final VoidCallback onDone;
   final ChallengeInvite? invite;
+  final DuelRoomSnapshot? liveDuelSnapshot;
+  final String? myPlayerId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -48,7 +54,14 @@ class DailyChallengeSummaryView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              if (invite?.targetScore != null) ...[
+              if (liveDuelSnapshot != null) ...[
+                LiveDuelResultBanner(
+                  snapshot: liveDuelSnapshot!,
+                  myPlayerId: myPlayerId ?? '',
+                  myEarnedPoints: state.earnedPoints,
+                ),
+                const SizedBox(height: 12),
+              ] else if (invite?.targetScore != null) ...[
                 _ChallengeComparisonBanner(
                   earnedPoints: state.earnedPoints,
                   targetScore: invite!.targetScore!,

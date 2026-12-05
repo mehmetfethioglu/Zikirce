@@ -10,7 +10,9 @@ import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/turkish_text.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../domain/challenge_invite.dart';
+import '../../domain/duel_models.dart';
 import '../screens/daily_challenge_screen.dart';
+import '../screens/live_duel_screen.dart';
 
 /// Arkadaşına Meydan Oku: kendi 27 Soru kodunu paylaşma/kopyalama ve
 /// arkadaştan gelen meydan okuma kodunu/linkini açma paneli.
@@ -79,10 +81,22 @@ class _ChallengeShareSheetState extends ConsumerState<_ChallengeShareSheet> {
   }
 
   void _joinByCode() {
+    final duelCode = DuelRoomLink.tryParse(_ctrl.text);
+    if (duelCode != null) {
+      final nav = Navigator.of(context);
+      nav.pop();
+      nav.push(
+        MaterialPageRoute<void>(
+          builder: (_) => LiveDuelScreen.join(roomCode: duelCode),
+        ),
+      );
+      return;
+    }
+
     final parsed = ChallengeInvite.tryParse(_ctrl.text);
     if (parsed == null) {
       setState(() {
-        _error = 'Geçerli bir kod (örn. CUHELA-20261205-0-180) veya link gir.';
+        _error = 'Geçerli bir kod (örn. K7M4P9 veya CUHELA-20261205-0-180) veya link gir.';
       });
       return;
     }
@@ -91,6 +105,16 @@ class _ChallengeShareSheetState extends ConsumerState<_ChallengeShareSheet> {
     nav.push(
       MaterialPageRoute<void>(
         builder: (_) => DailyChallengeScreen(invite: parsed),
+      ),
+    );
+  }
+
+  void _startLiveHostDuel() {
+    final nav = Navigator.of(context);
+    nav.pop();
+    nav.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const LiveDuelScreen.host(),
       ),
     );
   }
@@ -156,12 +180,21 @@ class _ChallengeShareSheetState extends ConsumerState<_ChallengeShareSheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Aynı 27 Harf, 27 Soru setini kod veya link ile paylaşıp birebir yarışın.',
+                  'Arkadaşına link gönder: tıkladığı anda 3-2-1 sayımıyla aynı anda başla ve rakibinin hangi harfte olduğunu canlı gör.',
                   style: TextStyle(
                     fontSize: 13,
                     color: palette.inkMuted,
                     fontWeight: FontWeight.w600,
                   ),
+                ),
+                const SizedBox(height: 12),
+                TactileGameButton(
+                  expanded: true,
+                  compact: true,
+                  color: palette.accent,
+                  icon: Icons.bolt_rounded,
+                  label: 'Canlı Düello Kur & Link Paylaş',
+                  onPressed: _startLiveHostDuel,
                 ),
                 const SizedBox(height: 14),
                 Container(

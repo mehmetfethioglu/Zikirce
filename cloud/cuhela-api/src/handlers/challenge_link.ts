@@ -1,6 +1,8 @@
 import { errorResponse } from '../utils';
 
 const CHALLENGE_CODE_RE = /^[A-Za-z0-9_-]{4,40}$/;
+const ROOM_CODE_RE = /^[A-Za-z0-9]{4,12}$/;
+const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.akarworks.cuhela';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -8,6 +10,20 @@ function escapeHtml(raw: string): string {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+function buildAutoLaunchScript(customSchemeUrl: string, androidIntentPath: string): string {
+  return `<script>
+(function(){
+  var ua = navigator.userAgent || '';
+  var fallback = location.href;
+  if (/Android/i.test(ua)) {
+    location.replace('intent://${androidIntentPath}#Intent;scheme=cuhela;package=com.akarworks.cuhela;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end');
+  } else if (/iPhone|iPad|iPod/i.test(ua)) {
+    location.href = '${customSchemeUrl}';
+  }
+})();
+</script>`;
 }
 
 export function handleChallengeLanding(rawCode: string, env?: Env): Response {
@@ -26,7 +42,6 @@ export function handleChallengeLanding(rawCode: string, env?: Env): Response {
   const targetScore = parts.length >= 3 && /^\d{1,6}$/.test(parts[2]) ? parts[2] : null;
   const displayCode = `CUHELA-${safeCode}`;
   const deepLink = `cuhela://challenge/${safeCode}`;
-  const playStoreUrl = 'https://play.google.com/store/apps/details?id=com.akarworks.cuhela';
   const rawAppStoreUrl = (env as { APP_STORE_URL?: string } | undefined)?.APP_STORE_URL?.trim();
   const appStoreButton = rawAppStoreUrl
     ? `<a class="btn alt" href="${escapeHtml(rawAppStoreUrl)}">App Store'dan İndir</a>`
@@ -62,6 +77,7 @@ export function handleChallengeLanding(rawCode: string, env?: Env): Response {
     .btn.alt{background:#FCFBF8;color:#1B1917}
     .hint{font-size:12px;color:#6B655B;line-height:1.5;margin-top:8px}
   </style>
+  ${buildAutoLaunchScript(deepLink, `challenge/${safeCode}`)}
 </head>
 <body>
   <main class="card">
@@ -73,9 +89,9 @@ export function handleChallengeLanding(rawCode: string, env?: Env): Response {
     <p>Bu meydan okumada arkadaşınla harfi harfine aynı 27 soru karşına çıkacak.</p>
     <div class="code">${displayCode}</div>
     <a class="btn" href="${deepLink}">Cühela'da Aç ve Yarış</a>
-    <a class="btn alt" href="${playStoreUrl}">Google Play'den İndir</a>
+    <a class="btn alt" href="${PLAY_STORE_URL}">Google Play'den İndir</a>
     ${appStoreButton}
-    <p class="hint">Uygulama yüklüyse Profil &rarr; Sıralama &rarr; <strong>Meydan Oku Kodu</strong> bölümüne yukarıdaki kodu yapıştırabilirsin.</p>
+    <p class="hint">Uygulama otomatik açılmazsa yukarıdaki <strong>Cühela'da Aç ve Yarış</strong> düğmesine dokunabilirsin.</p>
   </main>
 </body>
 </html>`;
@@ -85,6 +101,105 @@ export function handleChallengeLanding(rawCode: string, env?: Env): Response {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'Cache-Control': 'public, max-age=300',
+    },
+  });
+}
+
+export function handleDuelLanding(rawCode: string, env?: Env): Response {
+  const code = decodeURIComponent(rawCode).trim().toUpperCase();
+  if (!ROOM_CODE_RE.test(code)) {
+    return errorResponse('INVALID_DUEL_CODE', 'Geçersiz canlı düello kodu', 400);
+  }
+
+  const safeCode = escapeHtml(code);
+  const deepLink = `cuhela://duel/${safeCode}`;
+  const rawAppStoreUrl = (env as { APP_STORE_URL?: string } | undefined)?.APP_STORE_URL?.trim();
+  const appStoreButton = rawAppStoreUrl
+    ? `<a class="btn alt" href="${escapeHtml(rawAppStoreUrl)}">App Store'dan İndir</a>`
+    : `<p class="hint"><strong>iPhone / iPad:</strong> Cühela yüklüyse yukarıdaki <em>Canlı Düelloyu Aç</em> düğmesine dokunun.</p>`;
+
+  const html = `<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cühela • Canlı 27 Soru Düellosu (${safeCode})</title>
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Cühela • Canlı 1v1 Kelime Düellosu">
+  <meta property="og:description" content="Aynı anda 3-2-1 sayımıyla başla, rakibinin hangi harfte olduğunu canlı gör! Oda: ${safeCode}">
+  <style>
+    body{font-family:system-ui,-apple-system,sans-serif;background:#162E35;color:#1B1917;margin:0;padding:24px;display:grid;place-items:center;min-height:100vh}
+    .card{max-width:440px;width:100%;background:#FFFDF8;border:2px solid #274C56;border-radius:24px;padding:26px;box-shadow:0 6px 0 #0E1F24;text-align:center}
+    .hero{background:linear-gradient(180deg,#E7A84E,#D96C2C);color:#fff;margin:-26px -26px 20px;padding:22px;border-bottom:2px solid #274C56;border-radius:22px 22px 0 0}
+    h1{margin:0 0 6px;font-size:22px;font-weight:900}
+    .sub{margin:0;font-size:13.5px;font-weight:700}
+    .code{font-family:ui-monospace,monospace;font-size:22px;font-weight:900;letter-spacing:3px;padding:12px;border-radius:14px;background:#FDF0D2;border:1.5px solid #E7A84E;color:#1B363E;margin:12px 0 18px;user-select:all}
+    .btn{display:block;width:100%;box-sizing:border-box;text-decoration:none;background:#3E8E7E;color:#fff;border:2px solid #274C56;border-radius:16px;padding:14px 16px;font-weight:900;font-size:15px;box-shadow:0 3px 0 #274C56;margin-bottom:10px}
+    .btn.alt{background:#FFFDF8;color:#1B363E}
+    .hint{font-size:12px;color:#4F6F78;line-height:1.5;margin-top:8px}
+  </style>
+  ${buildAutoLaunchScript(deepLink, `duel/${safeCode}`)}
+</head>
+<body>
+  <main class="card">
+    <div class="hero">
+      <h1>Cühela • Canlı Düello</h1>
+      <p class="sub">Eşzamanlı Başlangıç &bull; Canlı Harf Takibi</p>
+    </div>
+    <p>Arkadaşın seni bekliyor! Bağlandığında <strong>3-2-1</strong> geri sayımıyla aynı anda başlayacaksınız.</p>
+    <div class="code">${safeCode}</div>
+    <a class="btn" href="${deepLink}">Canlı Düelloyu Aç ve Başla</a>
+    <a class="btn alt" href="${PLAY_STORE_URL}">Google Play'den İndir</a>
+    ${appStoreButton}
+  </main>
+</body>
+</html>`;
+
+  return new Response(html, {
+    status: 200,
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'public, max-age=120',
+    },
+  });
+}
+
+export function handleAppleAppSiteAssociation(): Response {
+  const payload = {
+    applinks: {
+      apps: [],
+      details: [
+        {
+          appID: '9LZTZ73KP5.com.akarworks.cuhela',
+          paths: ['/d/*', '/c/*'],
+        },
+      ],
+    },
+  };
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    },
+  });
+}
+
+export function handleAssetLinks(): Response {
+  const payload = [
+    {
+      relation: ['delegate_permission/common.handle_all_urls'],
+      target: {
+        namespace: 'android_app',
+        package_name: 'com.akarworks.cuhela',
+      },
+    },
+  ];
+  return new Response(JSON.stringify(payload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
     },
   });
 }

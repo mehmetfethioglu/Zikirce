@@ -13,14 +13,17 @@ class DailyChallengeGenerator {
     DateTime date,
     DictionaryRepository dictionary, {
     int sessionIndex = 0,
+    int? customSeed,
     Set<String> excludeKeys = const <String>{},
     Set<String> preferredKeys = const <String>{},
   }) {
     final daySeed = date.year * 10000 + date.month * 100 + date.day;
-    final seed = sessionIndex <= 0
-        ? (daySeed ^ 0x5EED27)
-        : ((daySeed ^ 0x5EED27 ^ ((sessionIndex + 1) * 0x9E3779B1)) &
-            0x7FFFFFFF);
+    final seed = customSeed != null
+        ? (customSeed & 0x7FFFFFFF)
+        : (sessionIndex <= 0
+            ? (daySeed ^ 0x5EED27)
+            : ((daySeed ^ 0x5EED27 ^ ((sessionIndex + 1) * 0x9E3779B1)) &
+                0x7FFFFFFF));
     final rng = Random(seed);
     final questions = <DailyQuestionItem>[];
 
