@@ -10,6 +10,7 @@ import '../../../../core/widgets/modern_popup_dialog.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../atelier/presentation/screens/atelier_screen.dart';
 import '../../../daily_challenge/presentation/screens/daily_challenge_screen.dart';
+import '../../../daily_challenge/presentation/widgets/challenge_share_sheet.dart';
 import '../../../daily_quote/presentation/screens/daily_single_quote_screen.dart';
 import '../../../monetization/state/monetization_controller.dart';
 import '../../../progress/state/progress_controller.dart';
@@ -256,6 +257,7 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
               onOpenAtelier: () => _openAtelier(context),
               onOpenRituals: () => _openRitualsSheet(context, progress, controller, todayKey),
               onOpenSolvedQuotes: () => _openSolvedQuotes(context, ref, progress),
+              onOpenChallenge: () => showChallengeShareSheet(context),
               onIslandAction: () => _onIslandAction(progress),
               onIslandDismiss: _dismissIsland,
             ),

@@ -76,6 +76,26 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
     _startedAtMs = DateTime.now().millisecondsSinceEpoch;
     _startTickTimer();
     _syncBgm();
+    _ref.listen<(bool, bool, bool)>(
+      progressControllerProvider.select(
+        (s) => (
+          s.progress.soundEnabled,
+          s.progress.musicEnabled,
+          s.progress.voiceNarrationEnabled,
+        ),
+      ),
+      (_, next) {
+        if (!mounted) return;
+        _syncBgm();
+        if (!next.$1 || !next.$3) {
+          unawaited(_voice.stop());
+          if (state.isNarratingClue) {
+            _questionEpoch += 1;
+            state = state.copyWith(isNarratingClue: false);
+          }
+        }
+      },
+    );
     unawaited(_voice.prefetchWords(questions.map((q) => q.target.key)));
     _beginQuestionNarration();
     _ref.read(telemetryServiceProvider).track('daily27_start', {

@@ -21,6 +21,7 @@ class IsometricHomeHud extends StatelessWidget {
     required this.onOpenAtelier,
     required this.onOpenRituals,
     required this.onOpenSolvedQuotes,
+    this.onOpenChallenge,
     required this.onIslandAction,
     required this.onIslandDismiss,
   });
@@ -34,6 +35,7 @@ class IsometricHomeHud extends StatelessWidget {
   final VoidCallback onOpenAtelier;
   final VoidCallback onOpenRituals;
   final VoidCallback onOpenSolvedQuotes;
+  final VoidCallback? onOpenChallenge;
   final VoidCallback onIslandAction;
   final VoidCallback onIslandDismiss;
 
@@ -88,6 +90,15 @@ class IsometricHomeHud extends StatelessWidget {
                 palette: palette,
                 onTap: onOpenAtelier,
               ),
+              if (onOpenChallenge != null) ...[
+                const SizedBox(width: 8),
+                _BottomIconButton(
+                  icon: Icons.sports_kabaddi_rounded,
+                  tooltip: 'Arkadaşına Meydan Oku',
+                  palette: palette,
+                  onTap: onOpenChallenge!,
+                ),
+              ],
               const Spacer(),
             ],
           ),

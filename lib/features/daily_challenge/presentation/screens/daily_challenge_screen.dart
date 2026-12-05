@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../../../core/widgets/session_audio_controls.dart';
 import '../../domain/challenge_invite.dart';
 import '../../state/daily_challenge_controller.dart';
 import '../../state/daily_challenge_state.dart';
@@ -197,6 +198,8 @@ class _ChallengeTopBar extends StatelessWidget {
             children: [
               Text(
                 '27 Harf, 27 Soru',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w900,
@@ -205,6 +208,8 @@ class _ChallengeTopBar extends StatelessWidget {
               ),
               Text(
                 'Oturum #${state.sessionNumber} • Günlük Çark',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -225,6 +230,8 @@ class _ChallengeTopBar extends StatelessWidget {
           icon: Icons.refresh_rounded,
           color: palette.accent,
         ),
+        const SizedBox(width: 5),
+        const SessionAudioButton.keycap(size: 36),
       ],
     );
   }

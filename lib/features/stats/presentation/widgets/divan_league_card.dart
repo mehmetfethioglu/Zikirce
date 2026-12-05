@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../data/models/player_progress.dart';
+import '../../../daily_challenge/presentation/widgets/challenge_share_sheet.dart';
 import '../../../leaderboard/domain/leaderboard_engine.dart';
 import '../../../leaderboard/presentation/widgets/study_group_sheet.dart';
 import '../../../leaderboard/presentation/widgets/weekly_cohort_sheet.dart';
@@ -86,6 +87,15 @@ class DivanLeagueCard extends StatelessWidget {
               onPressed: () => showStudyGroupSheet(context),
               icon: const Icon(Icons.menu_book_rounded, size: 17),
               label: const Text('Özel Ders Halkası / Arkadaş Ligi'),
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () => showChallengeShareSheet(context),
+              icon: const Icon(Icons.sports_kabaddi_rounded, size: 17),
+              label: const Text('Arkadaşına Meydan Oku (Paylaş / Kod Gir)'),
             ),
           ),
         ],

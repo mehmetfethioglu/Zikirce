@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.8.0';
-const int kCurrentBuildNumber = 18;
+const String kCurrentAppVersion = '4.8.1';
+const int kCurrentBuildNumber = 19;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,25 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.8.1',
+      dateLabel: 'Aralık 2026',
+      headline: 'Oturum İçi Anlık Sessize Alma & Kolay Meydan Okuma Paylaşımı',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.volume_off_rounded,
+          title: 'Tek Dokunuşla Oturum Sesi Kapatma',
+          detail:
+              'Tüm aktif oyun modlarının üst çubuğundan tek dokunuşla sesi kapatıp açın; uzun basarak müzik, efekt ve anlatımı ayrı ayarlayın.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.sports_kabaddi_rounded,
+          title: 'Görünür Arkadaşına Meydan Oku Paneli',
+          detail:
+              'Ana Lobi, Profil ve 27 Soru özet ekranlarından meydan okuma kodunuzu kolayca kopyalayıp paylaşın veya gelen kodla düelloya girin.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.8.0',
       dateLabel: 'Aralık 2026',

@@ -52,6 +52,10 @@ class ProgressController extends StateNotifier<ProgressState> {
   final ProgressRepository _progressRepo;
   final SoundService _sound;
   final ReminderNotificationService _reminder;
+  ({bool sound, bool music, bool voice})? _preMuteAudio;
+
+  bool get isAudioMuted =>
+      !state.progress.soundEnabled && !state.progress.musicEnabled;
 
   static ProgressState _commit(ProgressState state, PlayerProgress updated) =>
       state.copyWith(progress: updated);
@@ -198,6 +202,32 @@ class ProgressController extends StateNotifier<ProgressState> {
 
   Future<void> setMusicEnabled(bool enabled) =>
       _saveAndCommit(state.progress.copyWith(musicEnabled: enabled));
+
+  Future<void> toggleMuteAll() async {
+    final p = state.progress;
+    if (p.soundEnabled || p.musicEnabled) {
+      _preMuteAudio = (
+        sound: p.soundEnabled,
+        music: p.musicEnabled,
+        voice: p.voiceNarrationEnabled,
+      );
+      await _saveAndCommit(p.copyWith(soundEnabled: false, musicEnabled: false));
+      return;
+    }
+
+    final prev = _preMuteAudio;
+    _preMuteAudio = null;
+    final restoreSound = prev != null && (prev.sound || prev.music) ? prev.sound : true;
+    final restoreMusic = prev != null && (prev.sound || prev.music) ? prev.music : true;
+    final restoreVoice = prev?.voice ?? p.voiceNarrationEnabled;
+    await _saveAndCommit(
+      p.copyWith(
+        soundEnabled: restoreSound,
+        musicEnabled: restoreMusic,
+        voiceNarrationEnabled: restoreVoice,
+      ),
+    );
+  }
 
   Future<void> setHapticsEnabled(bool enabled) =>
       _saveAndCommit(state.progress.copyWith(hapticsEnabled: enabled));

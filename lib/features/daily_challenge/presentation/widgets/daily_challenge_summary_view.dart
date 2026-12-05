@@ -61,6 +61,15 @@ class DailyChallengeSummaryView extends ConsumerWidget {
                 streakDays: progress.streakDays,
                 onShare: () => _shareResult(state),
               ),
+              const SizedBox(height: 10),
+              TactileGameButton(
+                expanded: true,
+                compact: true,
+                color: palette.coral,
+                icon: Icons.share_rounded,
+                label: 'Arkadaşına Meydan Oku • Paylaş',
+                onPressed: () => _shareResult(state),
+              ),
               const SizedBox(height: 12),
               DailyLeaderboardCard(
                 dateKey: state.dateKey,

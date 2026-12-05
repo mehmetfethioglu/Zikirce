@@ -64,9 +64,11 @@ class _LeaderboardLoadingBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text(
-            'Bugünkü sıralama yükleniyor...',
-            style: TextStyle(fontSize: 12.5, color: palette.inkMuted),
+          Expanded(
+            child: Text(
+              'Bugünkü sıralama yükleniyor...',
+              style: TextStyle(fontSize: 12.5, color: palette.inkMuted),
+            ),
           ),
         ],
       ),

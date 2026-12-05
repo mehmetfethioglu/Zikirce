@@ -92,6 +92,7 @@ class GameKeycapButton extends StatefulWidget {
   const GameKeycapButton({
     super.key,
     required this.onPressed,
+    this.onLongPress,
     required this.icon,
     this.label,
     this.tooltip,
@@ -101,6 +102,7 @@ class GameKeycapButton extends StatefulWidget {
   });
 
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
   final IconData icon;
   final String? label;
   final String? tooltip;
@@ -134,6 +136,12 @@ class _GameKeycapButtonState extends State<GameKeycapButton> {
             }
           : null,
       onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+      onLongPress: enabled && widget.onLongPress != null
+          ? () {
+              setState(() => _pressed = false);
+              widget.onLongPress?.call();
+            }
+          : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 65),
         height: widget.size,

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/session_audio_controls.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import 'session_power_orb.dart';
 
@@ -44,8 +45,9 @@ class HuntHudBar extends StatelessWidget {
           onPressed: onExit,
           icon: Icons.arrow_back_rounded,
           tooltip: 'Oturumdan çık',
+          size: 36,
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
         Expanded(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -56,7 +58,7 @@ class HuntHudBar extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: const TextStyle(
-                  fontSize: 16.5,
+                  fontSize: 16,
                   fontWeight: FontWeight.w900,
                   color: Color(0xFFFFFDF8),
                   shadows: [
@@ -69,37 +71,43 @@ class HuntHudBar extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 1),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    '$foundCount / $totalCount kelime',
-                    style: const TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w800,
-                      color: Color(0xFFF6E2B3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      '$foundCount / $totalCount kelime',
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: Color(0xFFF6E2B3),
+                      ),
                     ),
-                  ),
-                  if (hasCombo) ...[
-                    const SizedBox(width: 6),
-                    _ComboFlameBadge(comboCount: comboCount),
+                    if (hasCombo) ...[
+                      const SizedBox(width: 6),
+                      _ComboFlameBadge(comboCount: comboCount),
+                    ],
                   ],
-                ],
+                ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 5),
         _TimerGlassPill(
           label: isUnlimitedTime ? '∞ Süresiz' : '$mins:$secs',
           isUrgent: !isUnlimitedTime && isUrgent,
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 5),
+        const SessionAudioButton.arenaOrb(size: 36),
+        const SizedBox(width: 5),
         SessionHeaderOrb(
           onPressed: onTogglePause,
           icon: isPaused ? Icons.play_arrow_rounded : Icons.pause_rounded,
           tooltip: isPaused ? 'Devam et' : 'Duraklat',
+          size: 36,
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/widgets/session_audio_controls.dart';
 import '../../state/session_controller.dart';
 import '../../state/session_state.dart';
 import 'quote_guess_cards.dart';
@@ -127,6 +128,8 @@ class _GuessHeader extends StatelessWidget {
             ),
           ),
           _QuoteStepDots(total: totalQuotes, current: qIdx),
+          const SizedBox(width: 8),
+          const SessionAudioButton.arenaOrb(size: 38),
         ],
       ),
     );

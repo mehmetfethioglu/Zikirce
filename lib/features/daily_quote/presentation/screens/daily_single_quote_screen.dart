@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/utils/turkish_text.dart';
+import '../../../../core/widgets/session_audio_controls.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../leaderboard/domain/irfan_score_policy.dart';
 import '../../../progress/state/progress_controller.dart';
@@ -286,6 +287,8 @@ class _DailyQuoteTopBar extends StatelessWidget {
               ],
             ),
           ),
+          const SizedBox(width: 8),
+          const SessionAudioButton.arenaOrb(size: 38),
         ],
       ),
     );

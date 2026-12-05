@@ -201,13 +201,17 @@ class SessionHeaderOrb extends StatefulWidget {
   const SessionHeaderOrb({
     super.key,
     required this.onPressed,
+    this.onLongPress,
     required this.icon,
+    this.iconColor,
     this.tooltip,
     this.size = 40,
   });
 
   final VoidCallback? onPressed;
+  final VoidCallback? onLongPress;
   final IconData icon;
+  final Color? iconColor;
   final String? tooltip;
   final double size;
 
@@ -234,6 +238,12 @@ class _SessionHeaderOrbState extends State<SessionHeaderOrb> {
             }
           : null,
       onTapCancel: enabled ? () => setState(() => _pressed = false) : null,
+      onLongPress: enabled && widget.onLongPress != null
+          ? () {
+              setState(() => _pressed = false);
+              widget.onLongPress?.call();
+            }
+          : null,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 65),
         width: widget.size,
@@ -262,7 +272,11 @@ class _SessionHeaderOrbState extends State<SessionHeaderOrb> {
             ),
           ],
         ),
-        child: Icon(widget.icon, size: 20, color: Colors.white),
+        child: Icon(
+          widget.icon,
+          size: 20,
+          color: widget.iconColor ?? Colors.white,
+        ),
       ),
     );
 

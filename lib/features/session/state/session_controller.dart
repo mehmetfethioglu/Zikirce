@@ -77,6 +77,22 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     _startedAtMs = DateTime.now().millisecondsSinceEpoch;
     _startTimer();
     _syncBgm();
+    _ref.listen<(bool, bool, bool)>(
+      progressControllerProvider.select(
+        (s) => (
+          s.progress.soundEnabled,
+          s.progress.musicEnabled,
+          s.progress.voiceNarrationEnabled,
+        ),
+      ),
+      (_, next) {
+        if (!mounted) return;
+        _syncBgm();
+        if (!next.$1 || !next.$3) {
+          unawaited(_voice.stop());
+        }
+      },
+    );
     unawaited(_voice.prefetchWords(session.boardLevel.words.map((w) => w.word)));
     if (_voiceAutoOn && state.spotlightWordKey != null) {
       unawaited(_voice.playClip(state.spotlightWordKey!, VoiceClipKind.meaning));
