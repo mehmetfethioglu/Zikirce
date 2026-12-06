@@ -47,6 +47,7 @@ final sessionControllerProvider = StateNotifierProvider.autoDispose
       soundService: sound, voiceService: voice, enableTicker: true,
       sessionKey: args.sessionKey, isPlusActive: isPlus,
       difficultyBonusSeconds: SessionDifficultyPolicy.onboardingBonusSeconds(doneCount),
+      runnerBonusSeconds: args.runnerBonusSeconds,
     );
   },
 );
@@ -63,6 +64,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     this.sessionKey,
     this.isPlusActive = false,
     int difficultyBonusSeconds = 0,
+    int runnerBonusSeconds = 0,
   })  : _ref = parentRef,
         _dict = dictionary,
         _sound = soundService,
@@ -71,7 +73,9 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
         super(
           SessionQuizBuilder.buildInitialState(
             session,
-            extraSeconds: (isPlusActive ? 30 : 0) + difficultyBonusSeconds,
+            extraSeconds:
+                (isPlusActive ? 30 : 0) + difficultyBonusSeconds + runnerBonusSeconds,
+            appliedRunnerBonusSeconds: runnerBonusSeconds,
           ),
         ) {
     _startedAtMs = DateTime.now().millisecondsSinceEpoch;
@@ -448,7 +452,9 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
       earnedCoins: outcome.earnedCoins,
       earnedStars: outcome.earnedStars,
       earnedIrfanPoints: outcome.earnedIrfanPoints,
+      earnedRunTimeSeconds: outcome.earnedRunTimeSeconds,
       isCompleted: true,
+      rankChange: outcome.rankChange,
     );
   }
 }

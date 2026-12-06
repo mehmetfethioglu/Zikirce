@@ -11,7 +11,7 @@ import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/features/lobby/presentation/screens/home_lobby_screen.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
-import 'package:lugat/features/lobby/presentation/widgets/isometric_journey_world.dart';
+import 'package:lugat/features/runner/presentation/runner_lobby_world.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -210,25 +210,18 @@ Future<void> _pumpLobbyAtSize(
 
 void main() {
   testWidgets(
-    '3D Isometric Home has zero map text clutter, opens Dynamic Island on dome tap, walks character into El-Ezher Medresesi, opens MedreseSessionsScreen & launches SessionScreen',
+    'Runner Home displays RunnerLobbyWorld, opens Medreses directory into El-Ezher Medresesi, opens MedreseSessionsScreen & launches SessionScreen',
     (tester) async {
       await _pumpLobbyAtSize(tester, size: const Size(390, 844));
 
-      expect(find.byType(IsometricJourneyWorld), findsOneWidget);
-      expect(find.text('Karaviyyin Medresesi'), findsNothing);
-      expect(find.text('El-Ezher Medresesi'), findsNothing);
-      expect(find.text('27 SORU'), findsNothing);
-      expect(find.text('Sandık'), findsNothing);
+      expect(find.byType(RunnerLobbyWorld), findsOneWidget);
+      expect(find.byKey(const Key('runner_start_button')), findsOneWidget);
 
-      // Tap 2nd Harran dome -> Dynamic Island displays El-Ezher Medresesi info
-      await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d2')));
+      await tester.tap(find.byTooltip('Medreseler'));
       await tester.pumpAndSettle();
 
-      expect(find.text('El-Ezher Medresesi'), findsOneWidget);
-      expect(find.text('Gir'), findsOneWidget);
-
-      // Tap Dynamic Island action -> character walks with follow camera -> opens MedreseSessionsScreen
-      await tester.tap(find.byKey(const Key('island_action_button')));
+      expect(find.text('Medrese Menzilleri (23 Eser)'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('medrese_dir_rn_mektubat')));
       await tester.pumpAndSettle();
 
       expect(find.byType(MedreseSessionsScreen), findsOneWidget);
@@ -236,7 +229,6 @@ void main() {
       expect(find.text('Oturum #1 Başlat (4 Vecize)'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Launch SessionScreen directly from inside the Medrese
       await tester.tap(find.text('Oturum #1 Başlat (4 Vecize)'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 350));
@@ -250,16 +242,13 @@ void main() {
     (tester) async {
       await _pumpLobbyAtSize(tester, size: const Size(360, 640));
 
-      await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d4')));
+      await tester.tap(find.byTooltip('Medreseler'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const Key('medrese_dir_rn_sualar')));
       await tester.pumpAndSettle();
 
       expect(find.text('Yağıbasan Medresesi'), findsOneWidget);
-      expect(find.text('Kilidi Aç'), findsOneWidget);
-
-      await tester.tap(find.byKey(const Key('island_action_button')));
-      await tester.pumpAndSettle();
-
-      expect(find.text('Yağıbasan Medresesi'), findsNWidgets(2));
       expect(find.text('100 Akçe ile Medreseyi Aç'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

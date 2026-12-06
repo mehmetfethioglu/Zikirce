@@ -171,6 +171,7 @@ class MedreseSessionLaunchDock extends StatelessWidget {
     required this.spec,
     required this.currentNode,
     required this.quoteCount,
+    this.runnerBonusSeconds = 0,
     required this.onQuoteCountChanged,
     required this.onStart,
   });
@@ -178,6 +179,7 @@ class MedreseSessionLaunchDock extends StatelessWidget {
   final MedreseSpec spec;
   final MedreseSessionNodeData currentNode;
   final int quoteCount;
+  final int runnerBonusSeconds;
   final ValueChanged<int> onQuoteCountChanged;
   final VoidCallback onStart;
 
@@ -203,6 +205,25 @@ class MedreseSessionLaunchDock extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          if (runnerBonusSeconds > 0) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: TownTwilightPalette.gold.withValues(alpha: 0.18),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: TownTwilightPalette.gold.withValues(alpha: 0.5)),
+              ),
+              child: Text(
+                '+$runnerBonusSeconds sn Koşu Oturum Bonusu Hazır',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: TownTwilightPalette.goldSoft,
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+          ],
           Row(
             children: [
               Expanded(

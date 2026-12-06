@@ -1,19 +1,26 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
+import '../../../../data/models/cloud_models.dart';
 import '../../../../data/models/daily_challenge_models.dart';
+import '../../../leaderboard/domain/rank_change_tracker.dart';
+import '../../../leaderboard/presentation/widgets/rank_up_popup_dialog.dart';
 import '../../../progress/state/progress_controller.dart';
 import '../../domain/challenge_invite.dart';
 import '../../domain/duel_models.dart';
 import '../../state/daily_challenge_state.dart';
+import '../screens/live_duel_screen.dart';
 import 'alphabet_wheel_widget.dart';
 import 'daily_leaderboard_card.dart';
 import 'live_opponent_banner.dart';
 
-class DailyChallengeSummaryView extends ConsumerWidget {
+class DailyChallengeSummaryView extends ConsumerStatefulWidget {
   const DailyChallengeSummaryView({
     super.key,
     required this.state,
@@ -32,9 +39,68 @@ class DailyChallengeSummaryView extends ConsumerWidget {
   final String? myPlayerId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DailyChallengeSummaryView> createState() =>
+      _DailyChallengeSummaryViewState();
+}
+
+class _DailyChallengeSummaryViewState
+    extends ConsumerState<DailyChallengeSummaryView> {
+  Timer? _popupTimer;
+  bool _rankChecked = false;
+
+  ({String dateKey, int score, int elapsedMs}) get _leaderboardArgs => (
+        dateKey: widget.state.dateKey,
+        score: widget.state.todayTotalPoints > 0
+            ? widget.state.todayTotalPoints
+            : widget.state.earnedPoints,
+        elapsedMs: widget.state.elapsedMs,
+      );
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final existing = ref.read(dailyLeaderboardProvider(_leaderboardArgs)).valueOrNull;
+      if (existing != null) {
+        unawaited(_maybeShowRankUp(existing));
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _popupTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _maybeShowRankUp(DailyLeaderboardSummary? summary) async {
+    if (_rankChecked || summary == null) return;
+    _rankChecked = true;
+    final event = await ref
+        .read(rankChangeTrackerProvider)
+        .recordAndDetectChange(summary);
+    if (!mounted || event == null) return;
+    _popupTimer?.cancel();
+    _popupTimer = Timer(const Duration(milliseconds: 350), () {
+      if (!mounted) return;
+      unawaited(showRankUpPopup(context, event: event));
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.state;
     final palette = context.palette;
     final progress = ref.watch(progressControllerProvider.select((s) => s.progress));
+    final lbArgs = _leaderboardArgs;
+    ref.listen<AsyncValue<DailyLeaderboardSummary?>>(
+      dailyLeaderboardProvider(lbArgs),
+      (_, next) => next.whenData((summary) {
+        unawaited(_maybeShowRankUp(summary));
+      }),
+    );
+
     final missed = <(int, DailyQuestionItem)>[
       for (var i = 0; i < state.questions.length; i++)
         if (state.statuses[i] != LetterNodeStatus.correct) (i, state.questions[i]),
@@ -54,17 +120,17 @@ class DailyChallengeSummaryView extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              if (liveDuelSnapshot != null) ...[
+              if (widget.liveDuelSnapshot != null) ...[
                 LiveDuelResultBanner(
-                  snapshot: liveDuelSnapshot!,
-                  myPlayerId: myPlayerId ?? '',
+                  snapshot: widget.liveDuelSnapshot!,
+                  myPlayerId: widget.myPlayerId ?? '',
                   myEarnedPoints: state.earnedPoints,
                 ),
                 const SizedBox(height: 12),
-              ] else if (invite?.targetScore != null) ...[
+              ] else if (widget.invite?.targetScore != null) ...[
                 _ChallengeComparisonBanner(
                   earnedPoints: state.earnedPoints,
-                  targetScore: invite!.targetScore!,
+                  targetScore: widget.invite!.targetScore!,
                 ),
                 const SizedBox(height: 12),
               ],
@@ -83,13 +149,26 @@ class DailyChallengeSummaryView extends ConsumerWidget {
                 label: 'Arkadaşına Meydan Oku • Paylaş',
                 onPressed: () => _shareResult(state),
               ),
+              if (widget.liveDuelSnapshot == null) ...[
+                const SizedBox(height: 8),
+                TactileGameButton(
+                  expanded: true,
+                  compact: true,
+                  color: palette.accent,
+                  icon: Icons.bolt_rounded,
+                  label: 'Canlı 1v1 Düello Kur (1 Dk Link)',
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const LiveDuelScreen.host(autoShare: true),
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 12),
               DailyLeaderboardCard(
-                dateKey: state.dateKey,
-                score: state.todayTotalPoints > 0
-                    ? state.todayTotalPoints
-                    : state.earnedPoints,
-                elapsedMs: state.elapsedMs,
+                dateKey: lbArgs.dateKey,
+                score: lbArgs.score,
+                elapsedMs: lbArgs.elapsedMs,
               ),
               const SizedBox(height: 18),
               Text(
@@ -114,7 +193,7 @@ class DailyChallengeSummaryView extends ConsumerWidget {
             ],
           ),
         ),
-        _SummaryFooterBar(onReplay: onReplay, onDone: onDone),
+        _SummaryFooterBar(onReplay: widget.onReplay, onDone: widget.onDone),
       ],
     );
   }

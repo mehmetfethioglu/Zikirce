@@ -6,9 +6,9 @@ import 'package:lugat/app.dart';
 import 'package:lugat/core/providers/core_providers.dart';
 import 'package:lugat/features/lobby/presentation/screens/home_lobby_screen.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
-import 'package:lugat/features/lobby/world_25d/town_loot_controller.dart';
 import 'package:lugat/features/progress/state/progress_controller.dart';
 import 'package:lugat/features/release_notes/domain/release_notes_catalog.dart';
+import 'package:lugat/features/runner/domain/runner_economy_controller.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
 import 'package:lugat/features/stats/presentation/screens/stats_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -33,19 +33,6 @@ Future<void> _waitForFinder(
     await Future<void>.delayed(const Duration(milliseconds: 40));
   }
   expect(finder, findsWidgets);
-}
-
-Future<void> _waitUntilGone(
-  WidgetTester tester,
-  Finder finder, {
-  Duration timeout = const Duration(seconds: 20),
-}) async {
-  final deadline = DateTime.now().add(timeout);
-  while (DateTime.now().isBefore(deadline)) {
-    await tester.pump(const Duration(milliseconds: 50));
-    if (finder.evaluate().isEmpty) return;
-    await Future<void>.delayed(const Duration(milliseconds: 40));
-  }
 }
 
 void main() {
@@ -79,11 +66,12 @@ void main() {
       ),
     );
 
-    await container.read(townLootControllerProvider.notifier).spawnSessionHarvest(
-          packId: 'rn_mesnevi',
-          earnedCoins: 48,
-          earnedIrfanPoints: 60,
-          packs: container.read(levelRepositoryProvider).packs,
+    await container
+        .read(runnerEconomyControllerProvider.notifier)
+        .recordRunResult(
+          distanceMeters: 240,
+          coinsCollected: 12,
+          remainingRunSeconds: 24,
         );
 
     await tester.pumpWidget(
@@ -93,33 +81,31 @@ void main() {
       ),
     );
 
-    debugPrint('DEMO: Scene 1 - 2.5D Yol A Twilight Lobby & Bereket Hasadı');
+    debugPrint('DEMO: Scene 1 - Runner Twilight Lobby & Idle Gate');
     await _waitForFinder(tester, find.byType(HomeLobbyScreen));
-    await _waitForFinder(tester, find.byKey(const Key('lobby_harvest_pill')));
+    await _waitForFinder(tester, find.byKey(const Key('runner_start_button')));
+    await _holdVideo(tester, const Duration(milliseconds: 2500));
+
+    debugPrint('DEMO: Scene 2 - Temple Run Sprint & Gold Collection');
+    await tester.tap(find.byKey(const Key('runner_start_button')));
     await _holdVideo(tester, const Duration(milliseconds: 3500));
 
-    debugPrint('DEMO: Scene 2 - Bereket Hasadı Magnetic Sweep');
-    await tester.tap(find.byKey(const Key('lobby_harvest_pill')));
-    await _waitUntilGone(tester, find.byKey(const Key('lobby_harvest_pill')));
-    await _holdVideo(tester, const Duration(milliseconds: 2200));
-
-    debugPrint('DEMO: Scene 3 - Locked Medrese & Yol A Unlock Sheet');
-    await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d4')));
-    await _waitForFinder(tester, find.byKey(const Key('island_action_button')));
-    await _holdVideo(tester, const Duration(milliseconds: 1200));
-    await tester.tap(find.byKey(const Key('island_action_button')));
+    debugPrint('DEMO: Scene 3 - Open Medrese Directory & Unlock Sheet');
+    await tester.tap(find.byTooltip('Medreseler'));
+    await _waitForFinder(tester, find.byKey(const Key('medrese_dir_rn_sualar')));
+    await _holdVideo(tester, const Duration(milliseconds: 1000));
+    await tester.tap(find.byKey(const Key('medrese_dir_rn_sualar')));
     await _waitForFinder(tester, find.textContaining('Akçe ile Medreseyi Aç'));
-    await _holdVideo(tester, const Duration(milliseconds: 2200));
+    await _holdVideo(tester, const Duration(milliseconds: 2000));
     await tester.tap(find.byIcon(Icons.close_rounded).last);
     await _holdVideo(tester, const Duration(milliseconds: 900));
 
-    debugPrint('DEMO: Scene 4 - Walk into El-Ezher Medresesi');
-    await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d2')));
-    await _waitForFinder(tester, find.byKey(const Key('island_action_button')));
-    await _holdVideo(tester, const Duration(milliseconds: 1000));
-    await tester.tap(find.byKey(const Key('island_action_button')));
+    debugPrint('DEMO: Scene 4 - Enter El-Ezher Medresesi');
+    await tester.tap(find.byTooltip('Medreseler'));
+    await _waitForFinder(tester, find.byKey(const Key('medrese_dir_rn_mektubat')));
+    await tester.tap(find.byKey(const Key('medrese_dir_rn_mektubat')));
     await _waitForFinder(tester, find.byType(MedreseSessionsScreen));
-    await _holdVideo(tester, const Duration(milliseconds: 4000));
+    await _holdVideo(tester, const Duration(milliseconds: 3500));
 
     debugPrint('DEMO: Scene 5 - Kelime Avı Session Arena');
     final startBtn = find.textContaining('Başlat').first;

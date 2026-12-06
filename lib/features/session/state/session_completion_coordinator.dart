@@ -6,8 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/utils/turkish_text.dart';
 import '../../leaderboard/domain/irfan_score_policy.dart';
-import '../../lobby/world_25d/town_loot_controller.dart';
+import '../../leaderboard/domain/rank_change_tracker.dart';
 import '../../progress/state/progress_controller.dart';
+import '../../runner/domain/runner_economy_controller.dart';
 import 'session_quiz_builder.dart';
 import 'session_state.dart';
 
@@ -17,11 +18,15 @@ class SessionCompletionOutcome {
     required this.earnedCoins,
     required this.earnedStars,
     required this.earnedIrfanPoints,
+    this.earnedRunTimeSeconds = 0,
+    this.rankChange,
   });
 
   final int earnedCoins;
   final int earnedStars;
   final int earnedIrfanPoints;
+  final int earnedRunTimeSeconds;
+  final RankChangeEvent? rankChange;
 }
 
 /// Strangler Fig ayrıştırması: Oturum sonu ödül, İrfan Puanı, bulut ve değerlendirme
@@ -68,22 +73,31 @@ abstract final class SessionCompletionCoordinator {
         .read(dailySessionLedgerProvider)
         .addBonusPoints(dateKey: todayKey, points: irfanPoints);
 
-    unawaited(
-      ref.read(townLootControllerProvider.notifier).spawnSessionHarvest(
-            packId: state.session.pack.id,
-            earnedCoins: earnedCoins,
-            earnedIrfanPoints: irfanPoints,
-            packs: ref.read(levelRepositoryProvider).packs,
-          ),
-    );
+    final earnedRunTimeSeconds = await ref
+        .read(runnerEconomyControllerProvider.notifier)
+        .grantRunTimeFromSession(
+          foundWords: state.foundWords.length,
+          correctGuesses: state.totalCorrectGuesses,
+          stars: stars,
+          bestCombo: state.sessionBestCombo,
+        );
 
-    unawaited(
-      ref.read(cloudSyncServiceProvider).submitAndFetchDailyLeaderboard(
+    RankChangeEvent? rankChange;
+    try {
+      final summary = await ref
+          .read(cloudSyncServiceProvider)
+          .submitAndFetchDailyLeaderboard(
             dateKey: todayKey,
             score: ledgerResult.todayPoints,
             elapsedMs: elapsedMs.clamp(0, 3600000),
-          ),
-    );
+          )
+          .timeout(const Duration(milliseconds: 2500));
+      rankChange = await ref
+          .read(rankChangeTrackerProvider)
+          .recordAndDetectChange(summary);
+    } catch (_) {
+      // Offline or timeout — never block session summary.
+    }
 
     ref.read(telemetryServiceProvider).track('session_complete', {
       'packId': state.session.pack.id,
@@ -104,6 +118,8 @@ abstract final class SessionCompletionCoordinator {
       earnedCoins: earnedCoins,
       earnedStars: stars,
       earnedIrfanPoints: irfanPoints,
+      earnedRunTimeSeconds: earnedRunTimeSeconds,
+      rankChange: rankChange,
     );
   }
 }

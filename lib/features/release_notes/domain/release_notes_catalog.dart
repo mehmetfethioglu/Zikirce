@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.8.1';
-const int kCurrentBuildNumber = 19;
+const String kCurrentAppVersion = '4.9.0';
+const int kCurrentBuildNumber = 20;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,31 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.9.0',
+      dateLabel: 'Aralık 2026',
+      headline: 'Gerçek 3B Koşu Arenası, Canlı 1v1 Düello & Sıralama Kutlaması',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.directions_run_rounded,
+          title: 'Gerçek Zamanlı 3B Koşu & 5 Cehalet Yırtıcısı',
+          detail:
+              'Halil artık Selçuklu kemerli taş köprüde altın toplayarak oturum süresi kazanıyor; süren bitmeye yakın kubbeli Medrese Kapısı’na sığın!',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.groups_rounded,
+          title: 'Canlı 1v1 Düello Bekleme Odası & Markalı Davet',
+          detail:
+              'Arkadaşına meydan okuduğunda ikiniz de hazır olunca eşzamanlı yarışın ve rakibin canlı ilerlemesini izleyin.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.emoji_events_rounded,
+          title: 'Sıralama Yükselişi Kutlama Penceresi',
+          detail:
+              'Liderlik tablosunda veya Divan Ligi’nde basamak atladığınızda özel animasyonlu tebrik kartı sizi karşılar.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.8.1',
       dateLabel: 'Aralık 2026',

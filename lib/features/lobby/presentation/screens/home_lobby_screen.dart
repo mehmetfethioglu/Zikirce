@@ -19,15 +19,14 @@ import '../../../puzzle/presentation/widgets/daily_quests_sheet.dart';
 import '../../../puzzle/state/daily_quest_model.dart';
 import '../../../release_notes/domain/release_notes_catalog.dart';
 import '../../../release_notes/presentation/widgets/release_notes_sheet.dart';
+import '../../../runner/presentation/medrese_directory_sheet.dart';
+import '../../../runner/presentation/runner_lobby_world.dart';
 import '../../../stats/presentation/screens/stats_screen.dart';
 import '../../../stats/presentation/widgets/solved_quotes_sheet.dart';
+import '../../domain/medrese_catalog.dart';
 import '../../world_25d/lobby_island_state.dart';
-import '../../world_25d/town_loot_controller.dart';
-import '../../world_25d/town_loot_models.dart';
-import '../../world_25d/town_map_data.dart';
 import '../widgets/daily_rituals_strip.dart';
 import '../widgets/isometric_home_hud.dart';
-import '../widgets/isometric_journey_world.dart';
 import '../widgets/medrese_callout_and_unlock.dart';
 import 'medrese_sessions_screen.dart';
 
@@ -57,37 +56,34 @@ class _HomeLobbyScreenState extends ConsumerState<HomeLobbyScreen> {
     if (state.isLoading && !state.isInitialized) {
       return const Center(child: CircularProgressIndicator());
     }
-    return _IsometricLobbyView(state: state);
+    return _RunnerLobbyHost(state: state);
   }
 }
 
-class _IsometricLobbyView extends ConsumerStatefulWidget {
-  const _IsometricLobbyView({required this.state});
+class _RunnerLobbyHost extends ConsumerStatefulWidget {
+  const _RunnerLobbyHost({required this.state});
 
   final ProgressState state;
 
   @override
-  ConsumerState<_IsometricLobbyView> createState() => _IsometricLobbyViewState();
+  ConsumerState<_RunnerLobbyHost> createState() => _RunnerLobbyHostState();
 }
 
-class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
-  late final TownWorldController _worldController;
+class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
   LobbyIslandState _islandState = const LobbyIslandState.stats();
   Timer? _noticeTimer;
   bool _checkedReleaseNotes = false;
-  int _sessionHarvestCoins = 0;
-  int _sessionHarvestIrfan = 0;
+  bool _isRunActive = false;
 
   @override
   void initState() {
     super.initState();
-    _worldController = TownWorldController();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final nick = ref.read(playerNicknameProvider);
       _showNotice(
         'Hoş geldin, $nick!',
-        subtitle: 'Halil seni karşılıyor • Bir kubbeye dokun',
+        subtitle: 'Koşuya çık, altınları kap, Medreseye sığın',
       );
       ref.read(telemetryServiceProvider).track('app_open');
       _maybeShowReleaseNotes();
@@ -95,7 +91,7 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
   }
 
   @override
-  void didUpdateWidget(covariant _IsometricLobbyView oldWidget) {
+  void didUpdateWidget(covariant _RunnerLobbyHost oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!_checkedReleaseNotes && widget.state.isInitialized) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -121,7 +117,6 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
   @override
   void dispose() {
     _noticeTimer?.cancel();
-    _worldController.dispose();
     super.dispose();
   }
 
@@ -145,72 +140,6 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
     });
   }
 
-  void _onLandmarkTap(TownLandmarkTap tap, PlayerProgress progress, String todayKey) {
-    _noticeTimer?.cancel();
-    final levelRepo = ref.read(levelRepositoryProvider);
-    setState(() {
-      _islandState = buildLandmarkIslandState(
-        tap: tap,
-        progress: progress,
-        todayKey: todayKey,
-        levelsForPack: levelRepo.levelsInPack,
-      );
-    });
-  }
-
-  void _onIslandAction(PlayerProgress progress) {
-    if (_islandState.mode != LobbyIslandMode.landmark) return;
-    final anchorId = _islandState.anchorId;
-    if (anchorId == null) return;
-
-    if (_islandState.isLocked && _islandState.pack != null && _islandState.spec != null) {
-      final pack = _islandState.pack!;
-      final spec = _islandState.spec!;
-      final controller = ref.read(progressControllerProvider.notifier);
-      final levelRepo = ref.read(levelRepositoryProvider);
-      showLockedMedreseSheet(
-        context: context,
-        pack: pack,
-        spec: spec,
-        playerCoins: progress.coins,
-        quoteCount: levelRepo.levelsInPack(pack.id).length,
-        onPurchase: () async {
-          final ok = await controller.purchasePack(pack.id);
-          if (ok && mounted) _dismissIsland();
-          return ok;
-        },
-        onOpenAtelier: () => _openAtelier(context),
-      );
-      return;
-    }
-
-    _worldController.walkToAnchor(anchorId);
-  }
-
-  Future<TownLootCollectionResult> _handleHarvestCheck(Offset halilNorm) async {
-    final res = await ref
-        .read(townLootControllerProvider.notifier)
-        .collectNearby(halilNorm: halilNorm);
-    if (!mounted || res.isEmpty) return res;
-    _sessionHarvestCoins += res.totalCoins;
-    _sessionHarvestIrfan += res.totalIrfan;
-    final remaining = ref.read(townLootControllerProvider).drops;
-    if (remaining.isEmpty) {
-      final coins = _sessionHarvestCoins;
-      final irfan = _sessionHarvestIrfan;
-      _sessionHarvestCoins = 0;
-      _sessionHarvestIrfan = 0;
-      final parts = <String>[
-        if (coins > 0) '+$coins Akçe',
-        if (irfan > 0) '+$irfan İrfan',
-      ];
-      if (parts.isNotEmpty) {
-        _showNotice('Bereket Hasadı Toplandı!', subtitle: parts.join(' • '));
-      }
-    }
-    return res;
-  }
-
   @override
   Widget build(BuildContext context) {
     final nickname = ref.watch(playerNicknameProvider);
@@ -222,66 +151,28 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
       monetizationControllerProvider.select((s) => s.entitlement.isPlusActive),
     );
     final todayKey = TurkishText.dateKey(DateTime.now());
-    final daily27Done = progress.completedDailyDates.contains(todayKey);
-    final lootDrops = ref.watch(townLootControllerProvider.select((s) => s.drops));
-    final anchorProg = computeMedreseAnchorProgress(
-      mapData: TownMapData.fallback,
-      packs: packs,
-      progress: progress,
-      levelsForPack: levelRepo.levelsInPack,
-    );
+
+    if (packs.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final activeIdx = packs.indexWhere((p) => p.id == progress.selectedPackId);
+    final packIndex = activeIdx >= 0 ? activeIdx : 0;
+    final activePack = packs[packIndex];
+    final activeSpec = MedreseCatalog.forPack(activePack, index: packIndex);
 
     return Stack(
       children: [
         Positioned.fill(
-          child: packs.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : IsometricJourneyWorld(
-                  packs: packs,
-                  progress: progress,
-                  nickname: nickname,
-                  worldController: _worldController,
-                  selectedAnchorId: _islandState.anchorId,
-                  daily27Completed: daily27Done,
-                  isPlusActive: isPlusActive,
-                  progressedAnchorIds: anchorProg.progressedIds,
-                  completedAnchorIds: anchorProg.completedIds,
-                  activePackAnchorId: anchorProg.activePackAnchorId,
-                  lootDrops: lootDrops,
-                  onCheckHarvestAt: _handleHarvestCheck,
-                  onSelectPack: (packId) =>
-                      controller.selectPack(packId, bypassLock: isPlusActive),
-                  onEnterMedrese: (pack) => _enterMedrese(context, pack.id),
-                  onEnterDaily27: () => _enterDaily27(context),
-                  onLandmarkTap: (tap) => _onLandmarkTap(tap, progress, todayKey),
-                  onWalkStarted: (title) {
-                    _noticeTimer?.cancel();
-                    setState(() {
-                      _islandState = LobbyIslandState.walking(
-                        anchorId: _islandState.anchorId ?? '',
-                        kind: _islandState.kind ?? TownLandmarkKind.medrese,
-                        title: title,
-                      );
-                    });
-                  },
-                  onWalkEnded: ({arrivalNotice}) {
-                    if (arrivalNotice != null) {
-                      _showNotice(arrivalNotice);
-                    } else {
-                      _dismissIsland();
-                    }
-                  },
-                  onClearSelection: _dismissIsland,
-                  onLockedMedreseTap: (pack, spec) => showLockedMedreseSheet(
-                    context: context,
-                    pack: pack,
-                    spec: spec,
-                    playerCoins: progress.coins,
-                    quoteCount: levelRepo.levelsInPack(pack.id).length,
-                    onPurchase: () => controller.purchasePack(pack.id),
-                    onOpenAtelier: () => _openAtelier(context),
-                  ),
-                ),
+          child: RunnerLobbyWorld(
+            activeSpec: activeSpec,
+            onEnterMedrese: () => _enterMedrese(context, activePack.id),
+            onEnterDaily27: () => _enterDaily27(context),
+            onRunActiveChanged: (active) {
+              if (!mounted) return;
+              if (active) _dismissIsland();
+              setState(() => _isRunActive = active);
+            },
+          ),
         ),
         Positioned.fill(
           child: SafeArea(
@@ -290,6 +181,7 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
               progress: progress,
               todayKey: todayKey,
               islandState: _islandState,
+              showBottomActions: !_isRunActive,
               onAvatarTap: () => Navigator.of(context).push(
                 MaterialPageRoute<void>(builder: (_) => const StatsScreen()),
               ),
@@ -297,13 +189,32 @@ class _IsometricLobbyViewState extends ConsumerState<_IsometricLobbyView> {
               onOpenAtelier: () => _openAtelier(context),
               onOpenRituals: () => _openRitualsSheet(context, progress, controller, todayKey),
               onOpenSolvedQuotes: () => _openSolvedQuotes(context, ref, progress),
+              onOpenMedreses: () => showMedreseDirectorySheet(
+                context: context,
+                packs: packs,
+                progress: progress,
+                isPlusActive: isPlusActive,
+                levelsForPack: levelRepo.levelsInPack,
+                onSelect: (pack, spec, unlocked) {
+                  if (unlocked) {
+                    unawaited(controller.selectPack(pack.id, bypassLock: isPlusActive));
+                    unawaited(_enterMedrese(context, pack.id));
+                  } else {
+                    showLockedMedreseSheet(
+                      context: context,
+                      pack: pack,
+                      spec: spec,
+                      playerCoins: progress.coins,
+                      quoteCount: levelRepo.levelsInPack(pack.id).length,
+                      onPurchase: () => controller.purchasePack(pack.id),
+                      onOpenAtelier: () => _openAtelier(context),
+                    );
+                  }
+                },
+              ),
               onOpenChallenge: () => showChallengeShareSheet(context),
-              onIslandAction: () => _onIslandAction(progress),
+              onIslandAction: _dismissIsland,
               onIslandDismiss: _dismissIsland,
-              pendingLootCount: lootDrops.length,
-              onSweepHarvest: lootDrops.isEmpty
-                  ? null
-                  : () => _worldController.walkToPoint(lootDrops.first.offset),
             ),
           ),
         ),

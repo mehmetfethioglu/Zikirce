@@ -8,8 +8,8 @@ import '../../world_25d/lobby_dynamic_island.dart';
 import '../../world_25d/lobby_island_state.dart';
 import '../../world_25d/town_twilight_palette.dart';
 
-/// Floating minimal 2.5D-world HUD: petroleum-glass Dynamic Island at the top
-/// and icon-only circular action buttons (+ harvest pill when loot awaits) at the bottom.
+/// Floating minimal HUD framing the Runner lobby world:
+/// petroleum-glass Dynamic Island at top + icon-only circular action buttons at bottom.
 class IsometricHomeHud extends StatelessWidget {
   const IsometricHomeHud({
     super.key,
@@ -23,10 +23,10 @@ class IsometricHomeHud extends StatelessWidget {
     required this.onOpenRituals,
     required this.onOpenSolvedQuotes,
     this.onOpenChallenge,
+    this.onOpenMedreses,
     required this.onIslandAction,
     required this.onIslandDismiss,
-    this.pendingLootCount = 0,
-    this.onSweepHarvest,
+    this.showBottomActions = true,
   });
 
   final String nickname;
@@ -39,10 +39,10 @@ class IsometricHomeHud extends StatelessWidget {
   final VoidCallback onOpenRituals;
   final VoidCallback onOpenSolvedQuotes;
   final VoidCallback? onOpenChallenge;
+  final VoidCallback? onOpenMedreses;
   final VoidCallback onIslandAction;
   final VoidCallback onIslandDismiss;
-  final int pendingLootCount;
-  final VoidCallback? onSweepHarvest;
+  final bool showBottomActions;
 
   @override
   Widget build(BuildContext context) {
@@ -70,112 +70,52 @@ class IsometricHomeHud extends StatelessWidget {
             onDismiss: onIslandDismiss,
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-          child: Row(
-            children: [
-              _BottomIconButton(
-                icon: Icons.inventory_2_rounded,
-                tooltip: 'Sandık',
-                highlightDot: chestReady,
-                onTap: onOpenRituals,
-              ),
-              const SizedBox(width: 8),
-              _BottomIconButton(
-                icon: Icons.format_quote_rounded,
-                tooltip: 'Çözülen Sözler',
-                onTap: onOpenSolvedQuotes,
-              ),
-              const SizedBox(width: 8),
-              _BottomIconButton(
-                icon: Icons.storefront_rounded,
-                tooltip: 'Atölye',
-                onTap: onOpenAtelier,
-              ),
-              if (onOpenChallenge != null) ...[
+        if (showBottomActions)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+            child: Row(
+              children: [
+                _BottomIconButton(
+                  icon: Icons.inventory_2_rounded,
+                  tooltip: 'Sandık',
+                  highlightDot: chestReady,
+                  onTap: onOpenRituals,
+                ),
                 const SizedBox(width: 8),
                 _BottomIconButton(
-                  icon: Icons.sports_kabaddi_rounded,
-                  tooltip: 'Arkadaşına Meydan Oku',
-                  onTap: onOpenChallenge!,
+                  icon: Icons.format_quote_rounded,
+                  tooltip: 'Çözülen Sözler',
+                  onTap: onOpenSolvedQuotes,
                 ),
-              ],
-              if (pendingLootCount > 0 && onSweepHarvest != null) ...[
                 const SizedBox(width: 8),
-                _HarvestSweepPill(
-                  count: pendingLootCount,
-                  onTap: onSweepHarvest!,
+                _BottomIconButton(
+                  icon: Icons.storefront_rounded,
+                  tooltip: 'Atölye',
+                  onTap: onOpenAtelier,
                 ),
-              ],
-              const Spacer(),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _HarvestSweepPill extends StatelessWidget {
-  const _HarvestSweepPill({
-    required this.count,
-    required this.onTap,
-  });
-
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: 'Bereket Hasadını Topla',
-      child: Semantics(
-        button: true,
-        label: 'Bereket Hasadını Topla',
-        child: GestureDetector(
-          key: const Key('lobby_harvest_pill'),
-          onTap: onTap,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.symmetric(horizontal: 11),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF28555F), Color(0xFF19373F)],
-              ),
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(color: TownTwilightPalette.gold, width: 1.4),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x55E7A84E),
-                  blurRadius: 10,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(
-                  Icons.toll_rounded,
-                  size: 16,
-                  color: TownTwilightPalette.gold,
-                ),
-                const SizedBox(width: 5),
-                Text(
-                  '$count',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w900,
-                    color: TownTwilightPalette.goldSoft,
+                if (onOpenMedreses != null) ...[
+                  const SizedBox(width: 8),
+                  _BottomIconButton(
+                    icon: Icons.mosque_rounded,
+                    tooltip: 'Medreseler',
+                    onTap: onOpenMedreses!,
                   ),
-                ),
+                ],
+                if (onOpenChallenge != null) ...[
+                  const SizedBox(width: 8),
+                  _BottomIconButton(
+                    icon: Icons.sports_kabaddi_rounded,
+                    tooltip: 'Arkadaşına Meydan Oku',
+                    onTap: onOpenChallenge!,
+                  ),
+                ],
+                const Spacer(),
               ],
             ),
-          ),
-        ),
-      ),
+          )
+        else
+          const SizedBox.shrink(),
+      ],
     );
   }
 }

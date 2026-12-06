@@ -13,6 +13,7 @@ abstract final class SessionQuizBuilder {
   static MultiQuoteSessionState buildInitialState(
     MultiQuoteSession session, {
     int extraSeconds = 0,
+    int appliedRunnerBonusSeconds = 0,
   }) {
     final totalSecs = session.durationSeconds + extraSeconds;
     return MultiQuoteSessionState(
@@ -20,6 +21,7 @@ abstract final class SessionQuizBuilder {
       phase: SessionPhase.wordHunt,
       remainingSeconds: totalSecs,
       totalSeconds: totalSecs,
+      appliedRunnerBonusSeconds: appliedRunnerBonusSeconds,
       isTimerPaused: false,
       activePath: const [],
       foundWords: const {},

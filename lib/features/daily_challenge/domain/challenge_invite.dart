@@ -27,19 +27,24 @@ class ChallengeInvite {
 
   String toDisplayCode() => 'CUHELA-${toShortCode()}';
 
-  String toShareUrl() => 'https://cuhela-api.kilerce.workers.dev/c/${toShortCode()}';
+  String toShareUrl() =>
+      'https://mehmetfethioglu.github.io/cuhela/duello/?davet=${toShortCode()}';
 
   String toDeepLink() => 'cuhela://challenge/${toShortCode()}';
 
-  /// `https://.../c/CODE`, `cuhela://challenge/CODE`, `CUHELA-CODE` veya
-  /// `YYYYMMDD-S[-SCORE]` biçimlerini çözümler.
+  /// `https://.../duello/?davet=CODE`, `https://.../c/CODE`,
+  /// `cuhela://challenge/CODE`, `CUHELA-CODE` veya `YYYYMMDD-S[-SCORE]`
+  /// biçimlerini çözümler.
   static ChallengeInvite? tryParse(String raw) {
     var text = raw.trim();
     if (text.isEmpty) return null;
 
     final uri = Uri.tryParse(text);
     if (uri != null && uri.scheme.isNotEmpty) {
-      if (uri.scheme == 'cuhela' && uri.pathSegments.isNotEmpty) {
+      final queryInvite = uri.queryParameters['davet'];
+      if (queryInvite != null && queryInvite.trim().isNotEmpty) {
+        text = queryInvite.trim();
+      } else if (uri.scheme == 'cuhela' && uri.pathSegments.isNotEmpty) {
         text = uri.pathSegments.last;
       } else if (uri.pathSegments.length >= 2 && uri.pathSegments.first == 'c') {
         text = uri.pathSegments[1];

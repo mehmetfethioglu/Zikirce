@@ -62,3 +62,4 @@ tools/tts_corpus_out/
 tools/blender/out/
 tools/blender/__pycache__/
 tools/__pycache__/
+assets_3d_staging/

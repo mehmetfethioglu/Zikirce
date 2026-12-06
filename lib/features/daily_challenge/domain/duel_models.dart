@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
 
-enum DuelRoomStatus { waiting, countdown, playing, finished }
+enum DuelRoomStatus { waiting, countdown, playing, finished, expired }
 
 @immutable
 class DuelPlayerProgress {
@@ -49,6 +49,8 @@ class DuelPlayerProgress {
 
 @immutable
 class DuelRoomSnapshot {
+  static const int waitingTtlMs = 60 * 1000;
+
   const DuelRoomSnapshot({
     required this.roomCode,
     required this.dateKey,
@@ -57,6 +59,7 @@ class DuelRoomSnapshot {
     required this.createdAtMs,
     required this.serverNowMs,
     required this.players,
+    this.expiresAtMs,
     this.startsAtMs,
   });
 
@@ -66,15 +69,19 @@ class DuelRoomSnapshot {
       'countdown' => DuelRoomStatus.countdown,
       'playing' => DuelRoomStatus.playing,
       'finished' => DuelRoomStatus.finished,
+      'expired' => DuelRoomStatus.expired,
       _ => DuelRoomStatus.waiting,
     };
+    final createdAtMs = (json['createdAtMs'] as num?)?.toInt() ?? 0;
+    final rawExpires = (json['expiresAtMs'] as num?)?.toInt();
     final rawPlayers = (json['players'] as List<dynamic>?) ?? const [];
     return DuelRoomSnapshot(
       roomCode: (json['roomCode'] as String?) ?? '',
       dateKey: (json['dateKey'] as String?) ?? '',
       seed: (json['seed'] as num?)?.toInt() ?? 0,
       status: status,
-      createdAtMs: (json['createdAtMs'] as num?)?.toInt() ?? 0,
+      createdAtMs: createdAtMs,
+      expiresAtMs: rawExpires ?? (createdAtMs > 0 ? createdAtMs + waitingTtlMs : null),
       startsAtMs: (json['startsAtMs'] as num?)?.toInt(),
       serverNowMs: (json['serverNowMs'] as num?)?.toInt() ?? 0,
       players: rawPlayers
@@ -89,11 +96,20 @@ class DuelRoomSnapshot {
   final int seed;
   final DuelRoomStatus status;
   final int createdAtMs;
+  final int? expiresAtMs;
   final int? startsAtMs;
   final int serverNowMs;
   final List<DuelPlayerProgress> players;
 
-  String shareUrl() => 'https://cuhela-api.kilerce.workers.dev/d/$roomCode';
+  String shareUrl() =>
+      'https://mehmetfethioglu.github.io/cuhela/duello/?kod=$roomCode';
+
+  int get initialWaitRemainingMs {
+    if (status == DuelRoomStatus.expired) return 0;
+    if (createdAtMs <= 0 && expiresAtMs == null) return waitingTtlMs;
+    final target = expiresAtMs ?? (createdAtMs + waitingTtlMs);
+    return (target - serverNowMs).clamp(0, waitingTtlMs);
+  }
 
   int get initialCountdownRemainingMs {
     if (startsAtMs == null) return 0;
@@ -117,6 +133,7 @@ class DuelRoomSnapshot {
 }
 
 /// Parses live duel links/codes such as:
+/// - `https://mehmetfethioglu.github.io/cuhela/duello/?kod=K7M4P9`
 /// - `https://cuhela-api.kilerce.workers.dev/d/K7M4P9`
 /// - `cuhela://duel/K7M4P9`
 /// - `DUEL-K7M4P9`
@@ -137,9 +154,18 @@ abstract final class DuelRoomLink {
         }
         text = uri.pathSegments.last;
       } else if (scheme == 'http' || scheme == 'https') {
-        if (uri.pathSegments.length >= 2 &&
-            uri.pathSegments.first.toLowerCase() == 'd') {
-          text = uri.pathSegments[1];
+        final queryCode = uri.queryParameters['kod'] ??
+            uri.queryParameters['k'] ??
+            uri.queryParameters['code'];
+        final segments = uri.pathSegments
+            .where((s) => s.isNotEmpty)
+            .map((s) => s.toLowerCase())
+            .toList(growable: false);
+        if (queryCode != null && queryCode.trim().isNotEmpty) {
+          text = queryCode.trim();
+        } else if (segments.length >= 2 &&
+            (segments.first == 'd' || segments.contains('duello'))) {
+          text = uri.pathSegments.where((s) => s.isNotEmpty).last;
         } else {
           return null;
         }

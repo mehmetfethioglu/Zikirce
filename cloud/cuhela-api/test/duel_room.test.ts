@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { COUNTDOWN_LEAD_MS, DuelRoomCore } from '../src/duel_room';
+import { COUNTDOWN_LEAD_MS, DuelRoomCore, WAITING_TTL_MS } from '../src/duel_room';
 import {
   handleAppleAppSiteAssociation,
   handleAssetLinks,
@@ -82,6 +82,36 @@ test('DuelRoomCore runs host create -> guest join -> countdown -> playing -> liv
   assert.equal(done.ok, true);
   if (!done.ok) return;
   assert.equal(done.snapshot.status, 'finished');
+});
+
+test('DuelRoomCore expires waiting room after 60s (WAITING_TTL_MS) and rejects late join with 410', async () => {
+  const core = new DuelRoomCore();
+  const t0 = 1_700_000_000_000;
+
+  const created = await core.create({
+    roomCode: 'M8P3Q2',
+    dateKey: '2026-12-06',
+    seed: 555777,
+    hostPlayerId: 'ch_host_exp',
+    hostNickname: 'Halil',
+    nowMs: t0,
+  });
+  assert.equal(created.expiresAtMs, t0 + WAITING_TTL_MS);
+  assert.equal(core.getState(t0 + WAITING_TTL_MS - 1)?.status, 'waiting');
+
+  const expiredSnap = core.getState(t0 + WAITING_TTL_MS);
+  assert.equal(expiredSnap?.status, 'expired');
+
+  const lateJoin = await core.join({
+    playerId: 'ch_guest_late',
+    nickname: 'Kerem',
+    nowMs: t0 + WAITING_TTL_MS + 500,
+  });
+  assert.equal(lateJoin.ok, false);
+  if (!lateJoin.ok) {
+    assert.equal(lateJoin.status, 410);
+    assert.equal(lateJoin.code, 'ROOM_EXPIRED');
+  }
 });
 
 test('handleDuelLanding and well-known endpoints render direct app opening markup', async () => {

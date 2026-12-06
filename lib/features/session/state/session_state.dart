@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../../data/models/multi_quote_session.dart';
 import '../../../data/models/player_progress.dart';
 import '../../../data/models/puzzle_level.dart';
+import '../../leaderboard/domain/rank_change_tracker.dart';
 import 'hunt_feedback_models.dart';
 
 enum SessionPhase { wordHunt, timeOutChoice, quoteGuess, summary }
@@ -90,6 +91,7 @@ class SessionLaunchArgs {
     this.anchorQuoteId,
     this.sessionKey,
     this.seed,
+    this.runnerBonusSeconds = 0,
   });
 
   final String packId;
@@ -97,6 +99,7 @@ class SessionLaunchArgs {
   final int? anchorQuoteId;
   final String? sessionKey;
   final int? seed;
+  final int runnerBonusSeconds;
 
   @override
   bool operator ==(Object other) {
@@ -105,12 +108,19 @@ class SessionLaunchArgs {
         other.quoteCount == quoteCount &&
         other.anchorQuoteId == anchorQuoteId &&
         other.sessionKey == sessionKey &&
-        other.seed == seed;
+        other.seed == seed &&
+        other.runnerBonusSeconds == runnerBonusSeconds;
   }
 
   @override
-  int get hashCode =>
-      Object.hash(packId, quoteCount, anchorQuoteId, sessionKey, seed);
+  int get hashCode => Object.hash(
+        packId,
+        quoteCount,
+        anchorQuoteId,
+        sessionKey,
+        seed,
+        runnerBonusSeconds,
+      );
 }
 
 @immutable
@@ -143,9 +153,12 @@ class MultiQuoteSessionState {
     required this.earnedStars,
     required this.isCompleted,
     this.earnedIrfanPoints = 0,
+    this.earnedRunTimeSeconds = 0,
+    this.appliedRunnerBonusSeconds = 0,
     this.timeExtensionsUsed = 0,
     this.isUnlimitedTime = false,
     this.celebrationNonce = 0,
+    this.rankChange,
   });
 
   final MultiQuoteSession session;
@@ -175,9 +188,12 @@ class MultiQuoteSessionState {
   final int earnedStars;
   final bool isCompleted;
   final int earnedIrfanPoints;
+  final int earnedRunTimeSeconds;
+  final int appliedRunnerBonusSeconds;
   final int timeExtensionsUsed;
   final bool isUnlimitedTime;
   final int celebrationNonce;
+  final RankChangeEvent? rankChange;
 
   bool get nextExtensionGrantsUnlimited => timeExtensionsUsed >= 1;
 
@@ -251,9 +267,12 @@ class MultiQuoteSessionState {
     int? earnedStars,
     bool? isCompleted,
     int? earnedIrfanPoints,
+    int? earnedRunTimeSeconds,
+    int? appliedRunnerBonusSeconds,
     int? timeExtensionsUsed,
     bool? isUnlimitedTime,
     int? celebrationNonce,
+    RankChangeEvent? rankChange,
   }) {
     return MultiQuoteSessionState(
       session: session,
@@ -285,9 +304,13 @@ class MultiQuoteSessionState {
       earnedStars: earnedStars ?? this.earnedStars,
       isCompleted: isCompleted ?? this.isCompleted,
       earnedIrfanPoints: earnedIrfanPoints ?? this.earnedIrfanPoints,
+      earnedRunTimeSeconds: earnedRunTimeSeconds ?? this.earnedRunTimeSeconds,
+      appliedRunnerBonusSeconds:
+          appliedRunnerBonusSeconds ?? this.appliedRunnerBonusSeconds,
       timeExtensionsUsed: timeExtensionsUsed ?? this.timeExtensionsUsed,
       isUnlimitedTime: isUnlimitedTime ?? this.isUnlimitedTime,
       celebrationNonce: celebrationNonce ?? this.celebrationNonce,
+      rankChange: rankChange ?? this.rankChange,
     );
   }
 }

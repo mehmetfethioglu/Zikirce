@@ -204,8 +204,29 @@ class _DuelFakeLevelRepo implements LevelRepository {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  test('DuelRoomLink.tryParse parses direct URLs, custom schemes, and room codes',
+  test('DuelRoomSnapshot.shareUrl uses branded portal & DuelRoomLink.tryParse parses all formats',
       () {
+    final sample = _FakeDuelRoomService().initialRoom;
+    expect(
+      sample.shareUrl(),
+      'https://mehmetfethioglu.github.io/cuhela/duello/?kod=K7M4P9',
+    );
+    expect(sample.shareUrl().contains('workers.dev'), isFalse);
+
+    expect(
+      DuelRoomLink.tryParse(
+          'https://mehmetfethioglu.github.io/cuhela/duello/?kod=K7M4P9'),
+      'K7M4P9',
+    );
+    expect(
+      DuelRoomLink.tryParse(
+          'https://mehmetfethioglu.github.io/cuhela/duello/?k=k7m4p9'),
+      'K7M4P9',
+    );
+    expect(
+      DuelRoomLink.tryParse('https://mehmetfethioglu.github.io/cuhela/duello/K7M4P9'),
+      'K7M4P9',
+    );
     expect(
       DuelRoomLink.tryParse('https://cuhela-api.kilerce.workers.dev/d/K7M4P9'),
       'K7M4P9',
@@ -214,12 +235,17 @@ void main() {
     expect(DuelRoomLink.tryParse('DUEL-k7m4p9'), 'K7M4P9');
     expect(DuelRoomLink.tryParse('k7m4p9'), 'K7M4P9');
 
+    expect(
+      DuelRoomLink.tryParse(
+          'https://mehmetfethioglu.github.io/cuhela/duello/?davet=20261205-0'),
+      isNull,
+    );
     expect(DuelRoomLink.tryParse('cuhela://challenge/20261205-0'), isNull);
     expect(DuelRoomLink.tryParse('CUHELA-20261205-0'), isNull);
     expect(DuelRoomLink.tryParse(''), isNull);
   });
 
-  testWidgets('DeepLinkGate opens LiveDuelScreen directly from /d/ link',
+  testWidgets('DeepLinkGate opens LiveDuelScreen directly from branded duello link',
       (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -227,7 +253,7 @@ void main() {
       PlayerProgress.initial().copyWith(hasSeenOnboarding: true),
     );
     final deepLinks = _FakeDeepLinkService(
-      initialLink: 'https://cuhela-api.kilerce.workers.dev/d/K7M4P9',
+      initialLink: 'https://mehmetfethioglu.github.io/cuhela/duello/?kod=K7M4P9',
     );
     final duelService = _FakeDuelRoomService();
     addTearDown(() {
@@ -396,5 +422,103 @@ void main() {
     expect(duelService.sentProgress, isNotEmpty);
     expect(duelService.sentProgress.last['activeIndex'], 1);
     expect(duelService.sentProgress.last['letter'], 'B');
+  });
+
+  testWidgets(
+      'LiveDuelScreen displays 1-minute countdown, transitions to expired card, and creates fresh room',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final duelService = _FakeDuelRoomService()
+      ..initialRoom = const DuelRoomSnapshot(
+        roomCode: 'M8R2Q7',
+        dateKey: '2026-12-06',
+        seed: 554433,
+        status: DuelRoomStatus.waiting,
+        createdAtMs: 1000,
+        expiresAtMs: 61000,
+        serverNowMs: 59000,
+        players: [
+          DuelPlayerProgress(
+            playerId: 'ch_host_01',
+            publicId: 'pub_host',
+            nickname: 'Zeynep',
+            activeIndex: 0,
+            letter: 'A',
+            resolvedCount: 0,
+            correctCount: 0,
+            score: 0,
+            isFinished: false,
+          ),
+        ],
+      );
+    addTearDown(duelService.dispose);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          sharedPreferencesProvider.overrideWithValue(prefs),
+          dictionaryRepositoryProvider.overrideWithValue(_DuelFakeDict()),
+          levelRepositoryProvider.overrideWithValue(_DuelFakeLevelRepo()),
+          duelRoomServiceProvider.overrideWithValue(duelService),
+          soundServiceProvider.overrideWithValue(const NoopSoundService()),
+          voiceNarrationServiceProvider
+              .overrideWithValue(const NoopVoiceNarrationService()),
+          monetizationServiceProvider
+              .overrideWithValue(const NoopCuhelaMonetizationService()),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light(),
+          home: const LiveDuelScreen.host(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.byKey(const Key('duel_wait_timer')), findsOneWidget);
+    expect(find.text('00:02'), findsOneWidget);
+
+    duelService.initialRoom = const DuelRoomSnapshot(
+      roomCode: 'N9T3W4',
+      dateKey: '2026-12-06',
+      seed: 667788,
+      status: DuelRoomStatus.waiting,
+      createdAtMs: 70000,
+      expiresAtMs: 130000,
+      serverNowMs: 70000,
+      players: [
+        DuelPlayerProgress(
+          playerId: 'ch_host_01',
+          publicId: 'pub_host',
+          nickname: 'Zeynep',
+          activeIndex: 0,
+          letter: 'A',
+          resolvedCount: 0,
+          correctCount: 0,
+          score: 0,
+          isFinished: false,
+        ),
+      ],
+    );
+
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text('Düello Linkinin Süresi Doldu'), findsOneWidget);
+    expect(find.text('Yeni Link Oluştur'), findsOneWidget);
+
+    await tester.tap(find.text('Yeni Link Oluştur'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Rakip Bekleniyor...'), findsOneWidget);
+    expect(find.text('N9T3W4'), findsOneWidget);
+    expect(find.text('01:00'), findsOneWidget);
   });
 }

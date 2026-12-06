@@ -12,13 +12,10 @@ import 'package:lugat/core/services/review_prompt_service.dart';
 import 'package:lugat/core/services/sound_service.dart';
 import 'package:lugat/core/services/telemetry_service.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
-import 'package:lugat/data/models/player_progress.dart';
 import 'package:lugat/data/models/puzzle_level.dart';
 import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/data/services/session_board_generator.dart';
-import 'package:lugat/features/lobby/world_25d/lobby_island_state.dart';
-import 'package:lugat/features/lobby/world_25d/town_map_data.dart';
 import 'package:lugat/features/progress/state/progress_controller.dart';
 import 'package:lugat/features/session/state/session_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -231,26 +228,11 @@ void main() {
     expect(promptCalls, 2);
   });
 
-  test('Cühela Plus unlocks all packs on world map and grants +30s + 1 free hint in session',
+  test('Cühela Plus grants +30s + 1 free hint in session without unlocking via coins',
       () async {
     SharedPreferences.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
-    final progress = PlayerProgress.initial();
     final repo = _TestLevelRepo();
-    final lockedStage = buildTownStageDescriptors(
-      mapData: TownMapData.fallback,
-      packs: repo.packs,
-      progress: progress,
-      isPlusActive: false,
-    );
-    final plusStage = buildTownStageDescriptors(
-      mapData: TownMapData.fallback,
-      packs: repo.packs,
-      progress: progress,
-      isPlusActive: true,
-    );
-    expect(lockedStage.unlockedIds.length, 1);
-    expect(plusStage.unlockedIds.length, 2);
 
     final container = ProviderContainer(
       overrides: [

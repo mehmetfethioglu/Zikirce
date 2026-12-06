@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_palette.dart';
@@ -5,10 +7,11 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/game_celebration_overlay.dart';
 import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/puzzle_level.dart';
+import '../../../leaderboard/presentation/widgets/rank_up_popup_dialog.dart';
 import '../../../puzzle/presentation/screens/quote_share_studio_screen.dart';
 import '../../state/session_state.dart';
 
-class SessionSummaryView extends StatelessWidget {
+class SessionSummaryView extends StatefulWidget {
   const SessionSummaryView({
     super.key,
     required this.state,
@@ -21,9 +24,37 @@ class SessionSummaryView extends StatelessWidget {
   final VoidCallback onReturnLobby;
 
   @override
+  State<SessionSummaryView> createState() => _SessionSummaryViewState();
+}
+
+class _SessionSummaryViewState extends State<SessionSummaryView> {
+  Timer? _popupTimer;
+  bool _popupShown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final rankChange = widget.state.rankChange;
+    if (rankChange != null) {
+      _popupTimer = Timer(const Duration(milliseconds: 350), () {
+        if (!mounted || _popupShown) return;
+        _popupShown = true;
+        unawaited(showRankUpPopup(context, event: rankChange));
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _popupTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final theme = Theme.of(context);
+    final state = widget.state;
 
     return ColoredBox(
       color: palette.canvas,
@@ -59,7 +90,7 @@ class SessionSummaryView extends StatelessWidget {
                 child: Row(
                   children: [
                     OutlinedButton(
-                      onPressed: onReturnLobby,
+                      onPressed: widget.onReturnLobby,
                       child: const Text('Lobiye Dön'),
                     ),
                     const SizedBox(width: 12),
@@ -69,7 +100,7 @@ class SessionSummaryView extends StatelessWidget {
                         compact: true,
                         icon: Icons.replay_rounded,
                         label: 'Yeni Oturum Başlat',
-                        onPressed: onNewSession,
+                        onPressed: widget.onNewSession,
                       ),
                     ),
                   ],
@@ -177,6 +208,33 @@ class _SummaryHeaderCard extends StatelessWidget {
                           fontSize: 13.5,
                           fontWeight: FontWeight.w800,
                           color: palette.accent,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (state.earnedRunTimeSeconds > 0)
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF1B3A42),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.directions_run_rounded,
+                        size: 17,
+                        color: Color(0xFFE7A84E),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        '+${state.earnedRunTimeSeconds} sn Koşu Süresi',
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFFF6E2B3),
                         ),
                       ),
                     ],

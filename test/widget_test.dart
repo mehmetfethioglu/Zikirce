@@ -15,9 +15,9 @@ import 'package:lugat/data/services/cloud_sync_service.dart';
 import 'package:lugat/data/services/content_sync_service.dart';
 import 'package:lugat/features/daily_challenge/presentation/widgets/alphabet_wheel_widget.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
-import 'package:lugat/features/lobby/presentation/widgets/isometric_journey_world.dart';
 import 'package:lugat/features/monetization/services/cuhela_monetization_service.dart';
 import 'package:lugat/features/puzzle/presentation/widgets/letter_matrix_board.dart';
+import 'package:lugat/features/runner/presentation/runner_lobby_world.dart';
 import 'package:lugat/features/stats/presentation/screens/stats_screen.dart';
 import 'package:lugat/features/stats/presentation/widgets/circular_badges_carousel.dart';
 import 'package:lugat/features/stats/presentation/widgets/profile_leaderboard_card.dart';
@@ -307,16 +307,12 @@ void main() {
     expect(find.text('Liderlik'), findsNothing);
     expect(find.text('Hoş geldin, Mektepli!'), findsOneWidget);
 
-    // 3D Isometric Home World has clean map (no floating medrese names or 27 SORU pill)
-    expect(find.byType(IsometricJourneyWorld), findsOneWidget);
-    expect(find.text('Karaviyyin Medresesi'), findsNothing);
-    expect(find.text('27 SORU'), findsNothing);
+    // Runner Home World renders cleanly without legacy map overlays
+    expect(find.byType(RunnerLobbyWorld), findsOneWidget);
+    expect(find.byKey(const Key('runner_start_button')), findsOneWidget);
 
-    // Tap first Harran dome -> Dynamic Island shows Karaviyyin Medresesi -> tap Gir -> enter
-    await tester.tap(find.byKey(const Key('landmark_kumbet_l1_d1')));
-    await tester.pumpAndSettle();
-    expect(find.text('Karaviyyin Medresesi'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('island_action_button')));
+    // Enter active Medrese via dock CTA -> enter SessionScreen -> Phase 2 -> exit
+    await tester.tap(find.byKey(const Key('runner_enter_medrese_button')));
     await tester.pumpAndSettle();
     expect(find.byType(MedreseSessionsScreen), findsOneWidget);
 
@@ -343,11 +339,8 @@ void main() {
     await tester.tap(find.byTooltip('Medreseden çık'));
     await tester.pumpAndSettle();
 
-    // Tap Balıklıgöl -> Dynamic Island shows 27 Soru -> tap Başla -> DailyChallengeScreen
-    await tester.tap(find.byKey(const Key('landmark_balikligol')));
-    await tester.pumpAndSettle();
-    expect(find.text('Balıklıgöl • 27 Soru'), findsOneWidget);
-    await tester.tap(find.byKey(const Key('island_action_button')));
+    // Launch 27 Soru directly from Runner dock -> DailyChallengeScreen
+    await tester.tap(find.byKey(const Key('runner_daily27_button')));
     await tester.pumpAndSettle();
     expect(find.byType(AlphabetWheelWidget), findsOneWidget);
     await tester.tap(find.byTooltip('Meydan okumadan çık'));

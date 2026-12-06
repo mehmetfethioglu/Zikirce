@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../data/models/puzzle_level.dart';
 import '../../../progress/state/progress_controller.dart';
+import '../../../runner/domain/runner_economy_controller.dart';
 import '../../../session/presentation/screens/session_screen.dart';
 import '../../domain/medrese_catalog.dart';
 import '../../world_25d/town_twilight_palette.dart';
@@ -43,6 +44,9 @@ class MedreseSessionsScreen extends ConsumerWidget {
     final maxStars = math.max(3, sessions.length * 3);
     final currentNode = sessions.where((n) => n.isCurrent).firstOrNull ??
         (sessions.isNotEmpty ? sessions.first : null);
+    final bonusSeconds = ref.watch(
+      runnerEconomyControllerProvider.select((s) => s.sessionBonusTimeSeconds),
+    );
 
     return Scaffold(
       backgroundColor: TownTwilightPalette.courtyardMid,
@@ -52,7 +56,7 @@ class MedreseSessionsScreen extends ConsumerWidget {
             child: MedreseValleyBoard(
               sessions: sessions,
               onTapSession: (node) => _handleTapSession(
-                context, pack, node, progress.selectedSessionQuoteCount,
+                context, ref, pack, node, progress.selectedSessionQuoteCount,
               ),
             ),
           ),
@@ -75,9 +79,10 @@ class MedreseSessionsScreen extends ConsumerWidget {
                 spec: spec,
                 currentNode: currentNode,
                 quoteCount: progress.selectedSessionQuoteCount,
+                runnerBonusSeconds: bonusSeconds,
                 onQuoteCountChanged: controller.setSessionQuoteCount,
                 onStart: () => _launchSession(
-                  context, pack.id, progress.selectedSessionQuoteCount, currentNode,
+                  context, ref, pack.id, progress.selectedSessionQuoteCount, currentNode,
                 ),
               ),
             ),
@@ -87,7 +92,7 @@ class MedreseSessionsScreen extends ConsumerWidget {
   }
 
   void _handleTapSession(
-    BuildContext context, QuotePack pack, MedreseSessionNodeData node, int quoteCount,
+    BuildContext context, WidgetRef ref, QuotePack pack, MedreseSessionNodeData node, int quoteCount,
   ) {
     if (!node.unlocked) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -98,19 +103,24 @@ class MedreseSessionsScreen extends ConsumerWidget {
       );
       return;
     }
-    _launchSession(context, pack.id, quoteCount, node);
+    _launchSession(context, ref, pack.id, quoteCount, node);
   }
 
-  void _launchSession(
-    BuildContext context, String packId, int quoteCount, MedreseSessionNodeData node,
-  ) {
-    Navigator.of(context).push(
+  Future<void> _launchSession(
+    BuildContext context, WidgetRef ref, String packId, int quoteCount, MedreseSessionNodeData node,
+  ) async {
+    final bonusSeconds = await ref
+        .read(runnerEconomyControllerProvider.notifier)
+        .consumeSessionBonusSeconds();
+    if (!context.mounted) return;
+    await Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => SessionScreen(
           packId: packId,
           quoteCount: quoteCount,
           anchorQuoteId: node.anchorQuoteId,
           sessionKey: node.sessionKey,
+          runnerBonusSeconds: bonusSeconds,
         ),
       ),
     );

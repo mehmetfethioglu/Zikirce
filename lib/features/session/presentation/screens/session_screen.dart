@@ -15,12 +15,14 @@ class SessionScreen extends ConsumerWidget {
     this.quoteCount = 4,
     this.anchorQuoteId,
     this.sessionKey,
+    this.runnerBonusSeconds = 0,
   });
 
   final String packId;
   final int quoteCount;
   final int? anchorQuoteId;
   final String? sessionKey;
+  final int runnerBonusSeconds;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,6 +31,7 @@ class SessionScreen extends ConsumerWidget {
       quoteCount: quoteCount,
       anchorQuoteId: anchorQuoteId,
       sessionKey: sessionKey,
+      runnerBonusSeconds: runnerBonusSeconds,
     );
     final state = ref.watch(sessionControllerProvider(args));
     final controller = ref.read(sessionControllerProvider(args).notifier);

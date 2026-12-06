@@ -114,7 +114,7 @@ class _ChallengeShareSheetState extends ConsumerState<_ChallengeShareSheet> {
     nav.pop();
     nav.push(
       MaterialPageRoute<void>(
-        builder: (_) => const LiveDuelScreen.host(),
+        builder: (_) => const LiveDuelScreen.host(autoShare: true),
       ),
     );
   }
@@ -180,7 +180,7 @@ class _ChallengeShareSheetState extends ConsumerState<_ChallengeShareSheet> {
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Arkadaşına link gönder: tıkladığı anda 3-2-1 sayımıyla aynı anda başla ve rakibinin hangi harfte olduğunu canlı gör.',
+                  'Canlı düello kurduğunda 1 dakikalık bekleme odan açılır ve paylaşım penceresi gelir; arkadaşın tıkladığı anda 3-2-1 sayımıyla aynı anda başlarsınız.',
                   style: TextStyle(
                     fontSize: 13,
                     color: palette.inkMuted,

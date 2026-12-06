@@ -7,7 +7,7 @@ import 'lobby_island_views.dart';
 import 'town_twilight_palette.dart';
 
 /// Top floating petroleum-glass strip acting as an Apple-style Dynamic Island:
-/// shows player metrics at rest and morphs to display landmark info, walking status, and notices.
+/// shows player metrics at rest and morphs to display greetings or notices.
 class LobbyDynamicIsland extends StatelessWidget {
   const LobbyDynamicIsland({
     super.key,
@@ -38,8 +38,7 @@ class LobbyDynamicIsland extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isExpanded = islandState.mode == LobbyIslandMode.landmark ||
-        islandState.mode == LobbyIslandMode.notice;
+    final isExpanded = islandState.mode == LobbyIslandMode.notice;
     final radius = isExpanded ? 24.0 : 999.0;
 
     return AnimatedSize(
@@ -57,9 +56,7 @@ class LobbyDynamicIsland extends StatelessWidget {
           color: TownTwilightPalette.hudBg,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: islandState.mode == LobbyIslandMode.landmark
-                ? TownTwilightPalette.hudBorderActive
-                : TownTwilightPalette.hudBorder,
+            color: TownTwilightPalette.hudBorder,
             width: 1.4,
           ),
           boxShadow: const [
@@ -85,18 +82,6 @@ class LobbyDynamicIsland extends StatelessWidget {
                 onAvatarTap: onAvatarTap,
                 onOpenQuests: onOpenQuests,
                 onOpenAtelier: onOpenAtelier,
-              ),
-            LobbyIslandMode.landmark => LandmarkIslandContent(
-                key: ValueKey('island_landmark_${islandState.anchorId}'),
-                state: islandState,
-                palette: palette,
-                onActionTap: onActionTap,
-                onDismiss: onDismiss,
-              ),
-            LobbyIslandMode.walking => WalkingIslandContent(
-                key: ValueKey('island_walking_${islandState.anchorId}'),
-                state: islandState,
-                palette: palette,
               ),
             LobbyIslandMode.notice => NoticeIslandContent(
                 key: ValueKey('island_notice_${islandState.title}'),

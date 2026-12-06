@@ -1,6 +1,6 @@
 import { errorResponse, jsonResponse, sanitizeNickname, toPublicPlayerId } from './utils';
 
-export type DuelRoomStatus = 'waiting' | 'countdown' | 'playing' | 'finished';
+export type DuelRoomStatus = 'waiting' | 'countdown' | 'playing' | 'finished' | 'expired';
 
 export interface DuelPlayerState {
   playerId: string;
@@ -22,6 +22,7 @@ export interface DuelRoomSnapshot {
   seed: number;
   status: DuelRoomStatus;
   createdAtMs: number;
+  expiresAtMs: number;
   startsAtMs: number | null;
   serverNowMs: number;
   players: DuelPlayerState[];
@@ -33,6 +34,7 @@ export interface StoredDuelRoom {
   seed: number;
   status: DuelRoomStatus;
   createdAtMs: number;
+  expiresAtMs: number;
   startsAtMs: number | null;
   players: DuelPlayerState[];
 }
@@ -55,6 +57,7 @@ const LETTERS_27 = [
 
 const ROOM_STORAGE_KEY = 'duel_room_state';
 const ROOM_TTL_MS = 2 * 60 * 60 * 1000;
+export const WAITING_TTL_MS = 60 * 1000;
 export const COUNTDOWN_LEAD_MS = 3500;
 
 export class DuelRoomCore {
@@ -107,6 +110,7 @@ export class DuelRoomCore {
       seed: params.seed,
       status: 'waiting',
       createdAtMs: nowMs,
+      expiresAtMs: nowMs + WAITING_TTL_MS,
       startsAtMs: null,
       players: [host],
     };
@@ -117,10 +121,18 @@ export class DuelRoomCore {
     playerId: string;
     nickname: unknown;
     nowMs?: number;
-  }): Promise<{ ok: true; snapshot: DuelRoomSnapshot } | { ok: false; code: 'ROOM_NOT_FOUND' | 'ROOM_FULL'; status: number }> {
+  }): Promise<
+    | { ok: true; snapshot: DuelRoomSnapshot }
+    | { ok: false; code: 'ROOM_NOT_FOUND' | 'ROOM_FULL' | 'ROOM_EXPIRED'; status: number }
+  > {
     const nowMs = params.nowMs ?? Date.now();
     if (!this.state) {
       return { ok: false, code: 'ROOM_NOT_FOUND', status: 404 };
+    }
+
+    this.advanceStatus(nowMs);
+    if (this.state.status === 'expired') {
+      return { ok: false, code: 'ROOM_EXPIRED', status: 410 };
     }
 
     const existing = this.state.players.find((p) => p.playerId === params.playerId);
@@ -222,6 +234,10 @@ export class DuelRoomCore {
 
   private advanceStatus(nowMs: number): void {
     if (!this.state) return;
+    const expiresAtMs = this.state.expiresAtMs ?? (this.state.createdAtMs + WAITING_TTL_MS);
+    if (this.state.status === 'waiting' && nowMs >= expiresAtMs) {
+      this.state.status = 'expired';
+    }
     if (
       this.state.status === 'countdown' &&
       this.state.startsAtMs !== null &&
@@ -245,6 +261,7 @@ export class DuelRoomCore {
       seed: s.seed,
       status: s.status,
       createdAtMs: s.createdAtMs,
+      expiresAtMs: s.expiresAtMs ?? (s.createdAtMs + WAITING_TTL_MS),
       startsAtMs: s.startsAtMs,
       serverNowMs: nowMs,
       players: s.players.map((p) => ({ ...p })),
@@ -318,11 +335,13 @@ export class DuelRoomObject {
       const body = (await request.json()) as { playerId: string; nickname?: unknown };
       const res = await core.join({ playerId: body.playerId, nickname: body.nickname });
       if (!res.ok) {
-        return errorResponse(
-          res.code,
-          res.code === 'ROOM_FULL' ? 'Bu düello odası dolu.' : 'Düello odası bulunamadı.',
-          res.status,
-        );
+        const msg =
+          res.code === 'ROOM_EXPIRED'
+            ? 'Bu düello linkinin 1 dakikalık süresi doldu. Yeni oda kurabilirsin.'
+            : res.code === 'ROOM_FULL'
+              ? 'Bu düello odası dolu.'
+              : 'Düello odası bulunamadı.';
+        return errorResponse(res.code, msg, res.status);
       }
       await this.persistAndScheduleCleanup(core);
       this.broadcast(res.snapshot);

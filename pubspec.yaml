@@ -1,7 +1,7 @@
 name: lugat
 description: "Cühela — Karanlıktan Hikmete: Türkçe Kelime, Vecize ve Edebiyat Oyunu"
 publish_to: 'none'
-version: 4.8.1+19
+version: 4.9.0+20
 
 environment:
   sdk: ^3.12.2
@@ -25,6 +25,7 @@ dependencies:
   flutter_local_notifications: ^19.4.2
   timezone: ^0.10.1
   in_app_review: ^2.0.10
+  webview_flutter: ^4.14.0
 
 dev_dependencies:
   flutter_test:
@@ -40,6 +41,9 @@ flutter:
     - assets/audio/
     - assets/images/
     - assets/world_25d/
+    - assets/runner_3d/
+    - assets/runner_3d/vendor/
+    - assets/runner_3d/models/
   fonts:
     - family: Lora
       fonts:

@@ -261,6 +261,7 @@ void main() {
       invite.toDisplayCode(),
       invite.toShareUrl(),
       invite.toDeepLink(),
+      'https://cuhela-api.kilerce.workers.dev/c/${invite.toShortCode()}',
     ];
     for (final raw in variants) {
       final parsed = ChallengeInvite.tryParse(raw);

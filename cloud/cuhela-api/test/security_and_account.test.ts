@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 
 import worker from '../src/index';
 import { checkRateLimit } from '../src/rate_limit';
-import { handleChallengeLanding } from '../src/handlers/challenge_link';
+import {
+  handleChallengeLanding,
+  handleDuelLanding,
+} from '../src/handlers/challenge_link';
 import { MAX_DAILY_SCORE } from '../src/handlers/leaderboard';
 import { sha256Hex } from '../src/utils';
 import {
@@ -332,7 +335,7 @@ test('rate limiting blocks bursts with 429 across checkRateLimit, telemetry, and
   assert.equal(blockedRestore.status, 429);
 });
 
-test('handleChallengeLanding outputs deep link, og:title, Play Store and App Store markup', async () => {
+test('handleChallengeLanding outputs deep link, og:title, Play Store fallback and App Store markup', async () => {
   const db = createTestD1Database();
   const env = createTestEnv(db, { APP_STORE_URL: 'https://apps.apple.com/app/id123456' });
   const resp = handleChallengeLanding('20261204-1-320', env);
@@ -341,5 +344,21 @@ test('handleChallengeLanding outputs deep link, og:title, Play Store and App Sto
   assert.ok(html.includes('cuhela://challenge/20261204-1-320'));
   assert.ok(html.includes('property="og:title"'));
   assert.ok(html.includes('https://play.google.com/store/apps/details?id=com.akarworks.cuhela'));
+  assert.ok(html.includes('S.browser_fallback_url='));
+  assert.ok(html.includes('encodeURIComponent(playStoreUrl)'));
   assert.ok(html.includes('https://apps.apple.com/app/id123456'));
+});
+
+test('handleDuelLanding outputs store fallback redirect scripts for Android & iOS', async () => {
+  const db = createTestD1Database();
+  const env = createTestEnv(db);
+  const resp = handleDuelLanding('K7M4P9', env);
+  assert.equal(resp.status, 200);
+  const html = await resp.text();
+  assert.ok(html.includes('cuhela://duel/K7M4P9'));
+  assert.ok(html.includes('S.browser_fallback_url='));
+  assert.ok(html.includes('encodeURIComponent(playStoreUrl)'));
+  assert.ok(html.includes('https://play.google.com/store/apps/details?id=com.akarworks.cuhela'));
+  assert.ok(html.includes('https://apps.apple.com/tr/search?term=C%C3%BChela'));
+  assert.ok(html.includes('visibilitychange'));
 });

@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../../runner/domain/runner_engine.dart';
+import '../../../runner/presentation/runner_perspective_painter.dart';
 
 class HalilGreetingBadge extends StatefulWidget {
   const HalilGreetingBadge({super.key});
@@ -185,10 +187,10 @@ class OnboardingStorySlide extends StatelessWidget {
 List<Widget> buildOnboardingStorySlides(AppPalette palette) {
   return [
     OnboardingStorySlide(
-      eyebrow: '2.5B ŞANLIURFA & HARRAN',
+      eyebrow: 'CEHALETTEN HİKMETE KOŞ',
       title: 'İlim Yolculuğuna Hoş Geldin',
       body:
-          '23 tarihi medrese, Balıklıgöl ve Göbeklitepe kıvrımlı taş yollarla seni bekliyor. Bir kubbeye dokun ve Halil ile ilim durağına yürü.',
+          'Cehalet yırtıcılarından kaçarken altınları topla ve oturum süresi kazan; süren dolarken ışıklı Medreseye sığınıp kelime çöz!',
       badge: const HalilGreetingBadge(),
       visual: Container(
         height: 210,
@@ -204,10 +206,17 @@ List<Widget> buildOnboardingStorySlides(AppPalette palette) {
           ],
         ),
         clipBehavior: Clip.antiAlias,
-        child: Image.asset(
-          'assets/world_25d/town_map.webp',
-          fit: BoxFit.cover,
-          alignment: Alignment.center,
+        child: const CustomPaint(
+          painter: RunnerPerspectivePainter(
+            state: RunnerState(
+              phase: RunnerPhase.running,
+              predatorProximity: 0.55,
+              coins: [
+                RunnerCoin(id: 1, lane: 1, z: 0.45),
+                RunnerCoin(id: 2, lane: 1, z: 0.65),
+              ],
+            ),
+          ),
         ),
       ),
     ),

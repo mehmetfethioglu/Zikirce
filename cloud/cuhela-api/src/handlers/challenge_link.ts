@@ -3,6 +3,7 @@ import { errorResponse } from '../utils';
 const CHALLENGE_CODE_RE = /^[A-Za-z0-9_-]{4,40}$/;
 const ROOM_CODE_RE = /^[A-Za-z0-9]{4,12}$/;
 const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.akarworks.cuhela';
+const DEFAULT_APP_STORE_URL = 'https://apps.apple.com/tr/search?term=C%C3%BChela';
 
 function escapeHtml(raw: string): string {
   return raw
@@ -12,15 +13,31 @@ function escapeHtml(raw: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function buildAutoLaunchScript(customSchemeUrl: string, androidIntentPath: string): string {
+function buildAutoLaunchScript(
+  customSchemeUrl: string,
+  androidIntentPath: string,
+  appStoreUrl: string,
+): string {
   return `<script>
 (function(){
   var ua = navigator.userAgent || '';
-  var fallback = location.href;
+  var playStoreUrl = ${JSON.stringify(PLAY_STORE_URL)};
+  var appStoreUrl = ${JSON.stringify(appStoreUrl)};
   if (/Android/i.test(ua)) {
-    location.replace('intent://${androidIntentPath}#Intent;scheme=cuhela;package=com.akarworks.cuhela;S.browser_fallback_url=' + encodeURIComponent(fallback) + ';end');
+    location.replace('intent://${androidIntentPath}#Intent;scheme=cuhela;package=com.akarworks.cuhela;S.browser_fallback_url=' + encodeURIComponent(playStoreUrl) + ';end');
   } else if (/iPhone|iPad|iPod/i.test(ua)) {
+    var appOpened = false;
+    function markOpened() { appOpened = true; }
+    window.addEventListener('pagehide', markOpened);
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) markOpened();
+    });
     location.href = '${customSchemeUrl}';
+    setTimeout(function () {
+      if (!appOpened && !document.hidden) {
+        location.replace(appStoreUrl);
+      }
+    }, 1400);
   }
 })();
 </script>`;
@@ -43,9 +60,8 @@ export function handleChallengeLanding(rawCode: string, env?: Env): Response {
   const displayCode = `CUHELA-${safeCode}`;
   const deepLink = `cuhela://challenge/${safeCode}`;
   const rawAppStoreUrl = (env as { APP_STORE_URL?: string } | undefined)?.APP_STORE_URL?.trim();
-  const appStoreButton = rawAppStoreUrl
-    ? `<a class="btn alt" href="${escapeHtml(rawAppStoreUrl)}">App Store'dan İndir</a>`
-    : `<p class="hint"><strong>iPhone / iPad:</strong> Cühela yüklüyse yukarıdaki <em>Cühela'da Aç</em> butonunu kullanabilir veya App Store'da <strong>Cühela</strong> aratabilirsin.</p>`;
+  const appStoreUrl = rawAppStoreUrl || DEFAULT_APP_STORE_URL;
+  const appStoreButton = `<a class="btn alt" href="${escapeHtml(appStoreUrl)}">App Store'dan İndir</a>`;
 
   const ogTitle = escapeHtml(`Cühela • ${dateLabel} Meydan Okuması`);
   const ogDesc = targetScore
@@ -77,7 +93,7 @@ export function handleChallengeLanding(rawCode: string, env?: Env): Response {
     .btn.alt{background:#FCFBF8;color:#1B1917}
     .hint{font-size:12px;color:#6B655B;line-height:1.5;margin-top:8px}
   </style>
-  ${buildAutoLaunchScript(deepLink, `challenge/${safeCode}`)}
+  ${buildAutoLaunchScript(deepLink, `challenge/${safeCode}`, appStoreUrl)}
 </head>
 <body>
   <main class="card">
@@ -114,9 +130,8 @@ export function handleDuelLanding(rawCode: string, env?: Env): Response {
   const safeCode = escapeHtml(code);
   const deepLink = `cuhela://duel/${safeCode}`;
   const rawAppStoreUrl = (env as { APP_STORE_URL?: string } | undefined)?.APP_STORE_URL?.trim();
-  const appStoreButton = rawAppStoreUrl
-    ? `<a class="btn alt" href="${escapeHtml(rawAppStoreUrl)}">App Store'dan İndir</a>`
-    : `<p class="hint"><strong>iPhone / iPad:</strong> Cühela yüklüyse yukarıdaki <em>Canlı Düelloyu Aç</em> düğmesine dokunun.</p>`;
+  const appStoreUrl = rawAppStoreUrl || DEFAULT_APP_STORE_URL;
+  const appStoreButton = `<a class="btn alt" href="${escapeHtml(appStoreUrl)}">App Store'dan İndir</a>`;
 
   const html = `<!DOCTYPE html>
 <html lang="tr">
@@ -138,13 +153,13 @@ export function handleDuelLanding(rawCode: string, env?: Env): Response {
     .btn.alt{background:#FFFDF8;color:#1B363E}
     .hint{font-size:12px;color:#4F6F78;line-height:1.5;margin-top:8px}
   </style>
-  ${buildAutoLaunchScript(deepLink, `duel/${safeCode}`)}
+  ${buildAutoLaunchScript(deepLink, `duel/${safeCode}`, appStoreUrl)}
 </head>
 <body>
   <main class="card">
     <div class="hero">
       <h1>Cühela • Canlı Düello</h1>
-      <p class="sub">Eşzamanlı Başlangıç &bull; Canlı Harf Takibi</p>
+      <p class="sub">Eşzamanlı Başlangıç &bull; 1 Dakika Geçerli</p>
     </div>
     <p>Arkadaşın seni bekliyor! Bağlandığında <strong>3-2-1</strong> geri sayımıyla aynı anda başlayacaksınız.</p>
     <div class="code">${safeCode}</div>
