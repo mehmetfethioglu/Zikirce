@@ -1,0 +1,1 @@
+Kilerce v3.4.0: A cleaner, calmer 3-tab experience! Meal Plan is now your home screen and Recipes uses a tabless feed. My Pantry and Barcode & Scan open from dedicated cards in the Shopping tab, with borderless cards for easier reading.

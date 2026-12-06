@@ -1,16 +1,19 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/services/changelog_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/kilerce_logo_mark.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../network/domain/edge_worker_sync_service.dart';
 import '../../onboarding/domain/user_guide_service.dart';
 import '../../onboarding/presentation/kilerce_user_guide_screen.dart';
 import '../../profile/presentation/widgets/profile_avatar_menu_button.dart';
 import '../../recipes/domain/meal_module_notifier.dart';
+import '../../recipes/presentation/meal_plan_home_screen.dart';
 import '../../recipes/presentation/recipe_explorer_screen.dart';
-import '../../scanner/presentation/scanner_screen.dart';
+import '../../taklit_tagsis/domain/taklit_tagsis_service.dart';
 import '../domain/kiler_service.dart';
-import 'kiler_pantry_screen.dart';
 import 'shopping_and_profile_screen.dart';
 
 class KilerceHubController {
@@ -38,21 +41,36 @@ class KilerceHubScreen extends StatefulWidget {
 class _KilerceHubScreenState extends State<KilerceHubScreen> {
   late int _currentIndex;
   bool _syncedInitialRecipesTab = false;
+  Timer? _tagsisSyncTimer;
 
   @override
   void initState() {
     super.initState();
-    _currentIndex = widget.initialTabIndex;
+    _currentIndex = widget.initialTabIndex.clamp(0, 2);
     KilerceHubController._tabSwitcher = _switchTab;
     if (KilerService.instance.value.pantryItems.isEmpty &&
         !KilerService.instance.value.isLoading) {
       KilerService.instance.loadAll();
     }
     if (widget.autoShowUserGuide) {
+      EdgeWorkerSyncService.initAutoSyncListener();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _maybeShowFirstLaunchGuide();
+        _runStartupPrompts();
+      });
+      _tagsisSyncTimer = Timer(const Duration(seconds: 3), () async {
+        try {
+          await TaklitTagsisService.syncLatestList();
+        } catch (e) {
+          debugPrint('KilerceHubScreen tagsis sync note: $e');
+        }
       });
     }
+  }
+
+  Future<void> _runStartupPrompts() async {
+    await _maybeShowFirstLaunchGuide();
+    if (!mounted) return;
+    ChangelogService.checkAndShowOnStartup(context);
   }
 
   @override
@@ -82,6 +100,10 @@ class _KilerceHubScreenState extends State<KilerceHubScreen> {
 
   @override
   void dispose() {
+    _tagsisSyncTimer?.cancel();
+    if (widget.autoShowUserGuide) {
+      EdgeWorkerSyncService.dispose();
+    }
     if (KilerceHubController._tabSwitcher == _switchTab) {
       KilerceHubController._tabSwitcher = null;
     }
@@ -89,11 +111,12 @@ class _KilerceHubScreenState extends State<KilerceHubScreen> {
   }
 
   void _switchTab(int index) {
+    final clamped = index.clamp(0, 2);
     setState(() {
-      _currentIndex = index;
+      _currentIndex = clamped;
     });
-    _syncRecipesTabActive(index == 1);
-    if (index == 1) {
+    _syncRecipesTabActive(clamped == 1);
+    if (clamped == 0 || clamped == 1) {
       try {
         ProviderScope.containerOf(context, listen: false)
             .read(mealModuleNotifierProvider.notifier)
@@ -106,19 +129,10 @@ class _KilerceHubScreenState extends State<KilerceHubScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final List<Widget> pages = [
-      KilerPantryScreen(
-        onOpenRecipesTab: () => _switchTab(1),
-        onOpenScannerTab: () => _switchTab(2),
-        onOpenShoppingTab: () => _switchTab(3),
-      ),
-      const RecipeExplorerScreen(),
-      ScannerScreen(
-        embeddedInHub: true,
-        onOpenArenaTab: () => _switchTab(1),
-        onOpenCharacterTab: () => _switchTab(0),
-      ),
-      const ShoppingAndProfileScreen(),
+    const List<Widget> pages = [
+      MealPlanHomeScreen(),
+      RecipeExplorerScreen(),
+      ShoppingAndProfileScreen(),
     ];
 
     return Scaffold(
@@ -161,13 +175,8 @@ class KilerceTopHudBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-      decoration: BoxDecoration(
-        color: Theme.of(context).scaffoldBackgroundColor,
-        border: Border(
-          bottom: BorderSide(color: context.cardBorderColor, width: 1),
-        ),
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+      color: Theme.of(context).scaffoldBackgroundColor,
       child: Row(
         children: [
           GestureDetector(
@@ -180,7 +189,7 @@ class KilerceTopHudBar extends StatelessWidget {
                   size: 32,
                   borderRadius: 10,
                 ),
-                const SizedBox(width: 7),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -230,57 +239,61 @@ class _KilerceBottomDock extends ConsumerWidget {
     final int promptCount = ref.watch(
       mealModuleNotifierProvider.select((s) => s.activePrompts.length),
     );
+    final l10n = AppLocalizations.of(context);
 
     return ValueListenableBuilder<KilerState>(
       valueListenable: KilerService.instance,
       builder: (context, state, _) {
         final shoppingCount = state.shoppingItems.length;
-        final rescueCount = state.rescueCandidateItems.length;
 
         return Container(
           decoration: BoxDecoration(
             color: context.surfaceColor,
-            border: Border(
-              top: BorderSide(color: context.cardBorderColor, width: 1),
-            ),
+            boxShadow: context.isDarkMode
+                ? null
+                : [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.04),
+                      blurRadius: 12,
+                      offset: const Offset(0, -2),
+                    ),
+                  ],
           ),
           child: SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceAround,
                 children: [
-                  _DockTabItem(
-                    index: 0,
-                    currentIndex: currentIndex,
-                    icon: Icons.kitchen_rounded,
-                    label: AppLocalizations.of(context)?.tabPantry ?? 'Kilerim',
-                    badgeText: rescueCount > 0 ? '$rescueCount' : null,
-                    onTap: () => onTap(0),
+                  Expanded(
+                    child: _DockTabItem(
+                      index: 0,
+                      currentIndex: currentIndex,
+                      icon: Icons.calendar_today_rounded,
+                      label: l10n?.tabMealPlan ?? 'Yemek Listem',
+                      badgeText: promptCount > 0 ? '$promptCount' : null,
+                      onTap: () => onTap(0),
+                    ),
                   ),
-                  _DockTabItem(
-                    index: 1,
-                    currentIndex: currentIndex,
-                    icon: Icons.restaurant_menu_rounded,
-                    label: AppLocalizations.of(context)?.tabRecipes ?? 'Yemek & Tarif',
-                    badgeText: promptCount > 0 ? '$promptCount' : null,
-                    onTap: () => onTap(1),
+                  Expanded(
+                    child: _DockTabItem(
+                      index: 1,
+                      currentIndex: currentIndex,
+                      icon: Icons.restaurant_menu_rounded,
+                      label: l10n?.tabRecipes ?? 'Tarifler',
+                      onTap: () => onTap(1),
+                    ),
                   ),
-                  _DockTabItem(
-                    index: 2,
-                    currentIndex: currentIndex,
-                    icon: Icons.qr_code_scanner_rounded,
-                    label: AppLocalizations.of(context)?.tabScanner ?? 'Barkod & Analiz',
-                    onTap: () => onTap(2),
-                  ),
-                  _DockTabItem(
-                    index: 3,
-                    currentIndex: currentIndex,
-                    icon: Icons.shopping_cart_checkout_rounded,
-                    label: AppLocalizations.of(context)?.tabShoppingProfile ?? 'Alışveriş & Profil',
-                    badgeText: shoppingCount > 0 ? '$shoppingCount' : null,
-                    onTap: () => onTap(3),
+                  Expanded(
+                    child: _DockTabItem(
+                      index: 2,
+                      currentIndex: currentIndex,
+                      icon: Icons.shopping_cart_checkout_rounded,
+                      label: l10n?.tabShoppingProfile ?? 'Alışveriş',
+                      badgeText: shoppingCount > 0 ? '$shoppingCount' : null,
+                      onTap: () => onTap(2),
+                    ),
                   ),
                 ],
               ),
@@ -324,7 +337,7 @@ class _DockTabItem extends StatelessWidget {
         behavior: HitTestBehavior.opaque,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
           decoration: BoxDecoration(
             color: isSelected ? context.pastelSageTint : Colors.transparent,
             borderRadius: BorderRadius.circular(14),
@@ -352,9 +365,6 @@ class _DockTabItem extends StatelessWidget {
                         decoration: BoxDecoration(
                           color: context.pastelPeachTint,
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(
-                            color: context.accentWarm.withValues(alpha: 0.4),
-                          ),
                         ),
                         child: Text(
                           badgeText!,
@@ -371,6 +381,9 @@ class _DockTabItem extends StatelessWidget {
               const SizedBox(height: 4),
               Text(
                 label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
                 style: TextStyle(
                   color: isSelected ? activeColor : inactiveColor,
                   fontSize: 11,

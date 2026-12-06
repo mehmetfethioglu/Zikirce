@@ -12,6 +12,7 @@ import 'package:organicscore/features/recipes/data/kilerce_recipe_catalog.dart';
 import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
 import 'package:organicscore/features/recipes/domain/meal_plan_generator.dart';
 import 'package:organicscore/features/recipes/domain/recipe_recommendation_engine.dart';
+import 'package:organicscore/features/recipes/presentation/meal_plan_home_screen.dart';
 import 'package:organicscore/features/recipes/presentation/recipe_explorer_screen.dart';
 
 void main() {
@@ -519,7 +520,7 @@ void main() {
       kilerNotifier.dispose();
     });
 
-    testWidgets('RecipeExplorerScreen Tarif Keşfet ve Yemek Listem modları çalışır', (tester) async {
+    testWidgets('RecipeExplorerScreen sekmesiz çalışır ve filtreleme yapar', (tester) async {
       final repo = InMemoryMealModuleRepository();
 
       await tester.pumpWidget(
@@ -550,9 +551,9 @@ void main() {
 
       expect(find.byType(KilerceLogoMark), findsWidgets);
 
-      // Mode pills & streamlined single-row filter trigger visible
-      expect(find.textContaining('Tarif Keşfet'), findsOneWidget);
-      expect(find.textContaining('Yemek Listem'), findsOneWidget);
+      // Mode tabs must be removed from RecipeExplorerScreen
+      expect(find.textContaining('Tarif Keşfet'), findsNothing);
+      expect(find.textContaining('Yemek Listem'), findsNothing);
       expect(find.text('Filtrele'), findsOneWidget);
       expect(find.text('🫒 Ege'), findsNothing);
 
@@ -585,9 +586,27 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Klasik Köy Menemeni'), findsOneWidget);
       expect(find.byTooltip('Takvime Ekle'), findsWidgets);
+    });
 
-      // Switch to Yemek Listem mode and generate 7-day plan
-      await tester.tap(find.textContaining('Yemek Listem'));
+    testWidgets('MealPlanHomeScreen haftalık akıllı plan oluşturur', (tester) async {
+      final repo = InMemoryMealModuleRepository();
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            mealModuleRepositoryProvider.overrideWithValue(repo),
+            activeProfileLoaderProvider.overrideWithValue(() async => null),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.lightTheme,
+            home: const Scaffold(
+              body: SafeArea(
+                child: MealPlanHomeScreen(),
+              ),
+            ),
+          ),
+        ),
+      );
       await tester.pumpAndSettle();
 
       final generateButton = find.textContaining('Akıllı Haftalık Liste Oluştur');

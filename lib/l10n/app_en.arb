@@ -2,10 +2,11 @@
   "@@locale": "en",
   "appTitle": "Kilerce: Pantry, Barcode & Recipes",
   "brandTagline": "BARCODE • PANTRY • RECIPES",
+  "tabMealPlan": "Meal Plan",
   "tabPantry": "My Pantry",
-  "tabRecipes": "Meals & Recipes",
+  "tabRecipes": "Recipes",
   "tabScanner": "Barcode & Scan",
-  "tabShoppingProfile": "Shopping & Profile",
+  "tabShoppingProfile": "Shopping",
   "pantrySummaryBadge": "{count} Items • Score {score}",
   "@pantrySummaryBadge": {
     "placeholders": {

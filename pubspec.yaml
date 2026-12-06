@@ -2,7 +2,7 @@ name: organicscore
 description: "Kilerce: Barkod, Dolap & Tarif - Akıllı Mutfak Envanteri, Gıda Analizi ve Yemek Tavsiye Asistanı."
 publish_to: 'none'
 
-version: 3.3.11+28
+version: 3.4.0+29
 
 environment:
   sdk: ^3.12.2

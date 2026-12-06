@@ -15,16 +15,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get brandTagline => 'BARCODE • PANTRY • RECIPES';
 
   @override
+  String get tabMealPlan => 'Meal Plan';
+
+  @override
   String get tabPantry => 'My Pantry';
 
   @override
-  String get tabRecipes => 'Meals & Recipes';
+  String get tabRecipes => 'Recipes';
 
   @override
   String get tabScanner => 'Barcode & Scan';
 
   @override
-  String get tabShoppingProfile => 'Shopping & Profile';
+  String get tabShoppingProfile => 'Shopping';
 
   @override
   String pantrySummaryBadge(int count, int score) {

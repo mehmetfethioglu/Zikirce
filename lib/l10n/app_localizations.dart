@@ -110,6 +110,12 @@ abstract class AppLocalizations {
   /// **'BARKOD • DOLAP • TARİF'**
   String get brandTagline;
 
+  /// No description provided for @tabMealPlan.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yemek Listem'**
+  String get tabMealPlan;
+
   /// No description provided for @tabPantry.
   ///
   /// In tr, this message translates to:
@@ -119,7 +125,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabRecipes.
   ///
   /// In tr, this message translates to:
-  /// **'Yemek & Tarif'**
+  /// **'Tarifler'**
   String get tabRecipes;
 
   /// No description provided for @tabScanner.
@@ -131,7 +137,7 @@ abstract class AppLocalizations {
   /// No description provided for @tabShoppingProfile.
   ///
   /// In tr, this message translates to:
-  /// **'Alışveriş & Profil'**
+  /// **'Alışveriş'**
   String get tabShoppingProfile;
 
   /// No description provided for @pantrySummaryBadge.

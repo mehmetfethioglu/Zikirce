@@ -269,10 +269,18 @@ class BioMinimalUi {
     return BoxDecoration(
       color: fillColor ?? context.surfaceColor,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(
-        color: accentBorder ?? context.cardBorderColor,
-        width: 1.0,
-      ),
+      border: accentBorder != null
+          ? Border.all(color: accentBorder, width: 1.0)
+          : null,
+      boxShadow: context.isDarkMode
+          ? null
+          : [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.035),
+                blurRadius: 12,
+                offset: const Offset(0, 3),
+              ),
+            ],
     );
   }
 

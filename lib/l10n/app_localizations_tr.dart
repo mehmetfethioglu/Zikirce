@@ -15,16 +15,19 @@ class AppLocalizationsTr extends AppLocalizations {
   String get brandTagline => 'BARKOD • DOLAP • TARİF';
 
   @override
+  String get tabMealPlan => 'Yemek Listem';
+
+  @override
   String get tabPantry => 'Kilerim';
 
   @override
-  String get tabRecipes => 'Yemek & Tarif';
+  String get tabRecipes => 'Tarifler';
 
   @override
   String get tabScanner => 'Barkod & Analiz';
 
   @override
-  String get tabShoppingProfile => 'Alışveriş & Profil';
+  String get tabShoppingProfile => 'Alışveriş';
 
   @override
   String pantrySummaryBadge(int count, int score) {

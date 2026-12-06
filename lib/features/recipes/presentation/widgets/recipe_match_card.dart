@@ -47,7 +47,6 @@ class RecipeMatchCard extends StatelessWidget {
       height: 192,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: context.cardBorderColor, width: 1),
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(21),

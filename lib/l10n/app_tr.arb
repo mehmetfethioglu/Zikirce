@@ -2,10 +2,11 @@
   "@@locale": "tr",
   "appTitle": "Kilerce: Barkod, Dolap & Tarif",
   "brandTagline": "BARKOD • DOLAP • TARİF",
+  "tabMealPlan": "Yemek Listem",
   "tabPantry": "Kilerim",
-  "tabRecipes": "Yemek & Tarif",
+  "tabRecipes": "Tarifler",
   "tabScanner": "Barkod & Analiz",
-  "tabShoppingProfile": "Alışveriş & Profil",
+  "tabShoppingProfile": "Alışveriş",
   "pantrySummaryBadge": "{count} Ürün • Skor {score}",
   "@pantrySummaryBadge": {
     "placeholders": {

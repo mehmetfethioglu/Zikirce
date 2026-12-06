@@ -1,0 +1,1 @@
+Kilerce v3.4.0: Daha sade ve ferah 3 sekmeli yeni arayüz! Yemek Listem artık ana sayfa, Tarifler sekmesiz akışa geçti. Kilerim ve Barkod & Analiz ise Alışveriş sekmesindeki kartlarla açılıyor; çerçevesiz kartlarla okuma konforu artırıldı.

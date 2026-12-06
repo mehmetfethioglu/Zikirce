@@ -48,11 +48,39 @@ class ChangelogRelease {
 
 class ChangelogService {
   static const String _prefKeyLastSeenVersionCode = 'Changelog_LastSeenVersionCode';
-  static const int currentVersionCode = 28;
-  static const String currentVersionName = '3.3.11';
+  static const int currentVersionCode = 29;
+  static const String currentVersionName = '3.4.0';
 
   /// Sürüm geçmişi (En yeni sürüm en başta yer alır)
   static const List<ChangelogRelease> releases = [
+    ChangelogRelease(
+      versionCode: 29,
+      versionName: '3.4.0',
+      releaseDateTr: 'Aralık 2026',
+      releaseDateEn: 'December 2026',
+      items: [
+        ChangelogItem(
+          type: ChangelogType.newFeature,
+          titleTr: 'Yeni 3 Sekmeli Sade Tasarım & Yemek Listem Ana Sayfası',
+          titleEn: 'New 3-Tab Calm Layout & Meal Plan Home',
+          descTr:
+              'Yemek Listem artık doğrudan ana sayfa! Tarifler sekmesiz akışa geçti; Kilerim ve Barkod & Analiz ise Alışveriş sekmesindeki kartlarla tek dokunuşla açılıyor.',
+          descEn:
+              'Meal Plan is now your home screen! Recipes moved to a tabless feed, while My Pantry and Barcode & Scan open cleanly from cards in the Shopping tab.',
+          icon: Icons.auto_awesome_mosaic_rounded,
+        ),
+        ChangelogItem(
+          type: ChangelogType.improvement,
+          titleTr: 'Çerçevesiz Kartlar & Daha Ferah Okunabilirlik',
+          titleEn: 'Borderless Cards & Cleaner Readability',
+          descTr:
+              'Kilerce renk paleti korunarak boğucu kart çerçeveleri kaldırıldı; haftalık plan ayarları tek Planla menüsünde toplandı.',
+          descEn:
+              'Removed heavy card borders while keeping Kilerce signature colors, and tucked planner controls into a single clean Plan sheet.',
+          icon: Icons.palette_outlined,
+        ),
+      ],
+    ),
     ChangelogRelease(
       versionCode: 28,
       versionName: '3.3.11',
