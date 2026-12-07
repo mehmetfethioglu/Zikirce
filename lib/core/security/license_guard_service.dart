@@ -130,6 +130,20 @@ class LicenseVerificationResult {
 class LicenseGuardService {
   LicenseGuardService._();
 
+  static const String freeCoreTier = 'free_core';
+
+  static LicenseVerificationResult _freeCoreResult([HasibuLicensePayload? p]) =>
+      LicenseVerificationResult(
+        isValid: true,
+        isExpired: false,
+        isClockTampered: false,
+        isHardwareMismatch: false,
+        payload: p,
+        reason: p == null
+            ? 'Ücretsiz Çekirdek PDKS modu aktif (reklamsız, süresiz).'
+            : 'Ücretsiz Çekirdek PDKS modu aktif (${p.company}).',
+      );
+
   /// Akarworks Lisans Otoritesi sabit Ed25519 tohum materyali (imza doğrulama anahtar çifti için)
   static final List<int> _authoritySeedBytes = crypto.sha256
       .convert(utf8.encode('AKARWORKS-HASIBU-ED25519-ROOT-AUTHORITY-2026'))
@@ -214,6 +228,7 @@ class LicenseGuardService {
     int currentBranchCount = 0,
   }) async {
     final trimmed = licenseToken.trim();
+    if (trimmed == freeCoreTier) return _freeCoreResult();
     if (trimmed.isEmpty) {
       return const LicenseVerificationResult(
         isValid: false,
@@ -315,6 +330,7 @@ class LicenseGuardService {
     int currentBranchCount = 0,
   }) {
     final trimmed = licenseToken.trim();
+    if (trimmed == freeCoreTier) return _freeCoreResult();
     if (trimmed.isEmpty) {
       return const LicenseVerificationResult(
         isValid: false,
@@ -395,6 +411,7 @@ class LicenseGuardService {
     int currentEmployeeCount = 0,
     int currentBranchCount = 0,
   }) {
+    if (payload.tier == freeCoreTier) return _freeCoreResult(payload);
     final checkTime = (now ?? DateTime.now()).toUtc();
     final deviceHw = (expectedHwId != null && expectedHwId.trim().isNotEmpty)
         ? expectedHwId.trim()

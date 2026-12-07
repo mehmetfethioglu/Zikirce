@@ -3,31 +3,25 @@ using System.Text.Json.Serialization;
 namespace HasibuBranchBridge.Models;
 
 /// <summary>
-/// Şube akıllı terazi köprüsü çalışma yapılandırması (hassas sırlar DPAPI kasasında tutulur).
+/// Şube PDKS terminal köprüsü çalışma yapılandırması (hassas sırlar DPAPI kasasında tutulur).
 /// </summary>
 public sealed record BridgeConfig
 {
-    public string DeviceSlug { get; init; } = "sube_d35";
-    public string DeviceName { get; init; } = "Hasibu Şube Terazi Köprüsü";
+    public string DeviceSlug { get; init; } = "sube_terminal";
+    public string DeviceName { get; init; } = "Hasibu Şube Terminal Köprüsü";
     public string CloudProfileId { get; init; } = "default";
     public int BranchId { get; init; } = 1;
     public string BranchCode { get; init; } = "MERKEZ";
     public string BranchName { get; init; } = "Merkez";
-    public string TerminalIp { get; init; } = "192.168.9.150";
+    public string TerminalIp { get; init; } = string.Empty;
     public int TerminalPort { get; init; } = 4370;
     public int MachineNo { get; init; } = 1;
-    public int CommKey { get; init; } = 437029;
+    public int CommKey { get; init; } = 0;
     public int DebounceSeconds { get; init; } = 3;
     public int CatchUpPollMinutes { get; init; } = 3;
     public int KeepAliveSeconds { get; init; } = 30;
     public string LocalMirrorFolder { get; init; } = "auto";
-    /// <summary>
-    /// true ise bağlı Google hesabından türetilen <c>account_auto</c> yerine DPAPI kasasındaki özel <c>WorkspaceKey</c> kullanılır.
-    /// </summary>
     public bool UseCustomWorkspaceKey { get; init; } = false;
-    /// <summary>
-    /// Yalnızca --import-config içe aktarımında okunur; sonrasında config.json'dan temizlenip DPAPI'ye taşınır.
-    /// </summary>
     public string? WorkspaceKey { get; init; }
 }
 
@@ -76,6 +70,8 @@ public sealed record BranchInboxPayload
     public string ExportedAt { get; init; } = string.Empty;
     public List<AttendanceRecord> AttendanceLogs { get; init; } = new();
     public List<DeviceUserRecord> DeviceUsers { get; init; } = new();
+    public DeviceHealthSnapshot? DeviceHealth { get; init; }
+    public List<BranchCommandResultRecord> CommandResults { get; init; } = new();
 }
 
 public sealed record BranchInboxEnvelope
@@ -109,6 +105,10 @@ public sealed record LocalInboxCacheState
 [JsonSerializable(typeof(BranchInboxPayload))]
 [JsonSerializable(typeof(BranchInboxEnvelope))]
 [JsonSerializable(typeof(LocalInboxCacheState))]
+[JsonSerializable(typeof(DeviceHealthSnapshot))]
+[JsonSerializable(typeof(BranchCommandItem))]
+[JsonSerializable(typeof(BranchCommandEnvelope))]
+[JsonSerializable(typeof(BranchCommandResultRecord))]
 internal sealed partial class BridgeJsonContext : JsonSerializerContext
 {
 }

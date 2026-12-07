@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/guide/hasibu_user_guide_models.dart';
 import '../../domain/pdks_models.dart';
 import '../../domain/pdks_print_builders.dart';
 import '../providers/pdks_providers.dart';
 import 'hasibu_print_preview_dialog.dart';
 import 'employee_history_dossier_dialog.dart';
 import '../widgets/employee_profile_avatar.dart';
+import '../widgets/hasibu_full_page_scaffold.dart';
 import '../widgets/hasibu_theme_palette.dart';
 
 /// Çok Günlü Personel Devam / Devamsızlık, Geç Kalma ve İzin Analiz Raporu Ekranı.
@@ -175,133 +177,126 @@ class _AttendanceAbsenceReportViewState
     );
     String? exportFeedback;
 
-    await showDialog<void>(
-      context: context,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          final pal = HasibuPalette.of(ctx);
-          return AlertDialog(
-            title: Row(
-              children: [
-                const Icon(
-                  Icons.table_view_rounded,
-                  color: Color(0xFF059669),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (dialogCtx) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final pal = HasibuPalette.of(ctx);
+            return HasibuFullPageScaffold(
+              maxWidth: 820,
+              useCloseIcon: true,
+              guideTopicId: HasibuGuideTopicId.attendanceReport,
+              title: Text(
+                'Devam / Devamsızlık Raporu CSV ($startKey → $endKey)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Devam / Devamsızlık Raporu CSV ($startKey → $endKey)',
-                    style: const TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            content: SizedBox(
-              width: 680,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
+              ),
+              bottomBar: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                alignment: WrapAlignment.end,
                 children: [
-                  Text(
-                    'Excel ile doğrudan uyumlu (; ayraçlı, UTF-8 BOM destekli) dönemlik devam/devamsızlık raporu.',
-                    style: TextStyle(fontSize: 12, color: pal.textSecondary),
+                  TextButton(
+                    onPressed: () => Navigator.of(dialogCtx).pop(),
+                    child: const Text('Kapat'),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    key: const ValueKey('report_export_path_field'),
-                    controller: filePathCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Kaydedilecek Dosya Adı / Yolu (.csv)',
-                      prefixIcon: Icon(Icons.save_alt_rounded, size: 18),
-                    ),
+                  OutlinedButton.icon(
+                    key: const ValueKey('report_copy_csv_button'),
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: csvContent));
+                      if (dialogCtx.mounted) {
+                        setDialogState(() {
+                          exportFeedback =
+                              'Devam / Devamsızlık raporu panoya kopyalandı.';
+                        });
+                      }
+                    },
+                    icon: const Icon(Icons.copy_all_rounded, size: 16),
+                    label: const Text('Kopyala'),
                   ),
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    height: 240,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: pal.subtle,
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: pal.border),
+                  FilledButton.icon(
+                    key: const ValueKey('report_save_csv_file_button'),
+                    onPressed: () async {
+                      try {
+                        final targetPath = filePathCtrl.text.trim().isEmpty
+                            ? 'Hasibu_Devam_Raporu_${startKey}_$endKey.csv'
+                            : filePathCtrl.text.trim();
+                        final f = File(targetPath);
+                        await f.writeAsString('\uFEFF$csvContent');
+                        if (dialogCtx.mounted) {
+                          setDialogState(() {
+                            exportFeedback = 'Kaydedildi: ${f.path}';
+                          });
+                        }
+                      } catch (_) {
+                        if (dialogCtx.mounted) {
+                          setDialogState(() {
+                            exportFeedback =
+                                'Panoya kopyalama hazır (Dosya yazma izni kısıtlı).';
+                          });
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.download_done_rounded, size: 16),
+                    label: const Text('CSV Kaydet'),
+                  ),
+                ],
+              ),
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextField(
+                      key: const ValueKey('report_export_path_field'),
+                      controller: filePathCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Dosya Adı / Yolu (.csv)',
+                        prefixIcon: Icon(Icons.save_alt_rounded, size: 18),
+                      ),
                     ),
-                    child: SingleChildScrollView(
-                      child: SelectableText(
-                        csvContent,
-                        style: TextStyle(
-                          fontFamily: 'Consolas',
-                          fontSize: 11.5,
-                          color: pal.textPrimary,
+                    const SizedBox(height: 12),
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: pal.card,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: pal.border),
+                        ),
+                        child: SingleChildScrollView(
+                          child: SelectableText(
+                            csvContent,
+                            style: TextStyle(
+                              fontFamily: 'Consolas',
+                              fontSize: 11.5,
+                              color: pal.textPrimary,
+                            ),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                  if (exportFeedback != null) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      exportFeedback!,
-                      style: const TextStyle(
-                        color: Color(0xFF059669),
-                        fontWeight: FontWeight.w700,
-                        fontSize: 12,
+                    if (exportFeedback != null) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        exportFeedback!,
+                        style: const TextStyle(
+                          color: Color(0xFF059669),
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                        ),
                       ),
-                    ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: const Text('Kapat'),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('report_copy_csv_button'),
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: csvContent));
-                  if (dialogCtx.mounted) {
-                    setDialogState(() {
-                      exportFeedback =
-                          'Devam / Devamsızlık raporu panoya kopyalandı.';
-                    });
-                  }
-                },
-                icon: const Icon(Icons.copy_all_rounded, size: 16),
-                label: const Text('Panoya Kopyala'),
-              ),
-              FilledButton.icon(
-                key: const ValueKey('report_save_csv_file_button'),
-                onPressed: () async {
-                  try {
-                    final targetPath = filePathCtrl.text.trim().isEmpty
-                        ? 'Hasibu_Devam_Raporu_${startKey}_$endKey.csv'
-                        : filePathCtrl.text.trim();
-                    final f = File(targetPath);
-                    await f.writeAsString('\uFEFF$csvContent');
-                    if (dialogCtx.mounted) {
-                      setDialogState(() {
-                        exportFeedback =
-                            'Excel uyumlu CSV dosyası kaydedildi: ${f.path}';
-                      });
-                    }
-                  } catch (_) {
-                    if (dialogCtx.mounted) {
-                      setDialogState(() {
-                        exportFeedback =
-                            'Panoya kopyalama hazır (Dosya yazma izni kısıtlı).';
-                      });
-                    }
-                  }
-                },
-                icon: const Icon(Icons.download_done_rounded, size: 16),
-                label: const Text('CSV Olarak Kaydet'),
-              ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
 
@@ -392,30 +387,16 @@ class _AttendanceAbsenceReportViewState
                         alignment: WrapAlignment.spaceBetween,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Çok Günlü Devam / Devamsızlık Raporu',
-                                style: TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: pal.textPrimary,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                'Dönem: $rangeDisplay',
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: pal.textSecondary,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                            ],
+                          Text(
+                            'Çok Günlü Devam / Devamsızlık Raporu',
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w800,
+                              color: pal.textPrimary,
+                            ),
                           ),
                           Wrap(
-                            spacing: 8,
+                            spacing: 6,
                             runSpacing: 6,
                             children: [
                               OutlinedButton.icon(
@@ -453,7 +434,7 @@ class _AttendanceAbsenceReportViewState
                                   Icons.table_view_rounded,
                                   size: 16,
                                 ),
-                                label: const Text('Excel / CSV'),
+                                label: const Text('CSV'),
                               ),
                               OutlinedButton.icon(
                                 key: const ValueKey('report_print_button'),
@@ -480,8 +461,8 @@ class _AttendanceAbsenceReportViewState
                                   final filterParts = <String>[
                                     branchName,
                                     deptName,
-                                    if (_onlyWithAbsences) 'Sadece Devamsızlar',
-                                    if (_onlyWithLates) 'Sadece Geç Kalanlar',
+                                    if (_onlyWithAbsences) 'Devamsızlar',
+                                    if (_onlyWithLates) 'Geç Kalanlar',
                                     if (_excludeSundays) 'Pazar Hariç',
                                     if (_searchCtrl.text.trim().isNotEmpty)
                                       'Arama: "${_searchCtrl.text.trim()}"',
@@ -668,58 +649,63 @@ class _AttendanceAbsenceReportViewState
                         },
                       ),
                       const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          for (final preset in AttendanceReportPreset.values)
-                            ChoiceChip(
-                              key: ValueKey('report_preset_${preset.name}'),
-                              visualDensity: VisualDensity.compact,
-                              label: Text(
-                                preset.label,
-                                style: const TextStyle(fontSize: 11.5),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          children: [
+                            for (final preset
+                                in AttendanceReportPreset.values) ...[
+                              ChoiceChip(
+                                key: ValueKey('report_preset_${preset.name}'),
+                                visualDensity: VisualDensity.compact,
+                                label: Text(
+                                  preset.label,
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                selected: _preset == preset,
+                                onSelected: (_) => _applyPreset(preset),
                               ),
-                              selected: _preset == preset,
-                              onSelected: (_) => _applyPreset(preset),
+                              const SizedBox(width: 6),
+                            ],
+                            FilterChip(
+                              key: const ValueKey('report_filter_only_absent'),
+                              visualDensity: VisualDensity.compact,
+                              label: const Text(
+                                'Devamsızlar',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                              selected: _onlyWithAbsences,
+                              onSelected: (v) =>
+                                  setState(() => _onlyWithAbsences = v),
                             ),
-                          FilterChip(
-                            key: const ValueKey('report_filter_only_absent'),
-                            visualDensity: VisualDensity.compact,
-                            label: const Text(
-                              'Sadece Devamsızlar',
-                              style: TextStyle(fontSize: 11.5),
+                            const SizedBox(width: 6),
+                            FilterChip(
+                              key: const ValueKey('report_filter_only_late'),
+                              visualDensity: VisualDensity.compact,
+                              label: const Text(
+                                'Geç Kalanlar',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                              selected: _onlyWithLates,
+                              onSelected: (v) =>
+                                  setState(() => _onlyWithLates = v),
                             ),
-                            selected: _onlyWithAbsences,
-                            onSelected: (v) =>
-                                setState(() => _onlyWithAbsences = v),
-                          ),
-                          FilterChip(
-                            key: const ValueKey('report_filter_only_late'),
-                            visualDensity: VisualDensity.compact,
-                            label: const Text(
-                              'Sadece Geç Kalanlar',
-                              style: TextStyle(fontSize: 11.5),
+                            const SizedBox(width: 6),
+                            FilterChip(
+                              key: const ValueKey(
+                                'report_filter_exclude_sundays',
+                              ),
+                              visualDensity: VisualDensity.compact,
+                              label: const Text(
+                                'Pazar Hariç',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                              selected: _excludeSundays,
+                              onSelected: (v) =>
+                                  setState(() => _excludeSundays = v),
                             ),
-                            selected: _onlyWithLates,
-                            onSelected: (v) =>
-                                setState(() => _onlyWithLates = v),
-                          ),
-                          FilterChip(
-                            key: const ValueKey(
-                              'report_filter_exclude_sundays',
-                            ),
-                            visualDensity: VisualDensity.compact,
-                            label: const Text(
-                              'Pazar Hariç',
-                              style: TextStyle(fontSize: 11.5),
-                            ),
-                            selected: _excludeSundays,
-                            onSelected: (v) =>
-                                setState(() => _excludeSundays = v),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -984,14 +970,6 @@ class _PeriodSummaryCard extends ConsumerWidget {
     required this.showBranchName,
   });
 
-  static String _shortDayMonth(String dateKey) {
-    final parts = dateKey.split('-');
-    if (parts.length == 3) {
-      return '${parts[2].padLeft(2, '0')}.${parts[1].padLeft(2, '0')}';
-    }
-    return dateKey;
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final pal = HasibuPalette.of(context);
@@ -1004,27 +982,17 @@ class _PeriodSummaryCard extends ConsumerWidget {
             : const Color(0xFF059669));
 
     final subtitle = showBranchName
-        ? '#${item.employee.cardNo} • ${item.department.name} • ${item.branch.name}'
-        : '#${item.employee.cardNo} • ${item.department.name}';
+        ? '${item.department.name} · ${item.branch.name}'
+        : item.department.name;
 
-    final visibleAbsentDates =
-        item.absentDateKeys.take(4).map(_shortDayMonth).toList(growable: false);
-    final hiddenAbsentCount =
-        item.absentDateKeys.length - visibleAbsentDates.length;
-
-    final extraParts = <String>[
-      if (item.onLeaveDays > 0) 'İzin: ${item.onLeaveDays}g',
-      if (item.sickReportDays > 0) 'Rapor: ${item.sickReportDays}g',
-      if (item.missingCheckOutDays > 0)
-        'Eksik çıkış: ${item.missingCheckOutDays}g',
-    ];
+    final int leaveTotal = item.onLeaveDays + item.sickReportDays;
 
     return Material(
       color: pal.card,
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: ValueKey('report_employee_card_${item.employee.cardNo}'),
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         onTap: () => showEmployeeHistoryAndDossierDialog(
           context,
           ref,
@@ -1032,23 +1000,22 @@ class _PeriodSummaryCard extends ConsumerWidget {
           initialTabIndex: 0,
         ),
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
             border: Border.all(color: pal.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Satır 1: Avatar + İsim/Bölüm + Sade Devam Oranı
               Row(
                 children: [
                   EmployeeProfileAvatar(
                     employee: item.employee,
-                    size: 38,
-                    borderColor: rateColor.withValues(alpha: 0.40),
+                    size: 48,
+                    borderColor: rateColor.withValues(alpha: 0.45),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1058,18 +1025,18 @@ class _PeriodSummaryCard extends ConsumerWidget {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
                             color: pal.textPrimary,
                           ),
                         ),
-                        const SizedBox(height: 1),
+                        const SizedBox(height: 2),
                         Text(
                           subtitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 12,
                             color: pal.textSecondary,
                           ),
                         ),
@@ -1095,7 +1062,7 @@ class _PeriodSummaryCard extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 2),
+                  const SizedBox(width: 4),
                   Icon(
                     Icons.chevron_right_rounded,
                     size: 18,
@@ -1104,85 +1071,50 @@ class _PeriodSummaryCard extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              // Satır 2: Sade 4 Sütunlu Metrik Çubuğu
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: pal.subtle,
-                  borderRadius: BorderRadius.circular(9),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _CardMetricColumn(
-                        label: 'Devam',
-                        value: '${item.presentDays}g',
-                        valueColor: item.presentDays > 0
-                            ? const Color(0xFF059669)
-                            : pal.textMuted,
-                      ),
-                    ),
-                    Expanded(
-                      child: _CardMetricColumn(
-                        label: 'Devamsız',
-                        value: '${item.absentDays}g',
-                        valueColor: item.absentDays > 0
-                            ? const Color(0xFFDC2626)
-                            : pal.textMuted,
-                      ),
-                    ),
-                    Expanded(
-                      child: _CardMetricColumn(
-                        label: 'Geç',
-                        value: item.lateDays > 0
-                            ? '${item.lateDays}g (${item.totalLateMinutes}d)'
-                            : '—',
-                        valueColor: item.lateDays > 0
-                            ? const Color(0xFFD97706)
-                            : pal.textMuted,
-                      ),
-                    ),
-                    Expanded(
-                      child: _CardMetricColumn(
-                        label: 'Net Süre',
-                        value: '$workedHours sa',
-                        valueColor: pal.textPrimary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Satır 3: Yalnızca istisna varsa tek sakin metin satırı
-              if (visibleAbsentDates.isNotEmpty) ...[
-                const SizedBox(height: 7),
-                Text(
-                  'Devamsız günler: ${visibleAbsentDates.join(', ')}'
-                  '${hiddenAbsentCount > 0 ? ' (+$hiddenAbsentCount)' : ''}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFFDC2626),
+              Wrap(
+                spacing: 12,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  _ReportIconStat(
+                    icon: Icons.check_circle_outline_rounded,
+                    text: '${item.presentDays}g',
+                    color: item.presentDays > 0
+                        ? const Color(0xFF059669)
+                        : pal.textMuted,
                   ),
-                ),
-              ],
-              if (extraParts.isNotEmpty) ...[
-                SizedBox(height: visibleAbsentDates.isNotEmpty ? 3 : 7),
-                Text(
-                  extraParts.join(' • '),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
+                  _ReportIconStat(
+                    icon: Icons.cancel_outlined,
+                    text: '${item.absentDays}g',
+                    color: item.absentDays > 0
+                        ? const Color(0xFFDC2626)
+                        : pal.textMuted,
+                  ),
+                  if (item.lateDays > 0)
+                    _ReportIconStat(
+                      icon: Icons.schedule_rounded,
+                      text: '${item.lateDays}g · ${item.totalLateMinutes}dk',
+                      color: const Color(0xFFD97706),
+                    ),
+                  _ReportIconStat(
+                    icon: Icons.timelapse_rounded,
+                    text: '${workedHours}s',
                     color: pal.textSecondary,
                   ),
-                ),
-              ],
+                  if (leaveTotal > 0)
+                    _ReportIconStat(
+                      icon: Icons.event_note_outlined,
+                      text: '${leaveTotal}g',
+                      color: pal.accent,
+                    ),
+                  if (item.missingCheckOutDays > 0)
+                    _ReportIconStat(
+                      icon: Icons.warning_amber_rounded,
+                      text: '${item.missingCheckOutDays} eksik',
+                      color: const Color(0xFFD97706),
+                    ),
+                ],
+              ),
             ],
           ),
         ),
@@ -1191,43 +1123,34 @@ class _PeriodSummaryCard extends ConsumerWidget {
   }
 }
 
-class _CardMetricColumn extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color valueColor;
+class _ReportIconStat extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
 
-  const _CardMetricColumn({
-    required this.label,
-    required this.value,
-    required this.valueColor,
+  const _ReportIconStat({
+    required this.icon,
+    required this.text,
+    required this.color,
   });
 
   @override
   Widget build(BuildContext context) {
-    final pal = HasibuPalette.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 10.5,
-            fontWeight: FontWeight.w600,
-            color: pal.textMuted,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          value,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w800,
-            color: valueColor,
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
           ),
         ),
       ],

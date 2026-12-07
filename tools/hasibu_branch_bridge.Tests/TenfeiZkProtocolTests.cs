@@ -100,4 +100,22 @@ public class TenfeiZkProtocolTests
         Assert.Equal("2026-11-22T08:30:45.000", rt.Timestamp);
         Assert.Equal(string.Empty, rt.IntegrityHash);
     }
+
+    [Fact]
+    public void ParseFreeSizesPayload_ExtractsCountsAndCapacity()
+    {
+        var raw = new byte[80];
+        BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(16, 4), 45);
+        BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(32, 4), 8600);
+        BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(64, 4), 10000);
+        BinaryPrimitives.WriteInt32LittleEndian(raw.AsSpan(72, 4), 42);
+
+        var health = TenfeiZkClient.ParseFreeSizesPayload(raw, "D35", "SN-999");
+        Assert.Equal(45, health.UserCount);
+        Assert.Equal(8600, health.LogCount);
+        Assert.Equal(10000, health.LogCapacityMax);
+        Assert.Equal(42, health.FaceCount);
+        Assert.Equal("D35", health.FirmwareVersion);
+        Assert.Equal("SN-999", health.SerialNumber);
+    }
 }

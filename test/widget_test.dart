@@ -515,16 +515,22 @@ void main() {
     // 2. İlk kurulum yönetici bilgileriyle giriş yapıp zorunlu parola güncellemesini tamamla
     await _completeInitialAdminLogin(tester);
 
-    // 3. Uygulama içerisinde üst barda Şirket Logosu, Kişisel Tema ve Ayarlar butonu görünür; mobil geçici buton kaldırılmıştır
+    // 3. Üst barda yalnızca Şirket Logosu, Ayarlar ve Çıkış butonları bulunur; diğer araçlar Ayarlar'a taşınmıştır
     expect(
       find.byKey(const ValueKey('appbar_company_logo_badge')),
       findsOneWidget,
     );
+    expect(find.byKey(const ValueKey('appbar_settings_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('appbar_logout_button')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('appbar_theme_selector_button')),
-      findsOneWidget,
+      findsNothing,
     );
-    expect(find.byKey(const ValueKey('appbar_settings_button')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('appbar_terminal_diag_button')),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('gmail_sync_setup_button')), findsNothing);
     expect(
       find.byKey(const ValueKey('appbar_mobile_mode_button')),
       findsNothing,
@@ -593,20 +599,6 @@ void main() {
     await tester.tap(find.text('Kapat'));
     await tester.pumpAndSettle();
 
-    // 4c. Üst bardaki Cihaz Bağlantı Kontrolü butonuna tıkla -> Bağlantı Tanılama penceresi açılır
-    await tester.tap(find.byKey(const ValueKey('appbar_terminal_diag_button')));
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('run_terminal_diag_button')),
-      findsOneWidget,
-    );
-    expect(
-      find.byKey(const ValueKey('diag_pull_terminal_logs_button')),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('Kapat'));
-    await tester.pumpAndSettle();
-
     // 5. Devam / Devamsızlık Raporu sekmesine geç -> KPI kartları, filtreler ve CSV dışa aktarımı çalışır
     await tester.tap(find.byKey(const ValueKey('nav_attendance_report')));
     await tester.pumpAndSettle();
@@ -651,7 +643,49 @@ void main() {
       findsOneWidget,
     );
 
-    // 7. Üst bardaki Gmail Eşitleme butonuna tıkla -> Google OAuth 2.0 & Drive kurulum penceresi açılır
+    // 7. Personel Portalına geç -> GMS/KPI olmadan yalnızca İK & PDKS özetleri görünür
+    await tester.tap(find.byKey(const ValueKey('nav_employee_portal')));
+    await tester.pumpAndSettle();
+    expect(find.text('Kalan Yıllık İzin'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('self_service_new_request_button')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('GMS.NET Net Maaş'), findsNothing);
+    expect(find.text('Yalın Üretim KPI'), findsNothing);
+
+    // 8. Üst bardaki Ayarlar ikonuna tıkla -> Ayarlar başlık listesi açılır; başlıklardan detay sayfalarına geçilir
+    await tester.tap(find.byKey(const ValueKey('appbar_settings_button')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('settings_tile_appearance')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_tile_company')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_tile_security')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_tile_cloud')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_tile_branches')), findsOneWidget);
+    expect(find.byKey(const ValueKey('settings_tile_about')), findsOneWidget);
+
+    // Şubeler & PDKS Terminalleri detayında yeni şube ekleme ve cihaz bağlantı kontrolü bulunur
+    await tester.tap(find.byKey(const ValueKey('settings_tile_branches')));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.add_business_rounded), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('appbar_terminal_diag_button')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('run_terminal_diag_button')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('diag_pull_terminal_logs_button')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Kapat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Geri'));
+    await tester.pumpAndSettle();
+
+    // Bulut Yedekleme detayında Google OAuth 2.0 & Drive Merkezi açılır
+    await tester.tap(find.byKey(const ValueKey('settings_tile_cloud')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('gmail_sync_setup_button')));
     await tester.pumpAndSettle();
     expect(
@@ -664,26 +698,22 @@ void main() {
     );
     await tester.tap(find.text('Kapat'));
     await tester.pumpAndSettle();
-
-    // 8. Personel Portalına geç -> GMS/KPI olmadan yalnızca İK & PDKS özetleri görünür
-    await tester.tap(find.byKey(const ValueKey('nav_employee_portal')));
+    await tester.tap(find.byTooltip('Geri'));
     await tester.pumpAndSettle();
-    expect(find.text('Kalan Yıllık İzin'), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('self_service_new_request_button')),
-      findsOneWidget,
-    );
-    expect(find.textContaining('GMS.NET Net Maaş'), findsNothing);
-    expect(find.text('Yalın Üretim KPI'), findsNothing);
 
-    // 9. Üst bardaki Ayarlar ikonuna tıkla -> Şirket, Şube & Cihaz Ayarları açılır
-    await tester.tap(find.byKey(const ValueKey('appbar_settings_button')));
+    // Kurumsal Kimlik detayında Şirket Logosu butonu bulunur
+    await tester.tap(find.byKey(const ValueKey('settings_tile_company')));
     await tester.pumpAndSettle();
-    expect(find.byIcon(Icons.add_business_rounded), findsOneWidget);
     expect(
       find.byKey(const ValueKey('settings_company_logo_button')),
       findsOneWidget,
     );
+    await tester.tap(find.byTooltip('Geri'));
+    await tester.pumpAndSettle();
+
+    // Görünüm & Tema detayında Tema Kartelası seçicisi bulunur
+    await tester.tap(find.byKey(const ValueKey('settings_tile_appearance')));
+    await tester.pumpAndSettle();
     expect(
       find.byKey(const ValueKey('settings_theme_segmented_button')),
       findsOneWidget,

@@ -45,6 +45,48 @@ public class BranchBridgeServiceTests
         public Task<bool> SendKeepAliveAsync(CancellationToken ct = default) =>
             Task.FromResult(KeepAliveResult);
 
+        public Task<bool> SyncDeviceTimeAsync(DateTime? targetTime = null, CancellationToken ct = default)
+        {
+            SyncClockCalls++;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> UpsertDeviceUserAsync(int uid, string cardNo, string fullName, int role = 0, CancellationToken ct = default)
+        {
+            UpsertUserCalls++;
+            return Task.FromResult(true);
+        }
+
+        public Task<bool> DeleteDeviceUserByUidAsync(int uid, CancellationToken ct = default)
+        {
+            DeleteUserCalls++;
+            return Task.FromResult(true);
+        }
+
+        public Task<DeviceHealthSnapshot?> GetDeviceHealthAsync(CancellationToken ct = default) =>
+            Task.FromResult<DeviceHealthSnapshot?>(HealthToReturn);
+
+        public Task<bool> ClearAttendanceLogsAsync(CancellationToken ct = default)
+        {
+            ClearLogsCalls++;
+            return Task.FromResult(true);
+        }
+
+        public int SyncClockCalls { get; private set; }
+        public int UpsertUserCalls { get; private set; }
+        public int DeleteUserCalls { get; private set; }
+        public int ClearLogsCalls { get; private set; }
+        public DeviceHealthSnapshot HealthToReturn { get; set; } = new()
+        {
+            FirmwareVersion = "ZKTeco-D35",
+            SerialNumber = "SN-TEST-01",
+            UserCount = 12,
+            FaceCount = 12,
+            LogCount = 100,
+            LogCapacityMax = 100000,
+            CheckedAtUtc = DateTime.UtcNow.ToString("O"),
+        };
+
         public Task DisconnectAsync()
         {
             IsConnected = false;
@@ -66,6 +108,8 @@ public class BranchBridgeServiceTests
     private sealed class FakeCloudUploader : ICloudInboxUploader
     {
         public readonly List<BranchInboxPayload> UploadedPayloads = new();
+        public BranchCommandEnvelope? PendingCommandsToReturn { get; set; }
+        public int ClearCommandsCount { get; private set; }
         public bool FailNextUpload { get; set; }
         private int _remainingFailures;
 
@@ -86,6 +130,20 @@ public class BranchBridgeServiceTests
                 UploadedPayloads.Add(payload);
             }
             return Task.FromResult(new InboxUploadResult(true, true, false, "hasibu_branch_inbox_devteysti_d35.enc", "OK"));
+        }
+
+        public Task<BranchCommandEnvelope?> FetchPendingCommandsAsync(
+            BridgeConfig config,
+            CancellationToken ct = default) =>
+            Task.FromResult(PendingCommandsToReturn);
+
+        public Task<bool> ClearPendingCommandsAsync(
+            BridgeConfig config,
+            CancellationToken ct = default)
+        {
+            ClearCommandsCount++;
+            PendingCommandsToReturn = null;
+            return Task.FromResult(true);
         }
 
         public void Dispose() { }
@@ -343,6 +401,91 @@ public class BranchBridgeServiceTests
         finally
         {
             try { Directory.Delete(tempRoot, recursive: true); } catch { }
+        }
+    }
+
+    [Fact]
+    public void BridgeConfig_HasGenericNonFactoryDefaults()
+    {
+        var cfg = new BridgeConfig();
+        Assert.Equal("sube_terminal", cfg.DeviceSlug);
+        Assert.Equal(string.Empty, cfg.TerminalIp);
+        Assert.Equal(0, cfg.CommKey);
+        Assert.DoesNotContain("Terazi", cfg.DeviceName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task BranchCommandProcessor_EnforcesReplayAndExpiry_AndExecutesValidCommands()
+    {
+        var processor = new BranchCommandProcessor();
+        var terminal = new FakeTerminalClient();
+        await terminal.ConnectAsync();
+
+        var now = new DateTime(2026, 12, 7, 10, 0, 0, DateTimeKind.Utc);
+        var env = new BranchCommandEnvelope
+        {
+            DeviceSlug = "sube_a",
+            Commands = new List<BranchCommandItem>
+            {
+                new() { CommandId = "cmd-1", Action = "sync_clock", ExpiresAtUtc = now.AddHours(1).ToString("O") },
+                new() { CommandId = "cmd-1", Action = "sync_clock", ExpiresAtUtc = now.AddHours(1).ToString("O") },
+                new() { CommandId = "cmd-exp", Action = "health_check", ExpiresAtUtc = now.AddMinutes(-5).ToString("O") },
+                new() { CommandId = "cmd-2", Action = "health_check", ExpiresAtUtc = now.AddHours(1).ToString("O") },
+            },
+        };
+
+        var results = await processor.ProcessCommandsAsync(env, terminal, nowUtc: now);
+        Assert.Equal(4, results.Count);
+        Assert.True(results[0].Success);
+        Assert.False(results[1].Success);
+        Assert.Contains("replay", results[1].Message, StringComparison.OrdinalIgnoreCase);
+        Assert.False(results[2].Success);
+        Assert.Contains("süresi", results[2].Message, StringComparison.OrdinalIgnoreCase);
+        Assert.True(results[3].Success);
+        Assert.NotNull(results[3].DeviceHealth);
+        Assert.Equal(1, terminal.SyncClockCalls);
+    }
+
+    [Fact]
+    public async Task BranchBridgeService_RunOnce_ExecutesPendingCommandsAndReportsHealth()
+    {
+        var (dir, cfg, cache, logger) = CreateHarness("cmd_bridge_test");
+        try
+        {
+            var terminal = new FakeTerminalClient();
+            await terminal.ConnectAsync();
+            var uploader = new FakeCloudUploader
+            {
+                PendingCommandsToReturn = new BranchCommandEnvelope
+                {
+                    DeviceSlug = cfg.DeviceSlug,
+                    Commands = new List<BranchCommandItem>
+                    {
+                        new()
+                        {
+                            CommandId = "remote-sync-1",
+                            Action = "sync_clock",
+                            ExpiresAtUtc = DateTime.UtcNow.AddHours(1).ToString("O"),
+                        },
+                    },
+                },
+            };
+
+            await using var service = new BranchBridgeService(cfg, terminal, uploader, cache, logger);
+            var (terminalOk, _, _, upload) = await service.RunOnceAsync(forceUpload: true);
+
+            Assert.True(terminalOk);
+            Assert.True(upload.Success);
+            Assert.Equal(1, terminal.SyncClockCalls);
+            Assert.Equal(1, uploader.ClearCommandsCount);
+            Assert.Single(uploader.UploadedPayloads);
+            Assert.NotNull(uploader.UploadedPayloads[0].DeviceHealth);
+            Assert.Single(uploader.UploadedPayloads[0].CommandResults);
+            Assert.True(uploader.UploadedPayloads[0].CommandResults[0].Success);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { }
         }
     }
 }

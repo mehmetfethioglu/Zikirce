@@ -43,28 +43,18 @@ class ShiftAndLateToleranceSettingsView extends ConsumerWidget {
           alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Mesai Saat Aralıkları, Mola & Fazla Mesai Kuralları',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: pal.textPrimary,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Vardiya saatleri (gece vardiyası dahil), mola düşümü, geç kalma toleransı, FM eşiği, yuvarlama ve hafta tatili günlerini tanımlayın.',
-                  style: TextStyle(fontSize: 12, color: pal.textSecondary),
-                ),
-              ],
+            Text(
+              'Mesai & Vardiya Planları',
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: pal.textPrimary,
+              ),
             ),
             FilledButton.icon(
               onPressed: () => _showShiftDialog(context, ref, null),
-              icon: const Icon(Icons.add_alarm_rounded, size: 18),
-              label: const Text('Yeni Mesai Saat Aralığı Ekle'),
+              icon: const Icon(Icons.add_alarm_rounded, size: 17),
+              label: const Text('Yeni Vardiya'),
             ),
           ],
         ),
@@ -72,15 +62,15 @@ class ShiftAndLateToleranceSettingsView extends ConsumerWidget {
         for (final shift in shifts)
           Container(
             margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: pal.card,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(color: pal.border),
             ),
             child: Wrap(
               spacing: 12,
-              runSpacing: 8,
+              runSpacing: 10,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
@@ -110,24 +100,48 @@ class ShiftAndLateToleranceSettingsView extends ConsumerWidget {
                           Text(
                             shift.name,
                             style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
                               color: pal.textPrimary,
                             ),
                           ),
-                          const SizedBox(height: 3),
-                          Text(
-                            'Saat: ${shift.startTime} - ${shift.endTime}'
-                            '${shift.isNightShift ? " (Gece)" : ""}'
-                            '  •  Tolerans: ${shift.toleranceMinutes} dk'
-                            '${shift.breakMinutes > 0 ? "  •  Mola: ${shift.breakMinutes} dk" : ""}'
-                            '  •  FM Eşiği: ${shift.overtimeThresholdMinutes} dk'
-                            '${shift.roundingMinutes > 0 ? "  •  Yuvarlama: ${shift.roundingMinutes} dk" : ""}'
-                            '${shift.weeklyOffDays.isNotEmpty ? "  •  Hafta Tatili: ${shift.weeklyOffDays.map((d) => _weekdayLabels[d] ?? d.toString()).join(", ")}" : ""}',
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: pal.textSecondary,
-                            ),
+                          const SizedBox(height: 4),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 4,
+                            children: [
+                              _ShiftIconMeta(
+                                icon: Icons.schedule_rounded,
+                                label:
+                                    '${shift.startTime}–${shift.endTime}${shift.isNightShift ? " (Gece)" : ""}',
+                                color: pal.textSecondary,
+                              ),
+                              _ShiftIconMeta(
+                                icon: Icons.timer_outlined,
+                                label: '${shift.toleranceMinutes}dk tol.',
+                                color: pal.textSecondary,
+                              ),
+                              if (shift.breakMinutes > 0)
+                                _ShiftIconMeta(
+                                  icon: Icons.coffee_outlined,
+                                  label: '${shift.breakMinutes}dk mola',
+                                  color: pal.textSecondary,
+                                ),
+                              _ShiftIconMeta(
+                                icon: Icons.bolt_outlined,
+                                label: 'FM ${shift.overtimeThresholdMinutes}dk',
+                                color: pal.textSecondary,
+                              ),
+                              if (shift.weeklyOffDays.isNotEmpty)
+                                _ShiftIconMeta(
+                                  icon: Icons.weekend_outlined,
+                                  label: shift.weeklyOffDays
+                                      .map((d) =>
+                                          _weekdayLabels[d] ?? d.toString())
+                                      .join(', '),
+                                  color: pal.accent,
+                                ),
+                            ],
                           ),
                         ],
                       ),
@@ -135,13 +149,13 @@ class ShiftAndLateToleranceSettingsView extends ConsumerWidget {
                   ],
                 ),
                 Wrap(
-                  spacing: 8,
+                  spacing: 6,
                   children: [
                     FilledButton.tonalIcon(
                       key: ValueKey('edit_shift_btn_${shift.id}'),
                       onPressed: () => _showShiftDialog(context, ref, shift),
-                      icon: const Icon(Icons.edit_rounded, size: 16),
-                      label: const Text('Saat & Toleransı Düzenle'),
+                      icon: const Icon(Icons.edit_outlined, size: 15),
+                      label: const Text('Düzenle'),
                     ),
                     if (shift.id != 1)
                       IconButton(
@@ -801,5 +815,40 @@ class ShiftAndLateToleranceSettingsView extends ConsumerWidget {
     fromCtrl.dispose();
     toCtrl.dispose();
     noteCtrl.dispose();
+  }
+}
+
+class _ShiftIconMeta extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+
+  const _ShiftIconMeta({
+    required this.icon,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 13.5, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 }

@@ -10,7 +10,9 @@ import '../../features/pdks/domain/pdks_models.dart';
 import '../security/hasibu_security_service.dart';
 import '../security/license_guard_service.dart';
 import 'hasibu_accounting_dao.dart';
+import 'hasibu_kiosk_face_dao.dart';
 import 'hasibu_pdks_schedule_dao.dart';
+import 'hasibu_terminals_dao.dart';
 
 /// Piri-Query: İndekslenmiş, sıfır veri kayıplı yerel SQLCipher (AES-256) motoru ve
 /// Zikirce_ modeli Google Drive bulut uzlaştırma (reconciliation) katmanı.
@@ -27,6 +29,8 @@ class HasibuDatabase {
     );
     _initSchema();
     initPdksScheduleSchema();
+    initTerminalsSchema();
+    initKioskFaceSchema();
     initAccountingSchema();
     _seedIfEmpty();
     seedAccountingIfEmpty();
@@ -181,7 +185,10 @@ class HasibuDatabase {
         is_check_in INTEGER NOT NULL DEFAULT 1,
         source TEXT NOT NULL,
         verify_method TEXT NOT NULL,
-        integrity_hash TEXT NOT NULL DEFAULT ''
+        integrity_hash TEXT NOT NULL DEFAULT '',
+        is_manipulated INTEGER NOT NULL DEFAULT 0,
+        time_change_count INTEGER NOT NULL DEFAULT 0,
+        original_timestamp_iso TEXT
       );
 
       CREATE INDEX IF NOT EXISTS idx_attendance_date_card
@@ -384,6 +391,21 @@ class HasibuDatabase {
         table: 'attendance_logs',
         column: 'integrity_hash',
         sql: "ALTER TABLE attendance_logs ADD COLUMN integrity_hash TEXT NOT NULL DEFAULT ''"
+      ),
+      (
+        table: 'attendance_logs',
+        column: 'is_manipulated',
+        sql: 'ALTER TABLE attendance_logs ADD COLUMN is_manipulated INTEGER NOT NULL DEFAULT 0'
+      ),
+      (
+        table: 'attendance_logs',
+        column: 'time_change_count',
+        sql: 'ALTER TABLE attendance_logs ADD COLUMN time_change_count INTEGER NOT NULL DEFAULT 0'
+      ),
+      (
+        table: 'attendance_logs',
+        column: 'original_timestamp_iso',
+        sql: 'ALTER TABLE attendance_logs ADD COLUMN original_timestamp_iso TEXT'
       ),
       (
         table: 'employees',
@@ -1405,23 +1427,33 @@ class HasibuDatabase {
     return syncEmployeesFromDeviceOrBridge(placeholders);
   }
 
-  AttendanceLog _mapAttendanceLogRow(Map<String, Object?> r) => AttendanceLog(
-        id: r['id'] as String,
-        cardNo: r['card_no'] as String,
-        branchId: r['branch_id'] as int,
-        deviceNo: r['device_no'] as int,
-        timestamp: DateTime.parse(r['timestamp_iso'] as String),
-        isCheckIn: (r['is_check_in'] as int) == 1,
-        source: AttendanceSource.values.firstWhere(
-          (e) => e.name == r['source'],
-          orElse: () => AttendanceSource.tenfeiD35,
-        ),
-        verifyMethod: VerifyMethod.values.firstWhere(
-          (e) => e.name == r['verify_method'],
-          orElse: () => VerifyMethod.face,
-        ),
-        integrityHash: r['integrity_hash'] as String? ?? '',
-      );
+  AttendanceLog _mapAttendanceLogRow(Map<String, Object?> r) {
+    final rawOrig = r['original_timestamp_iso'] as String?;
+    return AttendanceLog(
+      id: r['id'] as String,
+      cardNo: r['card_no'] as String,
+      branchId: r['branch_id'] as int? ?? 1,
+      deviceNo: r['device_no'] as int? ?? 1,
+      timestamp: DateTime.tryParse(r['timestamp_iso'] as String? ?? '') ??
+          DateTime.fromMillisecondsSinceEpoch(0),
+      isCheckIn: (r['is_check_in'] as int? ?? 1) == 1,
+      source: AttendanceSource.values.firstWhere(
+        (e) => e.name == r['source'],
+        orElse: () => AttendanceSource.tenfeiD35,
+      ),
+      verifyMethod: VerifyMethod.values.firstWhere(
+        (e) => e.name == r['verify_method'],
+        orElse: () => VerifyMethod.face,
+      ),
+      integrityHash: r['integrity_hash'] as String? ?? '',
+      isManipulated: (r['is_manipulated'] as int? ?? 0) == 1,
+      timeChangeCount: r['time_change_count'] as int? ?? 0,
+      originalTimestamp:
+          rawOrig != null && rawOrig.trim().isNotEmpty
+              ? DateTime.tryParse(rawOrig)
+              : null,
+    );
+  }
 
   List<AttendanceLog> getAttendanceLogsForDate(String dateKey) {
     final stmt = _db.prepare('''
@@ -1469,43 +1501,23 @@ class HasibuDatabase {
     }
   }
 
-  /// [HW-04] Veritabanındaki tüm puantaj kayıtlarını tarayıp `integrityHash` (HMAC-SHA256)
-  /// doğrulamasından geçemeyen (saati veya verisi elle değiştirilmiş) kayıtları döner.
+  /// [HW-04] Veritabanındaki tüm puantaj kayıtlarını tarayıp manipüle edilmiş
+  /// veya `integrityHash` (HMAC-SHA256) doğrulamasından geçemeyen kayıtları döner.
   List<AttendanceLog> getTamperedAttendanceLogs() {
     final rows = _db.select(
       'SELECT * FROM attendance_logs ORDER BY timestamp_iso DESC LIMIT 2000',
     );
     final tampered = <AttendanceLog>[];
     for (final r in rows) {
-      final ts = DateTime.tryParse(r['timestamp_iso'] as String? ?? '') ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      final isCheckIn = (r['is_check_in'] as int? ?? 1) == 1;
-      final verifyMethod = VerifyMethod.values.firstWhere(
-        (e) => e.name == r['verify_method'],
-        orElse: () => VerifyMethod.face,
-      );
-      final storedHash = (r['integrity_hash'] as String?) ?? '';
-      final cardNo = (r['card_no'] as String?) ?? '';
-      final log = AttendanceLog(
-        id: r['id'] as String,
-        cardNo: cardNo,
-        branchId: r['branch_id'] as int? ?? 1,
-        deviceNo: r['device_no'] as int? ?? 1,
-        timestamp: ts,
-        isCheckIn: isCheckIn,
-        source: AttendanceSource.values.firstWhere(
-          (e) => e.name == r['source'],
-          orElse: () => AttendanceSource.tenfeiD35,
-        ),
-        verifyMethod: verifyMethod,
-        integrityHash: storedHash,
-      );
-      if (storedHash.isEmpty ||
+      final log = _mapAttendanceLogRow(r);
+      final storedHash = log.integrityHash;
+      if (log.isManipulated ||
+          storedHash.isEmpty ||
           !HasibuSecurityService.verifyAttendanceIntegrity(
-            cardNo: cardNo,
-            timestamp: ts,
-            isCheckIn: isCheckIn,
-            verifyMethod: verifyMethod.name,
+            cardNo: log.cardNo,
+            timestamp: log.timestamp,
+            isCheckIn: log.isCheckIn,
+            verifyMethod: log.verifyMethod.name,
             storedHash: storedHash,
           )) {
         tampered.add(log);
@@ -1549,10 +1561,32 @@ class HasibuDatabase {
     int affected = 0;
     _db.execute('BEGIN TRANSACTION;');
     try {
+      final selectStmt = _db.prepare(
+        'SELECT * FROM attendance_logs WHERE card_no = ? AND date_key = ? ORDER BY timestamp_iso ASC',
+      );
       final delStmt = _db.prepare(
         'DELETE FROM attendance_logs WHERE card_no = ? AND date_key = ?',
       );
       for (final emp in employees) {
+        final dayLogs = selectStmt
+            .select([emp.cardNo, dateKey])
+            .map(_mapAttendanceLogRow)
+            .toList(growable: false);
+        AttendanceLog? existingIn;
+        AttendanceLog? existingOut;
+        for (final l in dayLogs) {
+          if (l.isCheckIn && existingIn == null) {
+            existingIn = l;
+          }
+          if (!l.isCheckIn) {
+            existingOut = l;
+          }
+        }
+        final unclosedLastIn =
+            dayLogs.isNotEmpty && dayLogs.last.isCheckIn ? dayLogs.last : null;
+        final unclosedLastOut =
+            dayLogs.isNotEmpty && !dayLogs.last.isCheckIn ? dayLogs.last : null;
+
         if (replaceExistingForDay) {
           delStmt.execute([emp.cardNo, dateKey]);
         }
@@ -1561,16 +1595,27 @@ class HasibuDatabase {
           final h = tp.isNotEmpty ? (int.tryParse(tp[0]) ?? 8) : 8;
           final m = tp.length > 1 ? (int.tryParse(tp[1]) ?? 0) : 0;
           final dt = DateTime(year, month, day, h, m);
+          final resolved = AttendanceLog.resolveEditedLog(
+            id: 'BULK-IN-${emp.cardNo}-$dateKey-${h.toString().padLeft(2, '0')}${m.toString().padLeft(2, '0')}',
+            cardNo: emp.cardNo,
+            branchId: emp.branchId,
+            deviceNo: 99,
+            timestamp: dt,
+            isCheckIn: true,
+            source: AttendanceSource.manual,
+            verifyMethod: VerifyMethod.password,
+            existing: replaceExistingForDay ? existingIn : null,
+            replacedPriorLog: replaceExistingForDay ? null : unclosedLastIn,
+          );
           upsertAttendanceLog(
-            AttendanceLog(
-              id: 'BULK-IN-${emp.cardNo}-$dateKey-${h.toString().padLeft(2, '0')}${m.toString().padLeft(2, '0')}',
-              cardNo: emp.cardNo,
-              branchId: emp.branchId,
-              deviceNo: 99,
-              timestamp: dt,
-              isCheckIn: true,
-              source: AttendanceSource.manual,
-              verifyMethod: VerifyMethod.password,
+            resolved.copyWith(
+              integrityHash:
+                  HasibuSecurityService.computeAttendanceIntegrityHash(
+                cardNo: resolved.cardNo,
+                timestamp: resolved.timestamp,
+                isCheckIn: resolved.isCheckIn,
+                verifyMethod: resolved.verifyMethod.name,
+              ),
             ),
           );
           affected++;
@@ -1580,21 +1625,33 @@ class HasibuDatabase {
           final h = tp.isNotEmpty ? (int.tryParse(tp[0]) ?? 18) : 18;
           final m = tp.length > 1 ? (int.tryParse(tp[1]) ?? 0) : 0;
           final dt = DateTime(year, month, day, h, m);
+          final resolved = AttendanceLog.resolveEditedLog(
+            id: 'BULK-OUT-${emp.cardNo}-$dateKey-${h.toString().padLeft(2, '0')}${m.toString().padLeft(2, '0')}',
+            cardNo: emp.cardNo,
+            branchId: emp.branchId,
+            deviceNo: 99,
+            timestamp: dt,
+            isCheckIn: false,
+            source: AttendanceSource.manual,
+            verifyMethod: VerifyMethod.password,
+            existing: replaceExistingForDay ? existingOut : null,
+            replacedPriorLog: replaceExistingForDay ? null : unclosedLastOut,
+          );
           upsertAttendanceLog(
-            AttendanceLog(
-              id: 'BULK-OUT-${emp.cardNo}-$dateKey-${h.toString().padLeft(2, '0')}${m.toString().padLeft(2, '0')}',
-              cardNo: emp.cardNo,
-              branchId: emp.branchId,
-              deviceNo: 99,
-              timestamp: dt,
-              isCheckIn: false,
-              source: AttendanceSource.manual,
-              verifyMethod: VerifyMethod.password,
+            resolved.copyWith(
+              integrityHash:
+                  HasibuSecurityService.computeAttendanceIntegrityHash(
+                cardNo: resolved.cardNo,
+                timestamp: resolved.timestamp,
+                isCheckIn: resolved.isCheckIn,
+                verifyMethod: resolved.verifyMethod.name,
+              ),
             ),
           );
           affected++;
         }
       }
+      selectStmt.dispose();
       delStmt.dispose();
       _db.execute('COMMIT;');
     } catch (_) {
@@ -1616,9 +1673,15 @@ class HasibuDatabase {
       return false;
     }
     final existing = _db.select(
-      'SELECT id FROM attendance_logs WHERE id = ?',
+      'SELECT id, is_manipulated FROM attendance_logs WHERE id = ?',
       [log.id],
     );
+    if (existing.isNotEmpty &&
+        (existing.first['is_manipulated'] as int? ?? 0) == 1 &&
+        !log.isManipulated) {
+      // Manipüle edilmiş kaydın terminal senkronizasyonu ile üzerine yazılmasını engelle.
+      return false;
+    }
     // [HW-03] HMAC-SHA256(cardNo + timestamp + isCheckIn + verifyMethod, secretKey)
     final computedHash = log.integrityHash.trim().isNotEmpty
         ? log.integrityHash.trim()
@@ -1630,8 +1693,8 @@ class HasibuDatabase {
           );
     final stmt = _db.prepare('''
       INSERT OR REPLACE INTO attendance_logs
-      (id, card_no, branch_id, device_no, timestamp_iso, date_key, is_check_in, source, verify_method, integrity_hash)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, card_no, branch_id, device_no, timestamp_iso, date_key, is_check_in, source, verify_method, integrity_hash, is_manipulated, time_change_count, original_timestamp_iso)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ''');
     stmt.execute([
       log.id,
@@ -1644,6 +1707,9 @@ class HasibuDatabase {
       log.source.name,
       log.verifyMethod.name,
       computedHash,
+      log.isManipulated ? 1 : 0,
+      log.timeChangeCount,
+      log.originalTimestamp?.toIso8601String(),
     ]);
     stmt.dispose();
     return existing.isEmpty;
@@ -1665,6 +1731,66 @@ class HasibuDatabase {
     final stmt = _db.prepare('DELETE FROM attendance_logs WHERE id = ?');
     stmt.execute([logId]);
     stmt.dispose();
+  }
+
+  AttendanceLog? findLatestDeletedAttendanceLog({
+    required String cardNo,
+    required String dateKey,
+    required bool isCheckIn,
+  }) {
+    final stmt = _db.prepare('''
+      SELECT old_value FROM audit_logs
+      WHERE action_type = 'MANUAL_ATTENDANCE_DELETED'
+        AND old_value LIKE ?
+      ORDER BY timestamp_iso DESC, rowid DESC
+      LIMIT 10
+    ''');
+    try {
+      final rows = stmt.select(['$cardNo $dateKey %']);
+      final dirTarget = isCheckIn ? 'IN' : 'OUT';
+      final pattern = RegExp(
+        '^${RegExp.escape(cardNo)}\\s+${RegExp.escape(dateKey)}\\s+(\\d{2}):(\\d{2})\\s+(IN|OUT)(?:\\s+\\[([^:\\]]+):([^\\]]+)\\])?\$',
+      );
+      for (final row in rows) {
+        final raw = (row['old_value'] as String? ?? '').trim();
+        final match = pattern.firstMatch(raw);
+        if (match == null) continue;
+        if (match.group(3) != dirTarget) continue;
+        final parsedDate = Employee.parseDateKey(dateKey);
+        if (parsedDate == null) return null;
+        final h = int.tryParse(match.group(1)!) ?? 0;
+        final m = int.tryParse(match.group(2)!) ?? 0;
+        final srcName = match.group(4);
+        final vmName = match.group(5);
+        final src = AttendanceSource.values.firstWhere(
+          (e) => e.name == srcName,
+          orElse: () => AttendanceSource.manual,
+        );
+        final vm = VerifyMethod.values.firstWhere(
+          (e) => e.name == vmName,
+          orElse: () => VerifyMethod.manual,
+        );
+        return AttendanceLog(
+          id: 'DELETED_${cardNo}_$dateKey',
+          cardNo: cardNo,
+          branchId: 1,
+          deviceNo: 1,
+          timestamp: DateTime(
+            parsedDate.year,
+            parsedDate.month,
+            parsedDate.day,
+            h,
+            m,
+          ),
+          isCheckIn: isCheckIn,
+          source: src,
+          verifyMethod: vm,
+        );
+      }
+      return null;
+    } finally {
+      stmt.dispose();
+    }
   }
 
   LeaveRecord _mapLeaveRecordRow(Map<String, Object?> r) => LeaveRecord(
@@ -2130,25 +2256,7 @@ class HasibuDatabase {
     final allLeavesRows = _db.select('SELECT * FROM leave_records');
 
     final logs = allLogsRows
-        .map(
-          (r) => AttendanceLog(
-            id: r['id'] as String,
-            cardNo: r['card_no'] as String,
-            branchId: r['branch_id'] as int,
-            deviceNo: r['device_no'] as int,
-            timestamp: DateTime.parse(r['timestamp_iso'] as String),
-            isCheckIn: (r['is_check_in'] as int) == 1,
-            source: AttendanceSource.values.firstWhere(
-              (e) => e.name == r['source'],
-              orElse: () => AttendanceSource.tenfeiD35,
-            ),
-            verifyMethod: VerifyMethod.values.firstWhere(
-              (e) => e.name == r['verify_method'],
-              orElse: () => VerifyMethod.face,
-            ),
-            integrityHash: r['integrity_hash'] as String? ?? '',
-          ).toJson(),
-        )
+        .map((r) => _mapAttendanceLogRow(r).toJson())
         .toList(growable: false);
 
     final leaves = allLeavesRows

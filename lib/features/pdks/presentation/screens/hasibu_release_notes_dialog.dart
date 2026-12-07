@@ -1,139 +1,58 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/guide/hasibu_user_guide_models.dart';
 import '../../../../core/release/hasibu_release_notes.dart';
+import '../widgets/hasibu_full_page_scaffold.dart';
+import '../widgets/hasibu_theme_palette.dart';
 
-class _ReleaseNotesPalette {
-  final bool isDark;
-
-  const _ReleaseNotesPalette(this.isDark);
-
-  factory _ReleaseNotesPalette.of(BuildContext context) =>
-      _ReleaseNotesPalette(Theme.of(context).brightness == Brightness.dark);
-
-  Color get card => isDark ? const Color(0xFF09090B) : Colors.white;
-  Color get subtle =>
-      isDark ? const Color(0xFF121216) : const Color(0xFFF8FAFC);
-  Color get chip => isDark ? const Color(0xFF18181D) : const Color(0xFFF1F5F9);
-  Color get border =>
-      isDark ? const Color(0xFF232329) : const Color(0xFFE2E8F0);
-  Color get textPrimary =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
-  Color get textSecondary =>
-      isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
-  Color get textMuted =>
-      isDark ? const Color(0xFF71717A) : const Color(0xFF94A3B8);
-}
-
-/// Uygulama içi Sürüm Notları (Yenilikler) penceresini açar ve sürümü görüldü işaretler.
+/// Uygulama içi Sürüm Notları (Yenilikler) tam sayfasını açar ve sürümü görüldü işaretler.
 Future<void> showHasibuReleaseNotesDialog(BuildContext context) async {
-  // Dialog açıldığında da işaretle; kapatıldığında kalıcı yazımı kesinleştir.
   final markFuture = HasibuReleaseNotesTracker.markCurrentVersionSeen();
-  await showDialog<void>(
-    context: context,
-    builder: (dialogContext) {
-      final pal = _ReleaseNotesPalette.of(dialogContext);
-      return Dialog(
-        backgroundColor: pal.card,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: pal.border),
-        ),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (pageContext) {
+        final pal = HasibuPalette.of(pageContext);
+        return HasibuFullPageScaffold(
+          maxWidth: 760,
+          useCloseIcon: true,
+          guideTopicId: HasibuGuideTopicId.settingsAbout,
+          title: Row(
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 12, 12),
-                child: Row(
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: pal.accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Icon(
+                  Icons.new_releases_rounded,
+                  color: pal.accent,
+                  size: 18,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF0284C7).withValues(alpha: 0.14),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Icon(
-                        Icons.new_releases_rounded,
-                        color: Color(0xFF0284C7),
-                        size: 20,
+                    Text(
+                      'Hasibu Sürüm Notları',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
+                        color: pal.textPrimary,
                       ),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Hasibu Sürüm Notları',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                              color: pal.textPrimary,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Güncel Sürüm: $hasibuFullVersionLabel',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: pal.textSecondary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Kapat',
-                      onPressed: () => Navigator.of(dialogContext).pop(),
-                      icon: Icon(
-                        Icons.close_rounded,
-                        size: 20,
+                    Text(
+                      'Güncel Sürüm: $hasibuFullVersionLabel',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
                         color: pal.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Divider(height: 1, color: pal.border),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (var i = 0;
-                          i < hasibuReleaseNotesRegistry.length;
-                          i++) ...[
-                        _ReleaseNoteVersionCard(
-                          entry: hasibuReleaseNotesRegistry[i],
-                          isLatest: i == 0,
-                        ),
-                        if (i < hasibuReleaseNotesRegistry.length - 1)
-                          const SizedBox(height: 12),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              Divider(height: 1, color: pal.border),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Flexible(
-                      child: FilledButton(
-                        key: const ValueKey('release_notes_close_button'),
-                        onPressed: () => Navigator.of(dialogContext).pop(),
-                        child: const Text('Kapat'),
                       ),
                     ),
                   ],
@@ -141,9 +60,35 @@ Future<void> showHasibuReleaseNotesDialog(BuildContext context) async {
               ),
             ],
           ),
-        ),
-      );
-    },
+          bottomBar: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              FilledButton(
+                key: const ValueKey('release_notes_close_button'),
+                onPressed: () => Navigator.of(pageContext).pop(),
+                child: const Text('Kapat'),
+              ),
+            ],
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < hasibuReleaseNotesRegistry.length; i++) ...[
+                  _ReleaseNoteVersionCard(
+                    entry: hasibuReleaseNotesRegistry[i],
+                    isLatest: i == 0,
+                  ),
+                  if (i < hasibuReleaseNotesRegistry.length - 1)
+                    const SizedBox(height: 12),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    ),
   );
   await markFuture;
   await HasibuReleaseNotesTracker.markCurrentVersionSeen();
@@ -160,7 +105,7 @@ class _ReleaseNoteVersionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pal = _ReleaseNotesPalette.of(context);
+    final pal = HasibuPalette.of(context);
     final accent =
         isLatest ? const Color(0xFF0284C7) : const Color(0xFF64748B);
 
@@ -320,7 +265,7 @@ class _ReleaseNotesAppBarButtonState extends State<ReleaseNotesAppBarButton> {
 
   @override
   Widget build(BuildContext context) {
-    final pal = _ReleaseNotesPalette.of(context);
+    final pal = HasibuPalette.of(context);
     return IconButton(
       key: const ValueKey('appbar_release_notes_button'),
       visualDensity: VisualDensity.compact,
@@ -358,7 +303,7 @@ class HasibuReleaseNotesQuickCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final pal = _ReleaseNotesPalette.of(context);
+    final pal = HasibuPalette.of(context);
     final latest = hasibuReleaseNotesRegistry.first;
 
     return Container(

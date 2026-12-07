@@ -457,6 +457,7 @@ enum AttendanceSource {
   tenfeiD35('Tenfei D35 Terminal'),
   mobileQr('Mobil QR Kod'),
   mobileGps('Mobil GPS Konum'),
+  kiosk('Tablet Kiosk'),
   manual('Manuel İK Kaydı');
 
   final String label;
@@ -565,12 +566,36 @@ class PublicHoliday {
 }
 
 enum HasibuThemeMode {
-  light('Açık Tema'),
-  dark('Koyu Tema'),
-  system('Sistem Teması');
+  light('Beyaz'),
+  mint('Mint'),
+  parchment('Parşöment'),
+  kraft('Saman Kağıdı'),
+  dark('Antrasit'),
+  spaceGray('Uzay Gri'),
+  oled('OLED Siyahı'),
+  system('Sistem');
 
   final String label;
   const HasibuThemeMode(this.label);
+
+  static const List<HasibuThemeMode> lightPresets = <HasibuThemeMode>[
+    light,
+    mint,
+    parchment,
+    kraft,
+  ];
+
+  static const List<HasibuThemeMode> darkPresets = <HasibuThemeMode>[
+    dark,
+    spaceGray,
+    oled,
+  ];
+
+  bool get isLightPreset =>
+      this == light || this == mint || this == parchment || this == kraft;
+
+  bool get isDarkPreset =>
+      this == dark || this == spaceGray || this == oled;
 
   static HasibuThemeMode fromName(String? raw) {
     if (raw == null || raw.trim().isEmpty) return HasibuThemeMode.light;
@@ -1327,6 +1352,9 @@ class AttendanceLog {
   final AttendanceSource source;
   final VerifyMethod verifyMethod;
   final String integrityHash;
+  final bool isManipulated;
+  final int timeChangeCount;
+  final DateTime? originalTimestamp;
 
   const AttendanceLog({
     required this.id,
@@ -1338,6 +1366,9 @@ class AttendanceLog {
     required this.source,
     required this.verifyMethod,
     this.integrityHash = '',
+    this.isManipulated = false,
+    this.timeChangeCount = 0,
+    this.originalTimestamp,
   });
 
   String get dateKey =>
@@ -1345,6 +1376,12 @@ class AttendanceLog {
 
   String get timeFormatted =>
       '${timestamp.hour.toString().padLeft(2, '0')}:${timestamp.minute.toString().padLeft(2, '0')}';
+
+  String? get originalTimeFormatted {
+    final orig = originalTimestamp;
+    if (orig == null) return null;
+    return '${orig.hour.toString().padLeft(2, '0')}:${orig.minute.toString().padLeft(2, '0')}';
+  }
 
   /// [HW-03] Kaydın beklenen HMAC-SHA256 bütünlük özeti
   String get expectedIntegrityHash =>
@@ -1366,6 +1403,123 @@ class AttendanceLog {
         storedHash: integrityHash,
       );
 
+  bool get isTampered => !isIntegrityValid || isManipulated;
+
+  String get manipulationReasonLabel {
+    if (!isIntegrityValid) {
+      return 'Veritabanı bütünlük (HMAC-SHA256) uyumsuzluğu';
+    }
+    if (isManipulated) {
+      final origFmt = originalTimeFormatted;
+      final suffix = origFmt != null ? ' ($origFmt → $timeFormatted)' : '';
+      if (source == AttendanceSource.manual) {
+        return 'Elle eklenen saat tekrar değiştirildi$suffix';
+      }
+      return '${verifyMethod.label} okutma saati değiştirildi$suffix';
+    }
+    return '';
+  }
+
+  static bool isSameMinute(DateTime a, DateTime b) =>
+      a.year == b.year &&
+      a.month == b.month &&
+      a.day == b.day &&
+      a.hour == b.hour &&
+      a.minute == b.minute;
+
+  /// Elle ekleme / düzenleme işlemlerinde manipülasyon kurallarını uygular:
+  /// - Elle eklenen kaydın saati sonradan değiştirilirse `isManipulated = true`.
+  /// - Cihaz veya mobil okutma kaydının saati değiştirilirse `isManipulated = true`.
+  /// - Saat/dakika değişmediyse manipülasyon sayılmaz ve orijinal saniye korunur.
+  static AttendanceLog resolveEditedLog({
+    required String id,
+    required String cardNo,
+    required int branchId,
+    int deviceNo = 1,
+    required DateTime timestamp,
+    required bool isCheckIn,
+    required AttendanceSource source,
+    required VerifyMethod verifyMethod,
+    AttendanceLog? existing,
+    AttendanceLog? replacedPriorLog,
+    String integrityHash = '',
+  }) {
+    if (existing != null) {
+      final timeChanged = !isSameMinute(existing.timestamp, timestamp);
+      final effectiveTimestamp = timeChanged ? timestamp : existing.timestamp;
+      final nextChangeCount =
+          timeChanged ? existing.timeChangeCount + 1 : existing.timeChangeCount;
+      final nextOriginalTimestamp = timeChanged
+          ? (existing.originalTimestamp ?? existing.timestamp)
+          : existing.originalTimestamp;
+      final nextIsManipulated = existing.isManipulated || timeChanged;
+      return AttendanceLog(
+        id: id,
+        cardNo: cardNo,
+        branchId: branchId,
+        deviceNo: existing.deviceNo,
+        timestamp: effectiveTimestamp,
+        isCheckIn: isCheckIn,
+        source: existing.source,
+        verifyMethod: existing.verifyMethod,
+        integrityHash: integrityHash,
+        isManipulated: nextIsManipulated,
+        timeChangeCount: nextChangeCount,
+        originalTimestamp: nextOriginalTimestamp,
+      );
+    }
+
+    if (replacedPriorLog != null) {
+      final timeChanged = !isSameMinute(replacedPriorLog.timestamp, timestamp);
+      if (timeChanged) {
+        return AttendanceLog(
+          id: id,
+          cardNo: cardNo,
+          branchId: branchId,
+          deviceNo: replacedPriorLog.deviceNo,
+          timestamp: timestamp,
+          isCheckIn: isCheckIn,
+          source: replacedPriorLog.source,
+          verifyMethod: replacedPriorLog.verifyMethod,
+          integrityHash: integrityHash,
+          isManipulated: true,
+          timeChangeCount: replacedPriorLog.timeChangeCount + 1,
+          originalTimestamp:
+              replacedPriorLog.originalTimestamp ?? replacedPriorLog.timestamp,
+        );
+      }
+      return AttendanceLog(
+        id: id,
+        cardNo: cardNo,
+        branchId: branchId,
+        deviceNo: replacedPriorLog.deviceNo,
+        timestamp: replacedPriorLog.timestamp,
+        isCheckIn: isCheckIn,
+        source: replacedPriorLog.source,
+        verifyMethod: replacedPriorLog.verifyMethod,
+        integrityHash: integrityHash,
+        isManipulated: replacedPriorLog.isManipulated,
+        timeChangeCount: replacedPriorLog.timeChangeCount,
+        originalTimestamp: replacedPriorLog.originalTimestamp,
+      );
+    }
+
+    return AttendanceLog(
+      id: id,
+      cardNo: cardNo,
+      branchId: branchId,
+      deviceNo: deviceNo,
+      timestamp: timestamp,
+      isCheckIn: isCheckIn,
+      source: source,
+      verifyMethod: verifyMethod,
+      integrityHash: integrityHash,
+      isManipulated: false,
+      timeChangeCount: 0,
+      originalTimestamp: null,
+    );
+  }
+
   AttendanceLog copyWith({
     String? id,
     String? cardNo,
@@ -1376,6 +1530,9 @@ class AttendanceLog {
     AttendanceSource? source,
     VerifyMethod? verifyMethod,
     String? integrityHash,
+    bool? isManipulated,
+    int? timeChangeCount,
+    DateTime? Function()? originalTimestamp,
   }) {
     return AttendanceLog(
       id: id ?? this.id,
@@ -1387,6 +1544,11 @@ class AttendanceLog {
       source: source ?? this.source,
       verifyMethod: verifyMethod ?? this.verifyMethod,
       integrityHash: integrityHash ?? this.integrityHash,
+      isManipulated: isManipulated ?? this.isManipulated,
+      timeChangeCount: timeChangeCount ?? this.timeChangeCount,
+      originalTimestamp: originalTimestamp != null
+          ? originalTimestamp()
+          : this.originalTimestamp,
     );
   }
 
@@ -1402,25 +1564,37 @@ class AttendanceLog {
         'integrityHash': integrityHash.isEmpty
             ? expectedIntegrityHash
             : integrityHash,
+        'isManipulated': isManipulated,
+        'timeChangeCount': timeChangeCount,
+        'originalTimestamp': originalTimestamp?.toIso8601String(),
       };
 
-  factory AttendanceLog.fromJson(Map<String, dynamic> json) => AttendanceLog(
-        id: json['id'] as String,
-        cardNo: json['cardNo'] as String,
-        branchId: json['branchId'] as int? ?? 1,
-        deviceNo: json['deviceNo'] as int? ?? 1,
-        timestamp: DateTime.parse(json['timestamp'] as String),
-        isCheckIn: json['isCheckIn'] as bool? ?? true,
-        source: AttendanceSource.values.firstWhere(
-          (e) => e.name == json['source'],
-          orElse: () => AttendanceSource.tenfeiD35,
-        ),
-        verifyMethod: VerifyMethod.values.firstWhere(
-          (e) => e.name == json['verifyMethod'],
-          orElse: () => VerifyMethod.face,
-        ),
-        integrityHash: json['integrityHash'] as String? ?? '',
-      );
+  factory AttendanceLog.fromJson(Map<String, dynamic> json) {
+    final rawOrig = json['originalTimestamp'] as String?;
+    return AttendanceLog(
+      id: json['id'] as String,
+      cardNo: json['cardNo'] as String,
+      branchId: json['branchId'] as int? ?? 1,
+      deviceNo: json['deviceNo'] as int? ?? 1,
+      timestamp: DateTime.parse(json['timestamp'] as String),
+      isCheckIn: json['isCheckIn'] as bool? ?? true,
+      source: AttendanceSource.values.firstWhere(
+        (e) => e.name == json['source'],
+        orElse: () => AttendanceSource.tenfeiD35,
+      ),
+      verifyMethod: VerifyMethod.values.firstWhere(
+        (e) => e.name == json['verifyMethod'],
+        orElse: () => VerifyMethod.face,
+      ),
+      integrityHash: json['integrityHash'] as String? ?? '',
+      isManipulated: json['isManipulated'] as bool? ?? false,
+      timeChangeCount: (json['timeChangeCount'] as num?)?.toInt() ?? 0,
+      originalTimestamp:
+          rawOrig != null && rawOrig.trim().isNotEmpty
+              ? DateTime.tryParse(rawOrig)
+              : null,
+    );
+  }
 }
 
 @immutable
@@ -1555,6 +1729,10 @@ class EmployeeDailyStatus {
     final m = workedMinutes % 60;
     return m > 0 ? '${h}s ${m}dk' : '${h}s';
   }
+
+  bool get hasManipulatedLog =>
+      (firstCheckIn?.isTampered ?? false) ||
+      (lastCheckOut?.isTampered ?? false);
 }
 
 enum PersonnelDocumentCategory {
@@ -1714,6 +1892,10 @@ class EmployeeHistoryDayEntry {
     final m = workedMinutes % 60;
     return m > 0 ? '${h}s ${m}dk' : '${h}s';
   }
+
+  bool get hasManipulatedLog =>
+      (firstCheckIn?.isTampered ?? false) ||
+      (lastCheckOut?.isTampered ?? false);
 }
 
 enum HrRequestType {

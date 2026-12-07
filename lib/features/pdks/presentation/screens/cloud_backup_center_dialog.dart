@@ -5,30 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../../../../core/guide/hasibu_user_guide_models.dart';
 import '../../../../core/services/google_drive_sync_service.dart';
 import '../../domain/pdks_models.dart';
 import '../providers/pdks_providers.dart';
-
-class _CloudDialogPalette {
-  final bool isDark;
-
-  const _CloudDialogPalette(this.isDark);
-
-  factory _CloudDialogPalette.of(BuildContext context) =>
-      _CloudDialogPalette(Theme.of(context).brightness == Brightness.dark);
-
-  Color get card => isDark ? const Color(0xFF09090B) : Colors.white;
-  Color get subtle =>
-      isDark ? const Color(0xFF121216) : const Color(0xFFF8FAFC);
-  Color get border =>
-      isDark ? const Color(0xFF232329) : const Color(0xFFE2E8F0);
-  Color get textPrimary =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
-  Color get textSecondary =>
-      isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
-  Color get textMuted =>
-      isDark ? const Color(0xFF71717A) : const Color(0xFF94A3B8);
-}
+import '../widgets/hasibu_full_page_scaffold.dart';
+import '../widgets/hasibu_theme_palette.dart';
 
 String _formatDateTimeShort(DateTime? dt) {
   if (dt == null) return '-';
@@ -45,7 +27,7 @@ class CloudBackupQuickCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pal = _CloudDialogPalette.of(context);
+    final pal = HasibuPalette.of(context);
     final syncStatus =
         ref.watch(pdksDashboardProvider.select((s) => s.syncStatus));
     final isCloudBusy =
@@ -215,7 +197,7 @@ Future<CloudRestoreSummary?> showCloudRestoreDialog(
     context: context,
     builder: (dialogCtx) => StatefulBuilder(
       builder: (ctx, setDialogState) {
-        final pal = _CloudDialogPalette.of(ctx);
+        final pal = HasibuPalette.of(ctx);
         final canSubmit = !isRunning &&
             (selectedMode != CloudRestoreMode.replace || confirmedReplace);
 
@@ -541,15 +523,15 @@ Future<void> showCloudBackupCenterDialog(
     debugPrint('CloudBackupCenterDialog: getCloudEncryptionKeyMode hata: $e');
   });
 
-  await showDialog<void>(
-    context: context,
-    builder: (dialogCtx) => _DisposablesScope(
-      onDispose: disposeControllers,
-      child: Consumer(
-        builder: (consumerCtx, dialogRef, _) => StatefulBuilder(
-        builder: (ctx, setDialogState) {
-          activeSetDialogState = setDialogState;
-          final pal = _CloudDialogPalette.of(ctx);
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (dialogCtx) => _DisposablesScope(
+        onDispose: disposeControllers,
+        child: Consumer(
+          builder: (consumerCtx, dialogRef, _) => StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            activeSetDialogState = setDialogState;
+            final pal = HasibuPalette.of(ctx);
           final liveState = dialogRef.watch(pdksDashboardProvider);
           final syncStatus = liveState.syncStatus;
           final settings = liveState.companySettings;
@@ -733,11 +715,10 @@ Future<void> showCloudBackupCenterDialog(
                       ? const Color(0xFFEF4444)
                       : const Color(0xFFF59E0B)));
 
-          return AlertDialog(
-            insetPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          return HasibuFullPageScaffold(
+            maxWidth: 840,
+            useCloseIcon: true,
+            guideTopicId: HasibuGuideTopicId.settingsCloud,
             title: Row(
               children: [
                 const Icon(Icons.cloud_sync_rounded, color: Color(0xFF10B981)),
@@ -745,8 +726,10 @@ Future<void> showCloudBackupCenterDialog(
                 Expanded(
                   child: Text(
                     'Google OAuth 2.0 & Drive Veri Eşitleme Merkezi',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 16.5,
+                      fontSize: 15.5,
                       fontWeight: FontWeight.w800,
                       color: pal.textPrimary,
                     ),
@@ -754,9 +737,44 @@ Future<void> showCloudBackupCenterDialog(
                 ),
               ],
             ),
-            content: SizedBox(
-              width: 600,
-              child: SingleChildScrollView(
+            bottomBar: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              alignment: WrapAlignment.end,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogCtx).pop(),
+                  child: const Text('Kapat'),
+                ),
+                FilledButton.icon(
+                  key: const ValueKey('btn_verify_and_save_cloud'),
+                  onPressed: isBusy
+                      ? null
+                      : () async {
+                          await verifyAndSaveSettings(syncAfterVerify: false);
+                          if (dialogCtx.mounted &&
+                              dialogRef
+                                  .read(pdksDashboardProvider)
+                                  .syncStatus
+                                  .isTrulySynced) {
+                            Navigator.of(dialogCtx).pop();
+                          }
+                        },
+                  icon: const Icon(Icons.cloud_done_rounded, size: 18),
+                  label: const Text('Doğrula & Kaydet'),
+                ),
+              ],
+            ),
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: pal.card,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: pal.border),
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1983,33 +2001,11 @@ Future<void> showCloudBackupCenterDialog(
                 ),
               ),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogCtx).pop(),
-                child: const Text('Kapat'),
-              ),
-              FilledButton.icon(
-                key: const ValueKey('btn_verify_and_save_cloud'),
-                onPressed: isBusy
-                    ? null
-                    : () async {
-                        await verifyAndSaveSettings(syncAfterVerify: false);
-                        if (dialogCtx.mounted &&
-                            dialogRef
-                                .read(pdksDashboardProvider)
-                                .syncStatus
-                                .isTrulySynced) {
-                          Navigator.of(dialogCtx).pop();
-                        }
-                      },
-                icon: const Icon(Icons.cloud_done_rounded, size: 18),
-                label: const Text('Doğrula & Kaydet'),
-              ),
-            ],
           );
         },
       ),
       ),
+    ),
     ),
   );
 }
@@ -2039,7 +2035,7 @@ class _DisposablesScopeState extends State<_DisposablesScope> {
 }
 
 class _BranchInboxSyncSection extends StatelessWidget {
-  final _CloudDialogPalette pal;
+  final HasibuPalette pal;
   final List<Branch> branches;
   final List<BranchInboxDeviceStatus> inboxStatuses;
   final int? selectedBranchId;

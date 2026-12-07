@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/utils/turkish_search.dart';
 import '../../domain/pdks_models.dart';
 import '../providers/pdks_providers.dart';
 import '../widgets/employee_profile_avatar.dart';
 import '../widgets/hasibu_theme_palette.dart';
+
+enum _CorrectionEmploymentFilter { active, terminated, all }
 
 // ============================================================================
 // 3. PERSONEL HAREKETLERİNİ DÜZELTME & TOPLU HAREKET DÜZENLEME MODÜLÜ
@@ -26,6 +29,8 @@ class _AttendanceCorrectionSettingsViewState
 
   final Set<String> _selectedCardNos = <String>{};
   int? _branchFilterId;
+  _CorrectionEmploymentFilter _employmentFilter =
+      _CorrectionEmploymentFilter.active;
   bool _onlyAbsentFilter = false;
   bool _applyIn = true;
   bool _applyOut = true;
@@ -50,6 +55,9 @@ class _AttendanceCorrectionSettingsViewState
     super.dispose();
   }
 
+  static bool _isTerminatedStatus(EmployeeDailyStatus s) =>
+      s.state == DailyAttendanceState.terminated || s.employee.isSeparatedNow;
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(pdksDashboardProvider);
@@ -59,19 +67,36 @@ class _AttendanceCorrectionSettingsViewState
         : (_branchFilterId != null && state.canAccessBranch(_branchFilterId!)
             ? _branchFilterId
             : null);
-    final q = _filterCtrl.text.trim().toUpperCase();
-    final filtered = state.dailyStatuses.where((s) {
+    final branchScopedStatuses = state.dailyStatuses.where((s) {
       if (effectiveBranchFilter != null &&
           s.branch.id != effectiveBranchFilter) {
+        return false;
+      }
+      return true;
+    }).toList(growable: false);
+    final int totalCount = branchScopedStatuses.length;
+    final int terminatedCount =
+        branchScopedStatuses.where(_isTerminatedStatus).length;
+    final int activeCount = totalCount - terminatedCount;
+
+    final q = normalizeTurkishSearch(_filterCtrl.text);
+    final filtered = branchScopedStatuses.where((s) {
+      final isTerminated = _isTerminatedStatus(s);
+      if (_employmentFilter == _CorrectionEmploymentFilter.active &&
+          isTerminated) {
+        return false;
+      }
+      if (_employmentFilter == _CorrectionEmploymentFilter.terminated &&
+          !isTerminated) {
         return false;
       }
       if (_onlyAbsentFilter && s.state != DailyAttendanceState.absent) {
         return false;
       }
       if (q.isEmpty) return true;
-      return s.employee.fullName.toUpperCase().contains(q) ||
-          s.employee.cardNo.contains(q) ||
-          s.department.name.toUpperCase().contains(q);
+      return normalizeTurkishSearch(s.employee.fullName).contains(q) ||
+          normalizeTurkishSearch(s.employee.cardNo).contains(q) ||
+          normalizeTurkishSearch(s.department.name).contains(q);
     }).toList(growable: false);
 
     return ListView(
@@ -99,7 +124,7 @@ class _AttendanceCorrectionSettingsViewState
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'KIRMIZI ALARM • MANİPÜLE EDİLMİŞ KAYIT TESPİT EDİLDİ (HMAC-SHA256)',
+                        'KIRMIZI ALARM • MANİPÜLE EDİLMİŞ KAYIT TESPİT EDİLDİ',
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 13,
@@ -108,7 +133,7 @@ class _AttendanceCorrectionSettingsViewState
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Veritabanında ${state.tamperedAttendanceLogs.length} adet giriş/çıkış kaydının saati veya doğrulama yöntemi uygulama dışından elle değiştirilmiş (integrityHash uyumsuzluğu).',
+                        'Veritabanında ${state.tamperedAttendanceLogs.length} adet giriş/çıkış kaydının saati değiştirilmiş veya doğrulama bütünlüğü (HMAC-SHA256) bozulmuş.',
                         style: TextStyle(
                           fontSize: 12,
                           color: pal.textPrimary,
@@ -147,46 +172,34 @@ class _AttendanceCorrectionSettingsViewState
                   ),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Toplu Hareket Düzenleme & Çoklu Giriş/Çıkış Atama',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: pal.textPrimary,
-                          ),
-                        ),
-                        Text(
-                          'Aşağıdaki listeden birden fazla personeli seçip tek işlemle toplu giriş ve çıkış saati tanımlayabilirsiniz.',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: pal.textSecondary,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Toplu Hareket Düzenleme & Çoklu Giriş/Çıkış Atama',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: pal.textPrimary,
+                      ),
                     ),
                   ),
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
+                      horizontal: 10,
+                      vertical: 5,
                     ),
                     decoration: BoxDecoration(
                       color: _selectedCardNos.isEmpty
                           ? pal.chip
-                          : const Color(0xFF0284C7).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(20),
+                          : pal.accentSoft,
+                      borderRadius: BorderRadius.circular(9),
                     ),
                     child: Text(
-                      '${_selectedCardNos.length} Personel Seçili',
+                      '${_selectedCardNos.length} Seçili',
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
                         color: _selectedCardNos.isEmpty
                             ? pal.textSecondary
-                            : const Color(0xFF0284C7),
+                            : pal.accent,
                       ),
                     ),
                   ),
@@ -293,9 +306,40 @@ class _AttendanceCorrectionSettingsViewState
                                 setState(() => _branchFilterId = v),
                           ),
                   ),
+                  ChoiceChip(
+                    key: const ValueKey('corr_filter_active'),
+                    selected:
+                        _employmentFilter == _CorrectionEmploymentFilter.active,
+                    label: Text('Aktif ($activeCount)'),
+                    onSelected: (_) => setState(() {
+                      _employmentFilter = _CorrectionEmploymentFilter.active;
+                      _selectedCardNos.clear();
+                    }),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey('corr_filter_terminated'),
+                    selected: _employmentFilter ==
+                        _CorrectionEmploymentFilter.terminated,
+                    label: Text('İşten Ayrılan ($terminatedCount)'),
+                    onSelected: (_) => setState(() {
+                      _employmentFilter =
+                          _CorrectionEmploymentFilter.terminated;
+                      _selectedCardNos.clear();
+                    }),
+                  ),
+                  ChoiceChip(
+                    key: const ValueKey('corr_filter_all'),
+                    selected:
+                        _employmentFilter == _CorrectionEmploymentFilter.all,
+                    label: Text('Tümü ($totalCount)'),
+                    onSelected: (_) => setState(() {
+                      _employmentFilter = _CorrectionEmploymentFilter.all;
+                      _selectedCardNos.clear();
+                    }),
+                  ),
                   FilterChip(
                     selected: _onlyAbsentFilter,
-                    label: const Text('Sadece Hareketi Olmayanlar'),
+                    label: const Text('Hareketi Olmayanlar'),
                     onSelected: (v) => setState(() => _onlyAbsentFilter = v),
                   ),
                   OutlinedButton.icon(
@@ -444,6 +488,21 @@ class _AttendanceCorrectionSettingsViewState
           ),
         ),
         const SizedBox(height: 12),
+        if (filtered.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(24),
+            decoration: BoxDecoration(
+              color: pal.card,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: pal.border),
+            ),
+            child: Center(
+              child: Text(
+                'Seçili filtreye uygun personel bulunamadı.',
+                style: TextStyle(fontSize: 13, color: pal.textSecondary),
+              ),
+            ),
+          ),
         for (final item in filtered)
           Container(
             margin: const EdgeInsets.only(bottom: 8),
@@ -484,13 +543,40 @@ class _AttendanceCorrectionSettingsViewState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(
-                            '${item.employee.fullName} (#${item.employee.cardNo})',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 13.5,
-                              color: pal.textPrimary,
-                            ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              Text(
+                                '${item.employee.fullName} (#${item.employee.cardNo})',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13.5,
+                                  color: pal.textPrimary,
+                                ),
+                              ),
+                              if (_isTerminatedStatus(item))
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFDC2626)
+                                        .withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(6),
+                                  ),
+                                  child: const Text(
+                                    'İŞTEN AYRILDI',
+                                    style: TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFDC2626),
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                           const SizedBox(height: 2),
                           Text(
@@ -515,35 +601,40 @@ class _AttendanceCorrectionSettingsViewState
                                   ),
                                 ),
                               for (final log in item.allLogsOfDay)
-                                Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  backgroundColor: !log.isIntegrityValid
-                                      ? const Color(0xFFDC2626)
-                                          .withValues(alpha: 0.18)
-                                      : log.isCheckIn
-                                          ? const Color(0xFF059669)
-                                              .withValues(alpha: 0.14)
-                                          : const Color(0xFFD97706)
-                                              .withValues(alpha: 0.14),
-                                  label: Text(
-                                    !log.isIntegrityValid
-                                        ? '⚠️ Manipüle Edilmiş Kayıt (${log.timeFormatted})'
-                                        : '${log.isCheckIn ? "GİRİŞ" : "ÇIKIŞ"}: ${log.timeFormatted}',
-                                    style: TextStyle(
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: !log.isIntegrityValid
-                                          ? const Color(0xFFDC2626)
-                                          : log.isCheckIn
-                                              ? const Color(0xFF059669)
-                                              : const Color(0xFFD97706),
+                                Tooltip(
+                                  message: log.isTampered
+                                      ? log.manipulationReasonLabel
+                                      : '${log.verifyMethod.label} (${log.source.label})',
+                                  child: Chip(
+                                    visualDensity: VisualDensity.compact,
+                                    backgroundColor: log.isTampered
+                                        ? const Color(0xFFDC2626)
+                                            .withValues(alpha: 0.18)
+                                        : log.isCheckIn
+                                            ? const Color(0xFF059669)
+                                                .withValues(alpha: 0.14)
+                                            : const Color(0xFFD97706)
+                                                .withValues(alpha: 0.14),
+                                    label: Text(
+                                      log.isTampered
+                                          ? '⚠️ Manipüle (${log.isCheckIn ? "GİRİŞ" : "ÇIKIŞ"}: ${log.timeFormatted}${log.originalTimeFormatted != null ? " ← ${log.originalTimeFormatted}" : ""})'
+                                          : '${log.isCheckIn ? "GİRİŞ" : "ÇIKIŞ"}: ${log.timeFormatted}',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: log.isTampered
+                                            ? const Color(0xFFDC2626)
+                                            : log.isCheckIn
+                                                ? const Color(0xFF059669)
+                                                : const Color(0xFFD97706),
+                                      ),
                                     ),
+                                    deleteIcon:
+                                        const Icon(Icons.close, size: 14),
+                                    onDeleted: () => ref
+                                        .read(pdksDashboardProvider.notifier)
+                                        .deleteAttendanceLog(log.id),
                                   ),
-                                  deleteIcon:
-                                      const Icon(Icons.close, size: 14),
-                                  onDeleted: () => ref
-                                      .read(pdksDashboardProvider.notifier)
-                                      .deleteAttendanceLog(log.id),
                                 ),
                             ],
                           ),
@@ -650,6 +741,9 @@ class _AttendanceCorrectionSettingsViewState
                       dateKey: dateKey,
                       timeHhMm: timeCtrl.text.trim(),
                       isCheckIn: isCheckIn,
+                      source: existingLog?.source ?? AttendanceSource.manual,
+                      verifyMethod:
+                          existingLog?.verifyMethod ?? VerifyMethod.manual,
                     );
                 if (dialogCtx.mounted) {
                   Navigator.of(dialogCtx).pop();

@@ -290,8 +290,8 @@ class _LiveAttendancePunchDialogState
             dateKey: _dateKey,
             timeHhMm: normalizedTime,
             isCheckIn: _isCheckIn,
-            source: AttendanceSource.manual,
-            verifyMethod: VerifyMethod.manual,
+            source: _editingLog?.source ?? AttendanceSource.manual,
+            verifyMethod: _editingLog?.verifyMethod ?? VerifyMethod.manual,
             note: _noteCtrl.text.trim(),
           );
       if (!mounted) return;
@@ -633,6 +633,33 @@ class _LiveAttendancePunchDialogState
                 },
               ),
               const SizedBox(height: 12),
+              if (_editingLog != null) ...[
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFD97706).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFFD97706).withValues(alpha: 0.4),
+                    ),
+                  ),
+                  child: Text(
+                    _editingLog!.source == AttendanceSource.manual
+                        ? 'Uyarı: Elle eklenen bu saati değiştirirseniz kayıt manipüle edilmiş olarak işaretlenir.'
+                        : 'Uyarı: ${_editingLog!.verifyMethod.label} okutma saatini değiştirirseniz kayıt manipüle edilmiş olarak işaretlenir.',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               TextField(
                 key: const ValueKey('live_punch_time_field'),
                 controller: _timeCtrl,
@@ -765,19 +792,30 @@ class _LiveAttendancePunchDialogState
                     for (final log in dayLogs)
                       InputChip(
                         key: ValueKey('live_punch_existing_log_${log.id}'),
+                        tooltip: log.isTampered
+                            ? log.manipulationReasonLabel
+                            : null,
                         visualDensity: VisualDensity.compact,
                         selected: _editingLog?.id == log.id,
-                        backgroundColor: log.isCheckIn
-                            ? const Color(0xFF059669).withValues(alpha: 0.12)
-                            : const Color(0xFFD97706).withValues(alpha: 0.12),
+                        backgroundColor: log.isTampered
+                            ? const Color(0xFFDC2626).withValues(alpha: 0.14)
+                            : log.isCheckIn
+                                ? const Color(0xFF059669)
+                                    .withValues(alpha: 0.12)
+                                : const Color(0xFFD97706)
+                                    .withValues(alpha: 0.12),
                         label: Text(
-                          '${log.isCheckIn ? "GİRİŞ" : "ÇIKIŞ"} ${log.timeFormatted}',
+                          log.isTampered
+                              ? '⚠️ ${log.isCheckIn ? "GİRİŞ" : "ÇIKIŞ"} ${log.timeFormatted}'
+                              : '${log.isCheckIn ? "GİRİŞ" : "ÇIKIŞ"} ${log.timeFormatted}',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: log.isCheckIn
-                                ? const Color(0xFF059669)
-                                : const Color(0xFFD97706),
+                            color: log.isTampered
+                                ? const Color(0xFFDC2626)
+                                : log.isCheckIn
+                                    ? const Color(0xFF059669)
+                                    : const Color(0xFFD97706),
                           ),
                         ),
                         onPressed: () {

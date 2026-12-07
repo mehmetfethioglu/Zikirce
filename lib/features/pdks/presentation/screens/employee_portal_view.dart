@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/guide/hasibu_user_guide_models.dart';
 import '../../domain/pdks_models.dart';
 import '../../domain/pdks_print_builders.dart';
 import '../providers/pdks_providers.dart';
@@ -8,6 +9,7 @@ import 'hasibu_print_preview_dialog.dart';
 import 'employee_history_dossier_dialog.dart';
 import 'pdks_operational_dialogs.dart';
 import '../widgets/employee_profile_avatar.dart';
+import '../widgets/hasibu_full_page_scaffold.dart';
 import '../widgets/hasibu_theme_palette.dart';
 
 enum _PortalEmploymentFilter { active, terminated, all }
@@ -108,67 +110,69 @@ class _EmployeeSelfServicePortalViewState
     String currentCardNo, {
     required List<int> scopedBranchIds,
   }) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (sheetCtx) => StatefulBuilder(
-        builder: (ctx, setSheetState) {
-          final effectiveBranchFilterId =
-              _resolveBranchFilterId(scopedBranchIds);
-          final filtered = _filterDirectory(
-            allStatuses,
-            employmentFilter: _employmentFilter,
-            branchFilterId: effectiveBranchFilterId,
-            query: _searchCtrl.text,
-          );
-          return SizedBox(
-            height: MediaQuery.sizeOf(ctx).height * 0.82,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-              child: _PortalEmployeeDirectoryPanel(
-                allStatuses: allStatuses,
-                filteredStatuses: filtered,
-                branches: branches,
-                selectedCardNo: currentCardNo,
-                employmentFilter: _employmentFilter,
-                branchFilterId: effectiveBranchFilterId,
-                allBranchesLabel: scopedBranchIds.isNotEmpty
-                    ? 'Yetkili Şubelerim'
-                    : 'Tüm Şubeler',
-                searchController: _searchCtrl,
-                onSearchChanged: () {
-                  setState(() {});
-                  setSheetState(() {});
-                },
-                onEmploymentFilterChanged: (f) {
-                  setState(() => _employmentFilter = f);
-                  setSheetState(() {});
-                },
-                onBranchChanged: (bId) {
-                  if (scopedBranchIds.length == 1) return;
-                  if (bId != null &&
-                      scopedBranchIds.isNotEmpty &&
-                      !scopedBranchIds.contains(bId)) {
-                    return;
-                  }
-                  setState(() => _branchFilterId = bId);
-                  setSheetState(() {});
-                },
-                onSelectEmployee: (cardNo) {
-                  ref
-                      .read(pdksDashboardProvider.notifier)
-                      .setSelfServiceEmployee(cardNo);
-                  Navigator.of(sheetCtx).pop();
-                },
-                onClose: () => Navigator.of(sheetCtx).pop(),
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (pageCtx) => StatefulBuilder(
+          builder: (ctx, setPageState) {
+            final effectiveBranchFilterId =
+                _resolveBranchFilterId(scopedBranchIds);
+            final filtered = _filterDirectory(
+              allStatuses,
+              employmentFilter: _employmentFilter,
+              branchFilterId: effectiveBranchFilterId,
+              query: _searchCtrl.text,
+            );
+            return HasibuFullPageScaffold(
+              maxWidth: 720,
+              useCloseIcon: true,
+              guideTopicId: HasibuGuideTopicId.employeePortal,
+              title: const Text(
+                'Personel Seç',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
               ),
-            ),
-          );
-        },
+              body: Padding(
+                padding: const EdgeInsets.all(16),
+                child: _PortalEmployeeDirectoryPanel(
+                  allStatuses: allStatuses,
+                  filteredStatuses: filtered,
+                  branches: branches,
+                  selectedCardNo: currentCardNo,
+                  employmentFilter: _employmentFilter,
+                  branchFilterId: effectiveBranchFilterId,
+                  allBranchesLabel: scopedBranchIds.isNotEmpty
+                      ? 'Yetkili Şubelerim'
+                      : 'Tüm Şubeler',
+                  searchController: _searchCtrl,
+                  onSearchChanged: () {
+                    setState(() {});
+                    setPageState(() {});
+                  },
+                  onEmploymentFilterChanged: (f) {
+                    setState(() => _employmentFilter = f);
+                    setPageState(() {});
+                  },
+                  onBranchChanged: (bId) {
+                    if (scopedBranchIds.length == 1) return;
+                    if (bId != null &&
+                        scopedBranchIds.isNotEmpty &&
+                        !scopedBranchIds.contains(bId)) {
+                      return;
+                    }
+                    setState(() => _branchFilterId = bId);
+                    setPageState(() {});
+                  },
+                  onSelectEmployee: (cardNo) {
+                    ref
+                        .read(pdksDashboardProvider.notifier)
+                        .setSelfServiceEmployee(cardNo);
+                    Navigator.of(pageCtx).pop();
+                  },
+                  onClose: () => Navigator.of(pageCtx).pop(),
+                ),
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -1153,13 +1157,13 @@ class _PortalHeroIdentityCard extends StatelessWidget {
               },
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               EmployeeProfileAvatar(
                 employee: emp,
-                size: 64,
+                size: 72,
                 borderColor: stateColor.withValues(alpha: 0.6),
               ),
               const SizedBox(width: 14),
@@ -1167,47 +1171,35 @@ class _PortalHeroIdentityCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Text(
+                      emp.fullName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: pal.textPrimary,
+                        fontSize: 19.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     Wrap(
-                      spacing: 8,
+                      spacing: 10,
                       runSpacing: 4,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        Text(
-                          emp.fullName,
-                          style: TextStyle(
-                            color: pal.textPrimary,
-                            fontSize: 19,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        _PortalPillBadge(
+                          icon: Icons.badge_outlined,
+                          label: '#${emp.cardNo} · ${emp.title}',
+                          bg: pal.chip,
+                          fg: pal.textSecondary,
                         ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: pal.chip,
-                            borderRadius: BorderRadius.circular(7),
-                          ),
-                          child: Text(
-                            '#${emp.cardNo}',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: pal.textSecondary,
-                            ),
-                          ),
+                        _PortalPillBadge(
+                          icon: Icons.storefront_outlined,
+                          label: '${current.branch.name} · ${current.department.name}',
+                          bg: pal.chip,
+                          fg: pal.textSecondary,
                         ),
                       ],
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '${emp.title} • ${current.department.name} • ${current.branch.name}',
-                      style: TextStyle(
-                        color: pal.textSecondary,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                      ),
                     ),
                   ],
                 ),
@@ -1221,49 +1213,44 @@ class _PortalHeroIdentityCard extends StatelessWidget {
             children: [
               _PortalPillBadge(
                 icon: Icons.login_rounded,
-                label:
-                    'İşe Giriş: ${PdksDashboardNotifier.formatDisplayDate(emp.hireDate, includeTodayBadge: false)}',
+                label: PdksDashboardNotifier.formatDisplayDate(
+                  emp.hireDate,
+                  includeTodayBadge: false,
+                ),
                 bg: pal.chip,
                 fg: pal.textPrimary,
               ),
               if (emp.hasExitDate)
                 _PortalPillBadge(
                   icon: Icons.logout_rounded,
-                  label:
-                      'İşten Çıkış: ${PdksDashboardNotifier.formatDisplayDate(emp.normalizedExitDate!, includeTodayBadge: false)}',
+                  label: PdksDashboardNotifier.formatDisplayDate(
+                    emp.normalizedExitDate!,
+                    includeTodayBadge: false,
+                  ),
                   bg: const Color(0xFFDC2626).withValues(alpha: 0.12),
                   fg: const Color(0xFFDC2626),
                 ),
               _PortalPillBadge(
                 icon: Icons.workspace_premium_outlined,
-                label: 'Kıdem: ${emp.tenureSummaryAt()}',
-                bg: const Color(0xFF0284C7).withValues(alpha: 0.11),
-                fg: const Color(0xFF0284C7),
+                label: emp.tenureSummaryAt(),
+                bg: pal.accentSoft,
+                fg: pal.accent,
               ),
               _PortalPillBadge(
                 icon: Icons.schedule_rounded,
-                label:
-                    'Vardiya: ${current.shift.startTime} - ${current.shift.endTime}',
+                label: '${current.shift.startTime} - ${current.shift.endTime}',
                 bg: pal.chip,
                 fg: pal.textSecondary,
               ),
+              if (activeModules.isNotEmpty)
+                _PortalPillBadge(
+                  icon: Icons.shield_outlined,
+                  label: '${activeModules.length} modül',
+                  bg: pal.accentSoft,
+                  fg: pal.accent,
+                ),
             ],
           ),
-          if (activeModules.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                for (final mod in activeModules)
-                  _PortalPillBadge(
-                    label: 'Yetki: ${mod.title}',
-                    bg: const Color(0xFF0284C7).withValues(alpha: 0.11),
-                    fg: const Color(0xFF0284C7),
-                  ),
-              ],
-            ),
-          ],
         ],
       ),
     );

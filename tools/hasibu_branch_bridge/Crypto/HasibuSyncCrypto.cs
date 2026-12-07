@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
 using HasibuBranchBridge.Models;
 
 namespace HasibuBranchBridge.Crypto;
@@ -13,14 +14,9 @@ public static class HasibuSyncCrypto
 {
     private const string KeyContextLabel = "hasibu_drive_aes256_gcm";
     private const string VaultRole = "branch_inbox";
+    private const string CommandsVaultRole = "branch_commands";
     private const string EnvelopeFormat = "hasibu_aes256_gcm_v1";
-    private static readonly byte[] AadBytes = Encoding.UTF8.GetBytes($"hasibu-sync-v1:{VaultRole}");
 
-    /// <summary>
-    /// Aynı Google hesabında çalışan cihazların (mobil, masaüstü ve şube köprüsü) anahtar
-    /// kopyalamadan otomatik çözümleyebilmesi için Dart <c>HasibuSecurityService.deriveAccountWorkspaceKey</c>
-    /// ile bit-düzeyinde uyumlu PBKDF2-HMAC-SHA256 hesap anahtarı türetir.
-    /// </summary>
     public static string DeriveAccountWorkspaceKey(string googleEmail, string? cloudProfileId = "default")
     {
         var cleanEmail = (googleEmail ?? string.Empty).Trim().ToLowerInvariant();
@@ -38,9 +34,6 @@ public static class HasibuSyncCrypto
         return Convert.ToHexStringLower(derived);
     }
 
-    /// <summary>
-    /// Workspace anahtarından HMAC-SHA256 ile 256-bit AES anahtarı türetir.
-    /// </summary>
     public static byte[] Derive256BitKey(string workspaceKey)
     {
         var trimmed = (workspaceKey ?? string.Empty).Trim();
@@ -53,18 +46,41 @@ public static class HasibuSyncCrypto
         return hmac.ComputeHash(Encoding.UTF8.GetBytes(trimmed));
     }
 
-    /// <summary>
-    /// Şube gelen kutusu verisini AES-256-GCM (<c>hasibu_aes256_gcm_v1</c>) zarfı olarak şifreler.
-    /// </summary>
     public static string EncryptBranchInbox(
         BranchInboxPayload payload,
         string workspaceKey,
         string keyMode = "workspace_key")
     {
-        var keyBytes = Derive256BitKey(workspaceKey);
         var normalizedPayload = payload with { VaultRole = VaultRole };
         var plainJson = JsonSerializer.Serialize(normalizedPayload, BridgeJsonContext.Default.BranchInboxPayload);
+        return EncryptJsonCore(plainJson, workspaceKey, VaultRole, keyMode);
+    }
+
+    public static string EncryptBranchCommands(
+        BranchCommandEnvelope payload,
+        string workspaceKey,
+        string keyMode = "workspace_key")
+    {
+        var normalized = payload with { VaultRole = CommandsVaultRole };
+        var plainJson = JsonSerializer.Serialize(normalized, BridgeJsonContext.Default.BranchCommandEnvelope);
+        return EncryptJsonCore(plainJson, workspaceKey, CommandsVaultRole, keyMode);
+    }
+
+    public static BranchInboxPayload DecryptBranchInbox(string rawEnvelope, string workspaceKey) =>
+        DecryptJsonCore(rawEnvelope, workspaceKey, VaultRole, BridgeJsonContext.Default.BranchInboxPayload);
+
+    public static BranchCommandEnvelope DecryptBranchCommands(string rawEnvelope, string workspaceKey) =>
+        DecryptJsonCore(rawEnvelope, workspaceKey, CommandsVaultRole, BridgeJsonContext.Default.BranchCommandEnvelope);
+
+    private static string EncryptJsonCore(
+        string plainJson,
+        string workspaceKey,
+        string vaultRole,
+        string keyMode)
+    {
+        var keyBytes = Derive256BitKey(workspaceKey);
         var plainBytes = Encoding.UTF8.GetBytes(plainJson);
+        var aadBytes = Encoding.UTF8.GetBytes($"hasibu-sync-v1:{vaultRole}");
 
         var nonce = RandomNumberGenerator.GetBytes(12);
         var cipherBytes = new byte[plainBytes.Length];
@@ -72,13 +88,13 @@ public static class HasibuSyncCrypto
 
         using (var aes = new AesGcm(keyBytes, tagSizeInBytes: 16))
         {
-            aes.Encrypt(nonce, plainBytes, cipherBytes, tag, AadBytes);
+            aes.Encrypt(nonce, plainBytes, cipherBytes, tag, aadBytes);
         }
 
         var envelope = new BranchInboxEnvelope
         {
             Format = EnvelopeFormat,
-            VaultRole = VaultRole,
+            VaultRole = vaultRole,
             KeyMode = string.IsNullOrWhiteSpace(keyMode) ? "workspace_key" : keyMode.Trim(),
             EncryptedAt = DateTime.UtcNow.ToString("O"),
             Iv = Convert.ToBase64String(nonce),
@@ -88,19 +104,20 @@ public static class HasibuSyncCrypto
         return JsonSerializer.Serialize(envelope, BridgeJsonContext.Default.BranchInboxEnvelope);
     }
 
-    /// <summary>
-    /// Şifreli şube gelen kutusu zarfını doğrular ve çözer.
-    /// </summary>
-    public static BranchInboxPayload DecryptBranchInbox(string rawEnvelope, string workspaceKey)
+    private static T DecryptJsonCore<T>(
+        string rawEnvelope,
+        string workspaceKey,
+        string expectedVaultRole,
+        JsonTypeInfo<T> jsonTypeInfo)
     {
         var envelope = JsonSerializer.Deserialize(rawEnvelope, BridgeJsonContext.Default.BranchInboxEnvelope)
-            ?? throw new FormatException("Geçersiz şube kutusu zarfı.");
+            ?? throw new FormatException("Geçersiz şube zarfı.");
 
         if (!string.Equals(envelope.Format, EnvelopeFormat, StringComparison.Ordinal))
         {
             throw new FormatException($"Desteklenmeyen zarf biçimi: {envelope.Format}");
         }
-        if (!string.Equals(envelope.VaultRole, VaultRole, StringComparison.Ordinal))
+        if (!string.Equals(envelope.VaultRole, expectedVaultRole, StringComparison.Ordinal))
         {
             throw new InvalidOperationException($"Rol izolasyonu ihlali: {envelope.VaultRole}");
         }
@@ -110,14 +127,15 @@ public static class HasibuSyncCrypto
         var tag = Convert.FromBase64String(envelope.Tag);
         var cipherBytes = Convert.FromBase64String(envelope.Ciphertext);
         var plainBytes = new byte[cipherBytes.Length];
+        var aadBytes = Encoding.UTF8.GetBytes($"hasibu-sync-v1:{expectedVaultRole}");
 
         using (var aes = new AesGcm(keyBytes, tagSizeInBytes: 16))
         {
-            aes.Decrypt(nonce, cipherBytes, tag, plainBytes, AadBytes);
+            aes.Decrypt(nonce, cipherBytes, tag, plainBytes, aadBytes);
         }
 
         var clearJson = Encoding.UTF8.GetString(plainBytes);
-        return JsonSerializer.Deserialize(clearJson, BridgeJsonContext.Default.BranchInboxPayload)
-            ?? throw new FormatException("Çözülen şube kutusu içeriği boş.");
+        return JsonSerializer.Deserialize(clearJson, jsonTypeInfo)
+            ?? throw new FormatException("Çözülen zarf içeriği boş.");
     }
 }

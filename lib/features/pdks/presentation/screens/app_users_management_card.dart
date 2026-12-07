@@ -3,26 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/pdks_models.dart';
 import '../providers/pdks_providers.dart';
-
-class _UsersCardPalette {
-  final bool isDark;
-
-  const _UsersCardPalette(this.isDark);
-
-  factory _UsersCardPalette.of(BuildContext context) =>
-      _UsersCardPalette(Theme.of(context).brightness == Brightness.dark);
-
-  Color get card => isDark ? const Color(0xFF09090B) : Colors.white;
-  Color get subtle =>
-      isDark ? const Color(0xFF121216) : const Color(0xFFF8FAFC);
-  Color get chip => isDark ? const Color(0xFF18181D) : const Color(0xFFF1F5F9);
-  Color get border =>
-      isDark ? const Color(0xFF232329) : const Color(0xFFE2E8F0);
-  Color get textPrimary =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF0F172A);
-  Color get textSecondary =>
-      isDark ? const Color(0xFFA1A1AA) : const Color(0xFF64748B);
-}
+import '../widgets/hasibu_theme_palette.dart';
 
 /// Aynı şirket ve aynı Gmail bulut yedeği içinde birden fazla yetkili kullanıcı
 /// (Tam Yönetici, İK Yöneticisi, Şube Sorumlusu, Personel) tanımlama ve yönetme kartı.
@@ -31,7 +12,7 @@ class AppUsersManagementCard extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final pal = _UsersCardPalette.of(context);
+    final pal = HasibuPalette.of(context);
     final appUsers =
         ref.watch(pdksDashboardProvider.select((s) => s.appUsers));
     final branches =

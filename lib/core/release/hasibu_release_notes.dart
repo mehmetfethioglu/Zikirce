@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Uygulamanın güncel sürüm sabitleri (`pubspec.yaml` ile eşgüdümlü).
-const String hasibuAppVersion = '1.0.18';
-const int hasibuAppBuildNumber = 19;
-const String hasibuFullVersionLabel = 'v1.0.18 (Build 19)';
+const String hasibuAppVersion = '1.0.19';
+const int hasibuAppBuildNumber = 20;
+const String hasibuFullVersionLabel = 'v1.0.19 (Build 20)';
 
 /// Tekil sürüm notu kaydı.
 @immutable
@@ -30,6 +30,20 @@ class HasibuReleaseNoteEntry {
 
 /// Kronolojik olarak güncelden eskiye Hasibu sürüm notları listesi.
 const List<HasibuReleaseNoteEntry> hasibuReleaseNotesRegistry = [
+  HasibuReleaseNoteEntry(
+    version: '1.0.19',
+    buildNumber: 20,
+    releaseDate: '07.12.2026',
+    title: '1-N Çoklu Terminal, Kiosk Modu, Kullanım Kılavuzu & Yeni Tasarım Dili',
+    categoryTag: 'Terminal, Kiosk & Tasarım',
+    highlights: [
+      '1-N Çoklu Terminal & Sağlık İzleme: Şube başına birden fazla terminal tanımlama, protokol seçimi (ZKTeco/Tenfei TCP, ADMS/PUSH, Kiosk), %85+ kapasite uyarısı ve güvenli log temizleme eklendi.',
+      'Çift Yönlü Şube Köprüsü: Google Drive AES-256-GCM komut kuyruğu (hasibu_branch_commands) ile uzaktaki şube terminallerine Saat Eşitle, Kadro Gönder ve Sağlık Kontrolü gönderimi sağlandı.',
+      'Tablet Kiosk & KVKK Biyometrik Kalkan: Kart/PIN Kiosk yoklama ekranı, KVKK Açık Rıza kalkanı, AES-256-GCM yüz vektörü kasası, canlılık doğrulama ve tek tık şablon imhası eklendi.',
+      'Gece Vardiyası & 4+ Okutma: Öğle molalı 4+ okutmalı günlerde otomatik yön dönüşümü ve gece vardiyası çapraz gün çıkış eşleştirmesi iyileştirildi.',
+      'Yeni Logo, 7 Tema & 20 Başlıklı Kullanım Kılavuzu: Minimalist Zaman Halkası logosu, 7 tema kartelası, tam sayfa düzeni ve her ekranda sayfa özelinde (i) kullanım kılavuzu sunuldu.',
+    ],
+  ),
   HasibuReleaseNoteEntry(
     version: '1.0.18',
     buildNumber: 19,

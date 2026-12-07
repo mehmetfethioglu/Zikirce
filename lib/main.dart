@@ -6,6 +6,7 @@ import 'core/database/hasibu_database.dart';
 import 'features/pdks/domain/pdks_models.dart';
 import 'features/pdks/presentation/providers/pdks_providers.dart';
 import 'features/pdks/presentation/screens/hasibu_shell_screen.dart';
+import 'features/pdks/presentation/widgets/hasibu_theme_palette.dart';
 import 'router.dart';
 
 Future<void> main() async {
@@ -33,115 +34,202 @@ class HasibuApp extends ConsumerWidget {
   const HasibuApp({super.key});
 
   ThemeMode _toFlutterThemeMode(HasibuThemeMode mode) {
-    switch (mode) {
-      case HasibuThemeMode.light:
-        return ThemeMode.light;
-      case HasibuThemeMode.dark:
-        return ThemeMode.dark;
-      case HasibuThemeMode.system:
-        return ThemeMode.system;
-    }
+    if (mode == HasibuThemeMode.system) return ThemeMode.system;
+    if (mode.isDarkPreset) return ThemeMode.dark;
+    return ThemeMode.light;
   }
 
-  static ThemeData _buildLightTheme() {
+  static ThemeData buildThemeForMode(HasibuThemeMode mode) {
+    final pal = HasibuPalette.forMode(mode);
+    final brightness = pal.isDark ? Brightness.dark : Brightness.light;
+    final buttonShape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(10),
+    );
+    final inputBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(10),
+      borderSide: BorderSide(color: pal.border),
+    );
+
     return ThemeData(
       useMaterial3: true,
-      brightness: Brightness.light,
-      scaffoldBackgroundColor: const Color(0xFFF8FAFC),
-      cardColor: Colors.white,
-      dividerColor: const Color(0xFFE2E8F0),
+      brightness: brightness,
+      scaffoldBackgroundColor: pal.bg,
+      canvasColor: pal.bg,
+      cardColor: pal.card,
+      dividerColor: pal.border,
+      extensions: <ThemeExtension<dynamic>>[pal],
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF0F172A),
-        primary: const Color(0xFF0F172A),
-        secondary: const Color(0xFF0284C7),
-        surface: Colors.white,
-        brightness: Brightness.light,
+        seedColor: pal.accent,
+        brightness: brightness,
+      ).copyWith(
+        primary: pal.activeBg,
+        onPrimary: pal.activeFg,
+        secondary: pal.accent,
+        onSecondary: Colors.white,
+        surface: pal.card,
+        onSurface: pal.textPrimary,
+        surfaceContainerLowest: pal.bg,
+        surfaceContainerLow: pal.subtle,
+        surfaceContainer: pal.subtle,
+        surfaceContainerHigh: pal.chip,
+        outline: pal.border,
+        outlineVariant: pal.border,
+      ),
+      appBarTheme: AppBarTheme(
+        backgroundColor: pal.card,
+        foregroundColor: pal.textPrimary,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+      ),
+      cardTheme: CardThemeData(
+        color: pal.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        margin: EdgeInsets.zero,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: pal.border),
+        ),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          shape: buttonShape,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13.5,
+          ),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          shape: buttonShape,
+          foregroundColor: pal.textPrimary,
+          side: BorderSide(color: pal.border),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          shape: buttonShape,
+          foregroundColor: pal.accent,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          textStyle: const TextStyle(
+            fontWeight: FontWeight.w600,
+            fontSize: 13,
+          ),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          shape: buttonShape,
+          elevation: 0,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
+        ),
+      ),
+      iconButtonTheme: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          shape: buttonShape,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          shape: WidgetStatePropertyAll<OutlinedBorder>(buttonShape),
+          side: WidgetStatePropertyAll<BorderSide>(
+            BorderSide(color: pal.border),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.selected)) return pal.accentSoft;
+            return pal.card;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith<Color?>((states) {
+            if (states.contains(WidgetState.selected)) return pal.textPrimary;
+            return pal.textSecondary;
+          }),
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
+        side: BorderSide(color: pal.border),
+        backgroundColor: pal.subtle,
+        selectedColor: pal.accentSoft,
+        checkmarkColor: pal.accent,
+        labelStyle: TextStyle(
+          color: pal.textPrimary,
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       ),
       dialogTheme: DialogThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: pal.card,
         surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: pal.border),
+        ),
+      ),
+      bottomSheetTheme: BottomSheetThemeData(
+        backgroundColor: pal.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(18)),
+        ),
+      ),
+      popupMenuTheme: PopupMenuThemeData(
+        color: pal.card,
+        surfaceTintColor: Colors.transparent,
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: pal.border),
+        ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: Colors.white,
+        backgroundColor: pal.card,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFFE0F2FE),
-        height: 64,
+        indicatorColor: pal.accentSoft,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        height: 62,
         labelTextStyle: WidgetStateProperty.all(
           const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
         ),
       ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: pal.card,
+        indicatorColor: pal.accentSoft,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+      ),
+      dividerTheme: DividerThemeData(
+        color: pal.border,
+        thickness: 1,
+        space: 1,
+      ),
       inputDecorationTheme: InputDecorationTheme(
         isDense: true,
         filled: true,
-        fillColor: const Color(0xFFF8FAFC),
+        fillColor: pal.subtle,
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 14,
           vertical: 12,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-        ),
+        border: inputBorder,
+        enabledBorder: inputBorder,
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFF0284C7), width: 1.5),
-        ),
-      ),
-    );
-  }
-
-  static ThemeData _buildDarkTheme() {
-    return ThemeData(
-      useMaterial3: true,
-      brightness: Brightness.dark,
-      scaffoldBackgroundColor: const Color(0xFF000000),
-      cardColor: const Color(0xFF09090B),
-      dividerColor: const Color(0xFF1F1F23),
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF10B981),
-        primary: const Color(0xFF38BDF8),
-        secondary: const Color(0xFF10B981),
-        surface: const Color(0xFF09090B),
-        brightness: Brightness.dark,
-      ),
-      dialogTheme: DialogThemeData(
-        backgroundColor: const Color(0xFF09090B),
-        surfaceTintColor: Colors.transparent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      navigationBarTheme: NavigationBarThemeData(
-        backgroundColor: const Color(0xFF000000),
-        surfaceTintColor: Colors.transparent,
-        indicatorColor: const Color(0xFF18181B),
-        height: 60,
-        labelTextStyle: WidgetStateProperty.all(
-          const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
-        ),
-      ),
-      inputDecorationTheme: InputDecorationTheme(
-        isDense: true,
-        filled: true,
-        fillColor: const Color(0xFF111114),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 11,
-        ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFF242429)),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFF242429)),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(10),
-          borderSide: const BorderSide(color: Color(0xFF10B981), width: 1.5),
+          borderSide: BorderSide(color: pal.accent, width: 1.5),
         ),
       ),
     );
@@ -152,6 +240,13 @@ class HasibuApp extends ConsumerWidget {
     final activeTheme = ref.watch(
       pdksDashboardProvider.select((s) => s.activeThemeMode),
     );
+
+    final lightTheme = activeTheme.isLightPreset
+        ? buildThemeForMode(activeTheme)
+        : buildThemeForMode(HasibuThemeMode.light);
+    final darkTheme = activeTheme.isDarkPreset
+        ? buildThemeForMode(activeTheme)
+        : buildThemeForMode(HasibuThemeMode.dark);
 
     return MaterialApp(
       title: 'Hasibu • Personel & PDKS Yönetimi',
@@ -166,8 +261,8 @@ class HasibuApp extends ConsumerWidget {
         Locale('en', 'US'),
       ],
       themeMode: _toFlutterThemeMode(activeTheme),
-      theme: _buildLightTheme(),
-      darkTheme: _buildDarkTheme(),
+      theme: lightTheme,
+      darkTheme: darkTheme,
       home: const HasibuShellScreen(),
       onGenerateRoute: HasibuRouter.generateRoute,
     );

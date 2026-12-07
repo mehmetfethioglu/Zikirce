@@ -3,6 +3,7 @@ package com.akarworks.hasibu
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.print.PrintAttributes
 import android.print.PrintManager
 import android.view.WindowManager
@@ -150,6 +151,23 @@ class MainActivity : FlutterActivity() {
                         } catch (e: Exception) {
                             pendingDocumentPickResult = null
                             result.error("PICK_ERROR", e.message, null)
+                        }
+                    }
+                    "openExternalUrl" -> {
+                        val rawUrl = call.argument<String>("url")?.trim().orEmpty()
+                        if (!rawUrl.startsWith("https://") && !rawUrl.startsWith("http://")) {
+                            result.success(false)
+                            return@setMethodCallHandler
+                        }
+                        try {
+                            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(rawUrl)).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                            result.success(true)
+                        } catch (e: Exception) {
+                            android.util.Log.w("MainActivity", "openExternalUrl failed: ${e.message}")
+                            result.success(false)
                         }
                     }
                     else -> result.notImplemented()

@@ -16,7 +16,14 @@ public sealed class TenfeiZkClient : ITerminalClient
     public const int CmdExit = 1001;
     public const int CmdEnableDevice = 1002;
     public const int CmdDisableDevice = 1003;
+    public const int CmdSetUser = 8;
     public const int CmdUserTempRrq = 9;
+    public const int CmdOptionsRrq = 11;
+    public const int CmdAttLogRrq = 13;
+    public const int CmdClearAttLog = 15;
+    public const int CmdDeleteUser = 18;
+    public const int CmdGetFreeSizes = 50;
+    public const int CmdSetTime = 202;
     public const byte FctUser = 5;
     public const int CmdAuth = 1102;
     public const int CmdAckOk = 2000;
@@ -24,7 +31,6 @@ public sealed class TenfeiZkClient : ITerminalClient
     public const int CmdPrepareData = 1500;
     public const int CmdData = 1501;
     public const int CmdFreeData = 1502;
-    public const int CmdAttLogRrq = 13;
     public const int CmdRegEvent = 500;
     public const int EfAttLog = 1;
 
@@ -56,7 +62,7 @@ public sealed class TenfeiZkClient : ITerminalClient
         int port = 4370,
         int branchId = 1,
         int machineNo = 1,
-        int commKey = 437029,
+        int commKey = 0,
         TimeSpan? timeout = null)
     {
         _host = host.Trim();
@@ -273,6 +279,115 @@ public sealed class TenfeiZkClient : ITerminalClient
         finally
         {
             _commandLock.Release();
+        }
+    }
+
+    public async Task<bool> SyncDeviceTimeAsync(DateTime? targetTime = null, CancellationToken ct = default)
+    {
+        await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) return false;
+            var payload = new byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(payload, EncodeZkTime(targetTime ?? DateTime.Now));
+            var resp = await SendCommandCoreAsync(CmdSetTime, payload, ct).ConfigureAwait(false);
+            return resp.Command == CmdAckOk;
+        }
+        finally
+        {
+            _commandLock.Release();
+        }
+    }
+
+    public async Task<bool> UpsertDeviceUserAsync(int uid, string cardNo, string fullName, int role = 0, CancellationToken ct = default)
+    {
+        if (uid <= 0) return false;
+        await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) return false;
+            var frame = new byte[72];
+            BinaryPrimitives.WriteUInt16LittleEndian(frame.AsSpan(0, 2), (ushort)uid);
+            frame[2] = (byte)(role & 0xFF);
+            EncodeCp1254((fullName ?? string.Empty).Trim().ToUpperInvariant(), 24).CopyTo(frame, 11);
+            EncodeCp1254((cardNo ?? string.Empty).Trim(), 24).CopyTo(frame, 48);
+            var resp = await SendCommandCoreAsync(CmdSetUser, frame, ct).ConfigureAwait(false);
+            return resp.Command == CmdAckOk;
+        }
+        finally
+        {
+            _commandLock.Release();
+        }
+    }
+
+    public async Task<bool> DeleteDeviceUserByUidAsync(int uid, CancellationToken ct = default)
+    {
+        if (uid <= 0) return false;
+        await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) return false;
+            var payload = new byte[2];
+            BinaryPrimitives.WriteUInt16LittleEndian(payload, (ushort)uid);
+            var resp = await SendCommandCoreAsync(CmdDeleteUser, payload, ct).ConfigureAwait(false);
+            return resp.Command == CmdAckOk;
+        }
+        finally
+        {
+            _commandLock.Release();
+        }
+    }
+
+    public async Task<DeviceHealthSnapshot?> GetDeviceHealthAsync(CancellationToken ct = default)
+    {
+        await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) return null;
+            var resp = await SendCommandCoreAsync(CmdGetFreeSizes, null, ct).ConfigureAwait(false);
+            if (resp.Command != CmdAckOk && resp.Command != CmdData) return null;
+            var fw = await ReadOptionSafeAsync("~DeviceName", ct).ConfigureAwait(false);
+            var serial = await ReadOptionSafeAsync("~SerialNumber", ct).ConfigureAwait(false);
+            return ParseFreeSizesPayload(resp.Payload, fw, serial);
+        }
+        catch
+        {
+            return null;
+        }
+        finally
+        {
+            _commandLock.Release();
+        }
+    }
+
+    public async Task<bool> ClearAttendanceLogsAsync(CancellationToken ct = default)
+    {
+        await _commandLock.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (!IsConnected) return false;
+            var resp = await SendCommandCoreAsync(CmdClearAttLog, null, ct).ConfigureAwait(false);
+            return resp.Command == CmdAckOk;
+        }
+        finally
+        {
+            _commandLock.Release();
+        }
+    }
+
+    private async Task<string> ReadOptionSafeAsync(string key, CancellationToken ct)
+    {
+        try
+        {
+            var keyBytes = Encoding.ASCII.GetBytes(key + "\0");
+            var resp = await SendCommandCoreAsync(CmdOptionsRrq, keyBytes, ct).ConfigureAwait(false);
+            var text = DecodeCp1254(resp.Payload).Trim();
+            var eq = text.IndexOf('=');
+            return eq >= 0 && eq + 1 < text.Length ? text[(eq + 1)..].Trim() : text;
+        }
+        catch
+        {
+            return string.Empty;
         }
     }
 
@@ -658,6 +773,59 @@ public sealed class TenfeiZkClient : ITerminalClient
         return (ushort)((~sum) & 0xFFFF);
     }
 
+    public static uint EncodeZkTime(DateTime dt) =>
+        (uint)((((((dt.Year - 2000) * 12 + (dt.Month - 1)) * 31 + (dt.Day - 1)) * 24 + dt.Hour) * 60 + dt.Minute) * 60 + dt.Second);
+
+    public static byte[] EncodeCp1254(string text, int fixedLength)
+    {
+        var outBytes = new byte[fixedLength];
+        var idx = 0;
+        foreach (var ch in text)
+        {
+            if (idx >= fixedLength) break;
+            outBytes[idx++] = ch switch
+            {
+                'Ğ' => 0xD0,
+                'İ' => 0xDD,
+                'Ş' => 0xDE,
+                'ğ' => 0xF0,
+                'ı' => 0xFD,
+                'ş' => 0xFE,
+                _ => ch <= 0xFF ? (byte)ch : (byte)'?',
+            };
+        }
+        return outBytes;
+    }
+
+    public static DeviceHealthSnapshot ParseFreeSizesPayload(
+        ReadOnlySpan<byte> raw,
+        string firmwareVersion = "",
+        string serialNumber = "",
+        DateTime? checkedAtUtc = null)
+    {
+        static int ReadInt32At(ReadOnlySpan<byte> span, int idx)
+        {
+            var offset = idx * 4;
+            return offset + 4 <= span.Length ? BinaryPrimitives.ReadInt32LittleEndian(span.Slice(offset, 4)) : 0;
+        }
+        var userCount = Math.Max(0, ReadInt32At(raw, 4));
+        var logCount = Math.Max(0, ReadInt32At(raw, 8));
+        var cap16 = ReadInt32At(raw, 16);
+        var cap14 = ReadInt32At(raw, 14);
+        var logCap = Math.Max(0, cap16 > 0 ? cap16 : cap14);
+        var faceCount = raw.Length >= 76 ? Math.Max(0, ReadInt32At(raw, 18)) : 0;
+        return new DeviceHealthSnapshot
+        {
+            FirmwareVersion = firmwareVersion.Trim(),
+            SerialNumber = serialNumber.Trim(),
+            UserCount = userCount,
+            FaceCount = faceCount,
+            LogCount = logCount,
+            LogCapacityMax = logCap,
+            CheckedAtUtc = (checkedAtUtc ?? DateTime.UtcNow).ToString("O"),
+        };
+    }
+
     public static DateTime DecodeZkTime(uint packedTime)
     {
         var t = packedTime;
@@ -757,7 +925,7 @@ public sealed class TenfeiZkClient : ITerminalClient
 
         var logs = new List<AttendanceRecord>();
         var lastScanByCard = new Dictionary<string, DateTime>(StringComparer.Ordinal);
-        var firstScanOfDayByCard = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        var lastDayStateByCard = new Dictionary<string, (DateTime Ts, bool IsIn)>(StringComparer.Ordinal);
 
         const int recordSize = 40;
         for (var offset = 0; offset + recordSize <= recordsBytes.Length; offset += recordSize)
@@ -782,22 +950,30 @@ public sealed class TenfeiZkClient : ITerminalClient
             lastScanByCard[cardNo] = timestamp;
 
             var dayKey = $"{cardNo}_{timestamp.Year}-{timestamp.Month}-{timestamp.Day}";
-            firstScanOfDayByCard.TryGetValue(dayKey, out var firstOfDay);
+            var hasPrevDay = lastDayStateByCard.TryGetValue(dayKey, out var prevDay);
 
             bool isCheckIn;
             if (status == 1 || status == 3 || status == 5)
             {
                 isCheckIn = false;
             }
-            else if (firstOfDay != default && (timestamp - firstOfDay).TotalMinutes >= 30)
+            else if (status == 2 || status == 4)
+            {
+                isCheckIn = true;
+            }
+            else if (hasPrevDay && prevDay.IsIn && (timestamp - prevDay.Ts).TotalMinutes >= 30)
             {
                 isCheckIn = false;
+            }
+            else if (hasPrevDay && !prevDay.IsIn && (timestamp - prevDay.Ts).TotalMinutes >= 15)
+            {
+                isCheckIn = true;
             }
             else
             {
                 isCheckIn = true;
-                firstScanOfDayByCard[dayKey] = timestamp;
             }
+            lastDayStateByCard[dayKey] = (timestamp, isCheckIn);
 
             logs.Add(new AttendanceRecord
             {

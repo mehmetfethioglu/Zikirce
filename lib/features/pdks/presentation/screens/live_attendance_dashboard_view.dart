@@ -14,10 +14,12 @@ import 'pdks_operational_dialogs.dart';
 /// Canlı Yoklama ve Günlük PDKS izleme ekranı.
 class LiveAttendanceDashboardView extends ConsumerStatefulWidget {
   final VoidCallback? onOpenHrCompliance;
+  final VoidCallback? onOpenCriticalAlerts;
 
   const LiveAttendanceDashboardView({
     super.key,
     this.onOpenHrCompliance,
+    this.onOpenCriticalAlerts,
   });
 
   @override
@@ -113,9 +115,6 @@ class _LiveAttendanceDashboardViewState
     final criticalAlertsCount = ref.watch(
       pdksDashboardProvider.select((s) => s.criticalProactiveAlertsCount),
     );
-    final totalAlertsCount = ref.watch(
-      pdksDashboardProvider.select((s) => s.proactiveAlerts.length),
-    );
     final pal = HasibuPalette.of(context);
     final screenWidth = MediaQuery.sizeOf(context).width;
     final isMobile = screenWidth < 700;
@@ -140,7 +139,8 @@ class _LiveAttendanceDashboardViewState
                     child: InkWell(
                       key: const ValueKey('live_pdks_proactive_alert_banner'),
                       borderRadius: BorderRadius.circular(10),
-                      onTap: widget.onOpenHrCompliance,
+                      onTap:
+                          widget.onOpenCriticalAlerts ?? widget.onOpenHrCompliance,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 12,
@@ -163,8 +163,7 @@ class _LiveAttendanceDashboardViewState
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '$criticalAlertsCount kritik İK & 4857 uyum uyarısı aktif '
-                                '(Toplam $totalAlertsCount ihbar). İncelemek için dokunun.',
+                                '$criticalAlertsCount kritik İK / 4857 uyarısı · İncelemek için dokunun',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -211,8 +210,7 @@ class _LiveAttendanceDashboardViewState
                             .read(pdksDashboardProvider.notifier)
                             .setSearchQuery(val),
                         decoration: InputDecoration(
-                          hintText:
-                              'Personel adı, sicil/kart no veya bölüm ara...',
+                          hintText: 'Personel, sicil veya bölüm ara...',
                           prefixIcon:
                               const Icon(Icons.search_rounded, size: 18),
                           suffixIcon: activeSearchQuery.isNotEmpty
@@ -288,8 +286,8 @@ class _LiveAttendanceDashboardViewState
                           ),
                           label: Text(
                             pendingReqCount > 0
-                                ? 'İK Talepleri ($pendingReqCount)'
-                                : 'İK Talepleri',
+                                ? 'Talepler ($pendingReqCount)'
+                                : 'Talepler',
                             style: const TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -305,7 +303,7 @@ class _LiveAttendanceDashboardViewState
                               showPuantajCsvExportDialog(context, ref),
                           icon: const Icon(Icons.table_view_rounded, size: 15),
                           label: const Text(
-                            'Excel / CSV',
+                            'CSV',
                             style: TextStyle(fontSize: 11.5),
                           ),
                         ),
@@ -331,7 +329,7 @@ class _LiveAttendanceDashboardViewState
                               pullTerminalAndShowPopup(context, ref),
                           icon: const Icon(Icons.sync_rounded, size: 15),
                           label: const Text(
-                            'Terminalden Veri Çek',
+                            'Veri Çek',
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w700,
@@ -1122,8 +1120,8 @@ class _EmployeeDailyStatusSliverList extends ConsumerWidget {
 }
 
 /// Sadeleştirilmiş Personel Kartı
-/// Kart üzerinde yalnızca Avatar, Tam Ad Soyad, Bölüm/Giriş Saati ve Durum Rozeti yer alır.
-/// Kart numaraları, vardiya saatleri, özlük evrakları ve hızlı aksiyonlar karta dokunulduğunda açılan pencerede gösterilir.
+/// Personel kartında Profil Fotoğrafı ve İsim ön planda tutulur;
+/// alt bilgiler sade minimalist ikonlarla sunulur.
 class _EmployeeStatusRowCard extends ConsumerWidget {
   final EmployeeDailyStatus item;
 
@@ -1143,17 +1141,22 @@ class _EmployeeStatusRowCard extends ConsumerWidget {
       shortTimeText = '${item.firstCheckIn!.timeFormatted}$outPart';
     } else if (item.state == DailyAttendanceState.terminated) {
       shortTimeText = item.employee.hasExitDate
-          ? 'Çıkış: ${PdksDashboardNotifier.formatDisplayDate(item.employee.normalizedExitDate!, includeTodayBadge: false)}'
-          : 'İşten Ayrıldı';
+          ? PdksDashboardNotifier.formatDisplayDate(
+              item.employee.normalizedExitDate!,
+              includeTodayBadge: false,
+            )
+          : 'Ayrıldı';
     } else if (item.state == DailyAttendanceState.notYetHired) {
-      shortTimeText =
-          'Giriş: ${PdksDashboardNotifier.formatDisplayDate(item.employee.hireDate, includeTodayBadge: false)}';
+      shortTimeText = PdksDashboardNotifier.formatDisplayDate(
+        item.employee.hireDate,
+        includeTodayBadge: false,
+      );
     } else if (item.publicHoliday != null) {
-      shortTimeText = 'Resmi Tatil: ${item.publicHoliday!.name}';
+      shortTimeText = item.publicHoliday!.name;
     } else if (item.state == DailyAttendanceState.weeklyOff) {
       shortTimeText = 'Hafta Tatili';
     } else {
-      shortTimeText = item.leaveRecord?.leaveType.label ?? 'Giriş Yok';
+      shortTimeText = item.leaveRecord?.leaveType.label ?? 'Kayıt Yok';
     }
 
     return Material(
@@ -1169,7 +1172,7 @@ class _EmployeeStatusRowCard extends ConsumerWidget {
           initialTabIndex: 0,
         ),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: pal.border),
@@ -1178,7 +1181,7 @@ class _EmployeeStatusRowCard extends ConsumerWidget {
             children: [
               EmployeeProfileAvatar(
                 employee: item.employee,
-                size: 40,
+                size: 46,
                 borderColor: badgeColor.withValues(alpha: 0.45),
               ),
               const SizedBox(width: 12),
@@ -1192,20 +1195,102 @@ class _EmployeeStatusRowCard extends ConsumerWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 14.5,
                         color: pal.textPrimary,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${item.department.name} • $shortTimeText',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        color: pal.textSecondary,
-                      ),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.apartment_rounded,
+                              size: 13,
+                              color: pal.textMuted,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                item.department.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: pal.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 13,
+                              color: pal.textMuted,
+                            ),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                shortTimeText,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: pal.textSecondary,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (item.hasManipulatedLog)
+                          Container(
+                            key: ValueKey(
+                              'manipulated_badge_${item.employee.cardNo}',
+                            ),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFDC2626)
+                                  .withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: const Color(0xFFDC2626)
+                                    .withValues(alpha: 0.45),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 12,
+                                  color: Color(0xFFDC2626),
+                                ),
+                                SizedBox(width: 3),
+                                Text(
+                                  'Manipüle',
+                                  style: TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w800,
+                                    color: Color(0xFFDC2626),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
                     ),
                   ],
                 ),
@@ -1213,16 +1298,16 @@ class _EmployeeStatusRowCard extends ConsumerWidget {
               const SizedBox(width: 8),
               ConstrainedBox(
                 constraints: BoxConstraints(
-                  maxWidth: MediaQuery.sizeOf(context).width < 460 ? 150 : 260,
+                  maxWidth: MediaQuery.sizeOf(context).width < 460 ? 130 : 220,
                 ),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 9,
-                    vertical: 4,
+                    vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(6),
+                    color: badgeColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
                   ),
                   child: Text(
                     item.lateMinutes > 0
@@ -1244,8 +1329,8 @@ class _EmployeeStatusRowCard extends ConsumerWidget {
                 tooltip: 'Giriş / Çıkış Hareketi Ekle',
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  minimumSize: const Size(30, 30),
-                  padding: const EdgeInsets.all(4),
+                  minimumSize: const Size(32, 32),
+                  padding: const EdgeInsets.all(5),
                 ),
                 icon: Icon(
                   Icons.more_time_rounded,

@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/database/hasibu_database.dart';
 import '../../../../core/database/hasibu_pdks_schedule_dao.dart';
+import '../../../../core/database/hasibu_terminals_dao.dart';
 import '../../../../core/security/hasibu_security_service.dart';
 import '../../../../core/security/license_guard_service.dart';
 import '../../../../core/services/company_logo_service.dart';
@@ -19,6 +20,7 @@ import '../../data/tenfei_zk_client.dart';
 import '../../data/workplace_seed_data.dart';
 import '../../domain/attendance_evaluation_engine.dart';
 import '../../domain/attendance_report_engine.dart';
+import '../../domain/branch_terminal_models.dart';
 import '../../domain/employee_bulk_import_engine.dart';
 import '../../domain/mobile_checkin_gateway.dart';
 import '../../domain/pdks_models.dart';
@@ -1668,93 +1670,75 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     final messages = <String>[];
 
     for (final branch in targetBranches) {
-      final ip = (branch.terminalIp ?? '').trim();
-      if (ip.isEmpty) {
+      final configuredTerminals = _db
+          .getTerminalsForBranch(branch.id)
+          .where(
+            (t) =>
+                t.isActive &&
+                t.protocolType == TerminalProtocolType.zktecoTcp &&
+                t.ipAddress.trim().isNotEmpty,
+          )
+          .toList(growable: false);
+
+      final List<BranchTerminal> terminalsToPoll = configuredTerminals.isNotEmpty
+          ? configuredTerminals
+          : ((branch.terminalIp ?? '').trim().isNotEmpty
+              ? <BranchTerminal>[
+                  BranchTerminal(
+                    id: 'legacy_branch_${branch.id}',
+                    branchId: branch.id,
+                    name: branch.name,
+                    ipAddress: branch.terminalIp!.trim(),
+                    port: branch.terminalPort,
+                    machineNo: branch.machineNo,
+                    commKey: branch.terminalCommKey,
+                  ),
+                ]
+              : const <BranchTerminal>[]);
+
+      if (terminalsToPoll.isEmpty) {
         messages.add('${branch.name}: Terminal IP adresi tanımlanmamış.');
         continue;
       }
-      // [HW-02] Şubenin şifreli `terminalCommKey` anahtarıyla bağlan
-      final client = TenfeiZkClient.forBranch(branch);
-      final branchPulledLogs = <AttendanceLog>[];
 
-      try {
-        final logs = await client.fetchAttendanceLogs();
-        anyReachable = true;
-        reachableCount++;
-        totalFetched += logs.length;
-        branchPulledLogs.addAll(logs);
-        final insertedForBranch = _db.upsertAttendanceLogsBatch(logs);
-        newInserted += insertedForBranch;
-        for (final l in logs) {
-          if (latestPulledDateKey == null ||
-              l.dateKey.compareTo(latestPulledDateKey) > 0) {
-            latestPulledDateKey = l.dateKey;
-          }
-        }
-        messages.add(
-          '${branch.name} ($ip:${branch.terminalPort} + LAN Köprüsü): ${logs.length} hareket okundu ($insertedForBranch yeni kayıt eklendi)',
-        );
-      } catch (_) {
-        final fallbackLogs = await client.fetchLanPersonel2020BridgeLogs();
-        if (fallbackLogs.isNotEmpty) {
+      for (final terminal in terminalsToPoll) {
+        final client = TenfeiZkClient.forTerminal(terminal);
+        final branchPulledLogs = <AttendanceLog>[];
+        try {
+          final logs = await client.fetchAttendanceLogs();
           anyReachable = true;
           reachableCount++;
-          totalFetched += fallbackLogs.length;
-          branchPulledLogs.addAll(fallbackLogs);
-          final insertedForBranch = _db.upsertAttendanceLogsBatch(fallbackLogs);
+          totalFetched += logs.length;
+          branchPulledLogs.addAll(logs);
+          final insertedForBranch = _db.upsertAttendanceLogsBatch(logs);
           newInserted += insertedForBranch;
-          for (final l in fallbackLogs) {
+          for (final l in logs) {
             if (latestPulledDateKey == null ||
                 l.dateKey.compareTo(latestPulledDateKey) > 0) {
               latestPulledDateKey = l.dateKey;
             }
           }
           messages.add(
-            '${branch.name} (LAN personel2020 Köprüsü): ${fallbackLogs.length} hareket kurtarıldı ($insertedForBranch yeni kayıt eklendi)',
+            '${branch.name} · ${terminal.name} (${terminal.ipAddress}:${terminal.port}): ${logs.length} hareket okundu ($insertedForBranch yeni kayıt)',
           );
-        } else {
+        } catch (_) {
           messages.add(
-            '${branch.name} ($ip:${branch.terminalPort}): Cihaza ulaşılamadı',
+            '${branch.name} · ${terminal.name} (${terminal.ipAddress}:${terminal.port}): Cihaza ulaşılamadı',
           );
         }
-      }
 
-      // Katman 1: LAN personel2020 üzerinden canlı kadro & bölüm eşitleme
-      bool lanDirLoaded = false;
-      try {
-        final dir = await client.fetchLanPersonel2020Directory(
-          defaultBranchId: branch.id,
-        );
-        if (dir.departments.isNotEmpty) {
-          _db.upsertMissingDepartments(dir.departments);
-        }
-        if (dir.employees.isNotEmpty) {
-          lanDirLoaded = true;
-          syncedEmployees += _db.syncEmployeesFromDeviceOrBridge(dir.employees);
-        }
-        if (dir.exitedCardDates.isNotEmpty) {
-          syncedEmployees += _db.applyExternalExitDates(dir.exitedCardDates);
-        }
-      } catch (e) {
-        debugPrint('LAN personel2020 kadro eşitleme uyarısı: $e');
-      }
-
-      // Katman 2: Tenfei D35 cihaz içi kullanıcı rehberi (CMD_USERTEMP_RRQ)
-      try {
-        final deviceUsers = await client.fetchDeviceUsers();
-        if (deviceUsers.isNotEmpty) {
-          final currentEmployees = _db.getEmployees();
-          final existingEmpCards =
-              currentEmployees.map((e) => e.cardNo).toSet();
-          final placeholderCards = currentEmployees
-              .where((e) => e.fullName.startsWith('PERSONEL #'))
-              .map((e) => e.cardNo)
-              .toSet();
-          final logCards = branchPulledLogs.map((l) => l.cardNo).toSet();
-
-          final List<TenfeiDeviceUser> targetUsers;
-          if (!lanDirLoaded) {
-            targetUsers = existingEmpCards.isEmpty
+        try {
+          final deviceUsers = await client.fetchDeviceUsers();
+          if (deviceUsers.isNotEmpty) {
+            final currentEmployees = _db.getEmployees();
+            final existingEmpCards =
+                currentEmployees.map((e) => e.cardNo).toSet();
+            final placeholderCards = currentEmployees
+                .where((e) => e.fullName.startsWith('PERSONEL #'))
+                .map((e) => e.cardNo)
+                .toSet();
+            final logCards = branchPulledLogs.map((l) => l.cardNo).toSet();
+            final targetUsers = existingEmpCards.isEmpty
                 ? deviceUsers
                 : deviceUsers
                     .where(
@@ -1764,40 +1748,31 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
                           placeholderCards.contains(u.cardNo),
                     )
                     .toList(growable: false);
-          } else {
-            targetUsers = deviceUsers
-                .where(
-                  (u) =>
-                      logCards.contains(u.cardNo) &&
-                      (!existingEmpCards.contains(u.cardNo) ||
-                          placeholderCards.contains(u.cardNo)),
-                )
-                .toList(growable: false);
-          }
 
-          if (targetUsers.isNotEmpty) {
-            final todayKeyStr = todayDateKey();
-            final mapped = targetUsers
-                .map(
-                  (u) => Employee(
-                    id: 0,
-                    cardNo: u.cardNo,
-                    fullName: u.fullName,
-                    title: 'YÜZ TANIMA CİHAZI',
-                    departmentId: branch.id == 1 ? 31 : branch.id,
-                    branchId: branch.id,
-                    shiftId: branch.id == 1 ? 1 : 3,
-                    hireDate: todayKeyStr,
-                  ),
-                )
-                .toList(growable: false);
-            syncedEmployees += _db.syncEmployeesFromDeviceOrBridge(mapped);
+            if (targetUsers.isNotEmpty) {
+              final todayKeyStr = todayDateKey();
+              final mapped = targetUsers
+                  .map(
+                    (u) => Employee(
+                      id: 0,
+                      cardNo: u.cardNo,
+                      fullName: u.fullName,
+                      title: 'YÜZ TANIMA CİHAZI',
+                      departmentId: branch.id == 1 ? 31 : branch.id,
+                      branchId: branch.id,
+                      shiftId: branch.id == 1 ? 1 : 3,
+                      hireDate: todayKeyStr,
+                    ),
+                  )
+                  .toList(growable: false);
+              syncedEmployees += _db.syncEmployeesFromDeviceOrBridge(mapped);
+            }
           }
+        } catch (e) {
+          debugPrint('Terminal kullanıcı rehberi çekme uyarısı: $e');
+        } finally {
+          await client.dispose();
         }
-      } catch (e) {
-        debugPrint('Tenfei D35 kullanıcı rehberi çekme uyarısı: $e');
-      } finally {
-        await client.dispose();
       }
     }
 
@@ -2398,17 +2373,28 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     final existing =
         existingLogId != null ? _db.getAttendanceLogById(existingLogId) : null;
 
+    AttendanceLog? priorLog;
+    if (existing == null && source == AttendanceSource.manual) {
+      final dayLogs = _db
+          .getAttendanceLogsForDate(dateKey)
+          .where((l) => l.cardNo == employee.cardNo)
+          .toList()
+        ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+      if (dayLogs.isNotEmpty && dayLogs.last.isCheckIn == isCheckIn) {
+        priorLog = dayLogs.last;
+      } else {
+        priorLog = _db.findLatestDeletedAttendanceLog(
+          cardNo: employee.cardNo,
+          dateKey: dateKey,
+          isCheckIn: isCheckIn,
+        );
+      }
+    }
+
     final String logId = existingLogId ??
         '${employee.branchId}_${employee.cardNo}_${dt.year}${dt.month.toString().padLeft(2, '0')}${dt.day.toString().padLeft(2, '0')}_${dt.hour.toString().padLeft(2, '0')}${dt.minute.toString().padLeft(2, '0')}_${isCheckIn ? "IN" : "OUT"}';
 
-    final integrityHash = HasibuSecurityService.computeAttendanceIntegrityHash(
-      cardNo: employee.cardNo,
-      timestamp: dt,
-      isCheckIn: isCheckIn,
-      verifyMethod: verifyMethod.name,
-    );
-
-    final log = AttendanceLog(
+    final resolved = AttendanceLog.resolveEditedLog(
       id: logId,
       cardNo: employee.cardNo,
       branchId: employee.branchId,
@@ -2417,8 +2403,18 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
       isCheckIn: isCheckIn,
       source: source,
       verifyMethod: verifyMethod,
-      integrityHash: integrityHash,
+      existing: existing,
+      replacedPriorLog: priorLog,
     );
+
+    final integrityHash = HasibuSecurityService.computeAttendanceIntegrityHash(
+      cardNo: employee.cardNo,
+      timestamp: resolved.timestamp,
+      isCheckIn: resolved.isCheckIn,
+      verifyMethod: resolved.verifyMethod.name,
+    );
+
+    final log = resolved.copyWith(integrityHash: integrityHash);
 
     _db.upsertAttendanceLog(log);
 
@@ -2427,6 +2423,9 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
           ? 'admin'
           : state.authSession.username;
       final cleanNote = (note ?? '').trim();
+      final manipulatedTag = log.isManipulated
+          ? ' [MANİPÜLE: ${log.originalTimeFormatted ?? ""}→${log.timeFormatted}]'
+          : '';
       _db.appendAuditLog(
         actorEmployeeId: actor,
         actionType: existing != null
@@ -2434,10 +2433,12 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
             : 'MANUAL_ATTENDANCE_ADDED',
         targetRecordId: logId,
         oldValue: existing == null
-            ? 'NONE'
+            ? (priorLog == null
+                ? 'NONE'
+                : '${priorLog.dateKey} ${priorLog.timeFormatted} ${priorLog.isCheckIn ? "IN" : "OUT"}')
             : '${existing.dateKey} ${existing.timeFormatted} ${existing.isCheckIn ? "IN" : "OUT"}',
         newValue:
-            '${log.dateKey} ${log.timeFormatted} ${log.isCheckIn ? "IN" : "OUT"}${cleanNote.isNotEmpty ? " ($cleanNote)" : ""}',
+            '${log.dateKey} ${log.timeFormatted} ${log.isCheckIn ? "IN" : "OUT"}${cleanNote.isNotEmpty ? " ($cleanNote)" : ""}$manipulatedTag',
       );
     }
 
@@ -2480,7 +2481,7 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
       actionType: 'MANUAL_ATTENDANCE_DELETED',
       targetRecordId: logId,
       oldValue:
-          '${existing.cardNo} ${existing.dateKey} ${existing.timeFormatted} ${existing.isCheckIn ? "IN" : "OUT"}',
+          '${existing.cardNo} ${existing.dateKey} ${existing.timeFormatted} ${existing.isCheckIn ? "IN" : "OUT"} [${existing.source.name}:${existing.verifyMethod.name}]',
       newValue: 'DELETED',
     );
     refreshDashboard();

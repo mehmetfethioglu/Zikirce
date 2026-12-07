@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/guide/hasibu_user_guide_models.dart';
 import '../../../../core/utils/turkish_search.dart';
 import '../../domain/pdks_models.dart';
 import '../widgets/employee_profile_avatar.dart';
+import '../widgets/hasibu_full_page_scaffold.dart';
 import '../widgets/hasibu_theme_palette.dart';
 
 enum EmployeeDirectoryFilter {
@@ -143,7 +145,7 @@ class EmployeeDirectoryPickerPanel extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: Text(
                         '${filteredStatuses.length}',
@@ -520,7 +522,7 @@ class EmployeeQuickSwitcherBar extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: const Color(0xFF0284C7).withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(9),
                       ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
@@ -567,7 +569,7 @@ class EmployeeQuickSwitcherBar extends StatelessWidget {
   }
 }
 
-/// Dar ve mobil ekranlarda personel seçimi için alt rehber penceresini açar.
+/// Dar ve mobil ekranlarda personel seçimi için tam sayfa rehber ekranını açar.
 Future<void> showEmployeeDirectoryBottomSheet({
   required BuildContext context,
   required String keyPrefix,
@@ -586,73 +588,74 @@ Future<void> showEmployeeDirectoryBottomSheet({
   var localEmployment = initialEmploymentFilter;
   var localBranchId = initialBranchFilterId;
 
-  await showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-    ),
-    builder: (sheetCtx) => StatefulBuilder(
-      builder: (ctx, setSheetState) {
-        final effectiveBranchFilterId = scopedBranchIds.length == 1
-            ? scopedBranchIds.first
-            : (localBranchId != null &&
-                    (scopedBranchIds.isEmpty ||
-                        scopedBranchIds.contains(localBranchId))
-                ? localBranchId
-                : null);
+  await Navigator.of(context).push<void>(
+    MaterialPageRoute<void>(
+      builder: (pageCtx) => StatefulBuilder(
+        builder: (ctx, setPageState) {
+          final effectiveBranchFilterId = scopedBranchIds.length == 1
+              ? scopedBranchIds.first
+              : (localBranchId != null &&
+                      (scopedBranchIds.isEmpty ||
+                          scopedBranchIds.contains(localBranchId))
+                  ? localBranchId
+                  : null);
 
-        final filtered = filterEmployeeDirectory(
-          allStatuses,
-          employmentFilter: localEmployment,
-          branchFilterId: effectiveBranchFilterId,
-          query: searchController.text,
-        );
+          final filtered = filterEmployeeDirectory(
+            allStatuses,
+            employmentFilter: localEmployment,
+            branchFilterId: effectiveBranchFilterId,
+            query: searchController.text,
+          );
 
-        return SizedBox(
-          height: MediaQuery.sizeOf(ctx).height * 0.82,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-            child: EmployeeDirectoryPickerPanel(
-              keyPrefix: keyPrefix,
-              allStatuses: allStatuses,
-              filteredStatuses: filtered,
-              branches: branches,
-              selectedCardNo: currentCardNo,
-              employmentFilter: localEmployment,
-              branchFilterId: effectiveBranchFilterId,
-              allBranchesLabel: scopedBranchIds.isNotEmpty
-                  ? 'Yetkili Şubelerim'
-                  : 'Tüm Şubeler',
-              searchController: searchController,
-              onSearchChanged: () => setSheetState(() {}),
-              onEmploymentFilterChanged: (f) {
-                localEmployment = f;
-                onEmploymentFilterChanged(f);
-                setSheetState(() {});
-              },
-              onBranchChanged: (bId) {
-                if (scopedBranchIds.length == 1) return;
-                if (bId != null &&
-                    scopedBranchIds.isNotEmpty &&
-                    !scopedBranchIds.contains(bId)) {
-                  return;
-                }
-                localBranchId = bId;
-                onBranchFilterChanged(bId);
-                setSheetState(() {});
-              },
-              trailingBuilder: trailingBuilder,
-              onSelectEmployee: (item) {
-                onSelectEmployee(item);
-                Navigator.of(sheetCtx).pop();
-              },
-              onClose: () => Navigator.of(sheetCtx).pop(),
+          return HasibuFullPageScaffold(
+            maxWidth: 720,
+            useCloseIcon: true,
+            guideTopicId: HasibuGuideTopicId.employeesMgmt,
+            title: const Text(
+              'Personel Seç',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
             ),
-          ),
-        );
-      },
+            body: Padding(
+              padding: const EdgeInsets.all(16),
+              child: EmployeeDirectoryPickerPanel(
+                keyPrefix: keyPrefix,
+                allStatuses: allStatuses,
+                filteredStatuses: filtered,
+                branches: branches,
+                selectedCardNo: currentCardNo,
+                employmentFilter: localEmployment,
+                branchFilterId: effectiveBranchFilterId,
+                allBranchesLabel: scopedBranchIds.isNotEmpty
+                    ? 'Yetkili Şubelerim'
+                    : 'Tüm Şubeler',
+                searchController: searchController,
+                onSearchChanged: () => setPageState(() {}),
+                onEmploymentFilterChanged: (f) {
+                  localEmployment = f;
+                  onEmploymentFilterChanged(f);
+                  setPageState(() {});
+                },
+                onBranchChanged: (bId) {
+                  if (scopedBranchIds.length == 1) return;
+                  if (bId != null &&
+                      scopedBranchIds.isNotEmpty &&
+                      !scopedBranchIds.contains(bId)) {
+                    return;
+                  }
+                  localBranchId = bId;
+                  onBranchFilterChanged(bId);
+                  setPageState(() {});
+                },
+                trailingBuilder: trailingBuilder,
+                onSelectEmployee: (item) {
+                  onSelectEmployee(item);
+                  Navigator.of(pageCtx).pop();
+                },
+              ),
+            ),
+          );
+        },
+      ),
     ),
   );
 }

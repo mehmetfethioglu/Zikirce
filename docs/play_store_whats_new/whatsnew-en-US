@@ -1,5 +1,5 @@
-What's new in v1.0.18:
-• Secure GPS Attendance: Removed QR check-in; locked staff to own branch & anti-spoof GPS, closed default PIN bypass.
-• Attendance & Compliance: Half-day/hourly leave (0.5d), eve half-days, weekend (HT)/holiday (BM) overtime, 2024–2030 holidays & 7.5h/45h alerts.
-• Shift Rotation & Terminal: Date-ranged shift rotation and two-way terminal clock/staff sync.
-• Bulk CSV & Privacy: Bulk import/assign, ID/IBAN masking, mobile picker & monthly summary.
+What's new in v1.0.19:
+• Multi-Terminal & Health: 1-N branch terminals, 85%+ capacity alerts & safe log purge.
+• Two-Way Bridge: Encrypted Drive command queue for remote clock/staff sync, plus 4-punch & night-shift fixes.
+• Kiosk & Privacy: Card/PIN Tablet Kiosk, biometric consent guard & one-click template wipe.
+• New Design & Guide: Minimalist icon, 7 themes & 20-topic in-app user guide.

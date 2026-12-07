@@ -16,6 +16,7 @@ namespace HasibuBranchBridge.Cloud;
 public sealed partial class GoogleDriveInboxUploader : ICloudInboxUploader
 {
     private const string BranchInboxPrefix = "hasibu_branch_inbox_";
+    private const string BranchCommandsPrefix = "hasibu_branch_commands_";
     private const string DriveFilesEndpoint = "https://www.googleapis.com/drive/v3/files";
     private const string DriveUploadEndpoint = "https://www.googleapis.com/upload/drive/v3/files";
 
@@ -61,6 +62,15 @@ public sealed partial class GoogleDriveInboxUploader : ICloudInboxUploader
         return cleanProfile == "default"
             ? $"{BranchInboxPrefix}{cleanSlug}.enc"
             : $"{BranchInboxPrefix}{cleanProfile}__{cleanSlug}.enc";
+    }
+
+    public static string GetBranchCommandsFileName(string deviceSlug, string? profileId)
+    {
+        var cleanProfile = NormalizeCloudProfileId(profileId);
+        var cleanSlug = NormalizeDeviceSlug(deviceSlug);
+        return cleanProfile == "default"
+            ? $"{BranchCommandsPrefix}{cleanSlug}.enc"
+            : $"{BranchCommandsPrefix}{cleanProfile}__{cleanSlug}.enc";
     }
 
     public static string DetectDefaultGoogleDriveFolder()
@@ -188,6 +198,141 @@ public sealed partial class GoogleDriveInboxUploader : ICloudInboxUploader
                     : $"Google Drive yükleme hatası: {ex.Message}",
                 keyMode);
         }
+    }
+
+    public async Task<BranchCommandEnvelope?> FetchPendingCommandsAsync(
+        BridgeConfig config,
+        CancellationToken ct = default)
+    {
+        var secrets = _secretStore.Load();
+        var accessToken = secrets.AccessToken.Trim();
+        if (string.IsNullOrWhiteSpace(accessToken) && !string.IsNullOrWhiteSpace(secrets.RefreshToken))
+        {
+            accessToken = await _oauthClient.RefreshAccessTokenAsync(ct).ConfigureAwait(false) ?? string.Empty;
+        }
+        var resolvedEmail = secrets.ConnectedEmail;
+        if (!config.UseCustomWorkspaceKey &&
+            string.IsNullOrWhiteSpace(resolvedEmail) &&
+            !string.IsNullOrWhiteSpace(accessToken))
+        {
+            resolvedEmail = await _oauthClient.ResolveAndCacheConnectedEmailAsync(accessToken, ct).ConfigureAwait(false);
+        }
+
+        var (effectiveKey, _) = ResolveEffectiveEncryptionKey(config, secrets, resolvedEmail);
+        if (string.IsNullOrWhiteSpace(effectiveKey)) return null;
+
+        var fileName = GetBranchCommandsFileName(config.DeviceSlug, config.CloudProfileId);
+        string? rawEnvelope = null;
+
+        if (!string.IsNullOrWhiteSpace(accessToken))
+        {
+            rawEnvelope = await DownloadWithAutoRefreshAsync(accessToken, fileName, ct).ConfigureAwait(false);
+        }
+        if (string.IsNullOrWhiteSpace(rawEnvelope))
+        {
+            rawEnvelope = ReadLocalMirrorIfExists(config.LocalMirrorFolder, fileName);
+        }
+        if (string.IsNullOrWhiteSpace(rawEnvelope)) return null;
+
+        return HasibuSyncCrypto.DecryptBranchCommands(rawEnvelope, effectiveKey);
+    }
+
+    public async Task<bool> ClearPendingCommandsAsync(
+        BridgeConfig config,
+        CancellationToken ct = default)
+    {
+        var fileName = GetBranchCommandsFileName(config.DeviceSlug, config.CloudProfileId);
+        TryDeleteLocalMirror(config.LocalMirrorFolder, fileName);
+
+        var secrets = _secretStore.Load();
+        var accessToken = secrets.AccessToken.Trim();
+        if (string.IsNullOrWhiteSpace(accessToken) && !string.IsNullOrWhiteSpace(secrets.RefreshToken))
+        {
+            accessToken = await _oauthClient.RefreshAccessTokenAsync(ct).ConfigureAwait(false) ?? string.Empty;
+        }
+        if (string.IsNullOrWhiteSpace(accessToken)) return true;
+
+        var emptyEnvelope = new BranchCommandEnvelope
+        {
+            CloudProfileId = NormalizeCloudProfileId(config.CloudProfileId),
+            DeviceSlug = NormalizeDeviceSlug(config.DeviceSlug),
+            Commands = new List<BranchCommandItem>(),
+        };
+        var (effectiveKey, keyMode) = ResolveEffectiveEncryptionKey(config, secrets);
+        if (string.IsNullOrWhiteSpace(effectiveKey)) return false;
+
+        var encrypted = HasibuSyncCrypto.EncryptBranchCommands(emptyEnvelope, effectiveKey, keyMode);
+        await UploadWithAutoRefreshAsync(accessToken, fileName, encrypted, ct).ConfigureAwait(false);
+        return true;
+    }
+
+    private async Task<string?> DownloadWithAutoRefreshAsync(
+        string initialToken,
+        string fileName,
+        CancellationToken ct)
+    {
+        try
+        {
+            return await DownloadFileContentAsync(initialToken, fileName, ct).ConfigureAwait(false);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode == HttpStatusCode.Unauthorized)
+        {
+            var refreshed = await _oauthClient.RefreshAccessTokenAsync(ct).ConfigureAwait(false);
+            if (string.IsNullOrWhiteSpace(refreshed)) throw;
+            return await DownloadFileContentAsync(refreshed, fileName, ct).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<string?> DownloadFileContentAsync(
+        string token,
+        string fileName,
+        CancellationToken ct)
+    {
+        var fileId = await FindRemoteFileIdAsync(token, fileName, ct).ConfigureAwait(false);
+        if (string.IsNullOrEmpty(fileId)) return null;
+        using var req = new HttpRequestMessage(
+            HttpMethod.Get,
+            $"{DriveFilesEndpoint}/{Uri.EscapeDataString(fileId)}?alt=media");
+        req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        using var resp = await _http.SendAsync(req, ct).ConfigureAwait(false);
+        if (resp.StatusCode == HttpStatusCode.NotFound) return null;
+        resp.EnsureSuccessStatusCode();
+        return await resp.Content.ReadAsStringAsync(ct).ConfigureAwait(false);
+    }
+
+    private static string? ReadLocalMirrorIfExists(string configuredMirror, string fileName)
+    {
+        try
+        {
+            var folder = ResolveMirrorFolder(configuredMirror);
+            if (string.IsNullOrWhiteSpace(folder)) return null;
+            var path = Path.Combine(folder, fileName);
+            return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : null;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static void TryDeleteLocalMirror(string configuredMirror, string fileName)
+    {
+        try
+        {
+            var folder = ResolveMirrorFolder(configuredMirror);
+            if (string.IsNullOrWhiteSpace(folder)) return;
+            var path = Path.Combine(folder, fileName);
+            if (File.Exists(path)) File.Delete(path);
+        }
+        catch { }
+    }
+
+    private static string ResolveMirrorFolder(string configuredMirror)
+    {
+        var folder = configuredMirror.Trim();
+        return string.Equals(folder, "auto", StringComparison.OrdinalIgnoreCase)
+            ? DetectDefaultGoogleDriveFolder()
+            : folder;
     }
 
     private async Task UploadWithAutoRefreshAsync(

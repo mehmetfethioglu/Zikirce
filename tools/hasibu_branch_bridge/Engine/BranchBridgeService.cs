@@ -32,6 +32,9 @@ public sealed class BranchBridgeService : IAsyncDisposable
     private TaskCompletionSource<bool>? _disconnectSignal;
     private readonly object _signalSync = new();
     private volatile bool _needsUserDirectoryRefresh;
+    private readonly BranchCommandProcessor _commandProcessor = new();
+    private DeviceHealthSnapshot? _latestHealth;
+    private readonly List<BranchCommandResultRecord> _pendingCommandResults = new();
 
     public BranchBridgeService(
         BridgeConfig config,
@@ -78,6 +81,8 @@ public sealed class BranchBridgeService : IAsyncDisposable
         {
             logs = await _terminal.FetchAttendanceLogsAsync(ct).ConfigureAwait(false);
             users = await _terminal.FetchDeviceUsersAsync(ct).ConfigureAwait(false);
+            _latestHealth = await _terminal.GetDeviceHealthAsync(ct).ConfigureAwait(false);
+            await ProcessRemoteCommandsCoreAsync(ct).ConfigureAwait(false);
             terminalOk = true;
             var merged = _cache.MergeLogs(logs);
             var userChanges = _cache.MergeUsers(users);
@@ -281,13 +286,15 @@ public sealed class BranchBridgeService : IAsyncDisposable
 
             var mergedLogs = _cache.MergeLogs(logs);
             var mergedUsers = _cache.MergeUsers(users);
+            _latestHealth = await _terminal.GetDeviceHealthAsync(ct).ConfigureAwait(false);
+            var cmdCount = await ProcessRemoteCommandsCoreAsync(ct).ConfigureAwait(false);
             var needsEncryptionUpgrade = !_config.UseCustomWorkspaceKey &&
                 string.IsNullOrEmpty(_cache.LastEncryptionKeyMode) &&
                 _cache.HasCachedData;
-            if (mergedLogs.addedOrUpdated > 0 || mergedUsers > 0 || _cache.PendingUpload || needsEncryptionUpgrade)
+            if (mergedLogs.addedOrUpdated > 0 || mergedUsers > 0 || cmdCount > 0 || _cache.PendingUpload || needsEncryptionUpgrade)
             {
-                _logger.Info($"Tamamlayıcı tarama: +{mergedLogs.addedOrUpdated} hareket, +{mergedUsers} kişi.");
-                await FlushPendingUploadAsync(force: needsEncryptionUpgrade, ct).ConfigureAwait(false);
+                _logger.Info($"Tamamlayıcı tarama: +{mergedLogs.addedOrUpdated} hareket, +{mergedUsers} kişi, {cmdCount} uzaktan komut.");
+                await FlushPendingUploadAsync(force: needsEncryptionUpgrade || cmdCount > 0, ct).ConfigureAwait(false);
             }
         }
         finally
@@ -306,10 +313,15 @@ public sealed class BranchBridgeService : IAsyncDisposable
                 return new InboxUploadResult(true, true, false, string.Empty, "Bekleyen değişiklik yok.");
             }
 
-            var payload = _cache.BuildPayload(_config);
+            var payload = _cache.BuildPayload(_config) with
+            {
+                DeviceHealth = _latestHealth,
+                CommandResults = _pendingCommandResults.ToList(),
+            };
             var result = await _uploader.UploadBranchInboxAsync(_config, payload, ct).ConfigureAwait(false);
             if (result.Success)
             {
+                _pendingCommandResults.Clear();
                 _cache.MarkUploaded(DateTime.UtcNow, result.KeyMode);
                 _logger.Info($"Bulut aktarımı başarılı: {result.Detail}");
             }
@@ -422,6 +434,28 @@ public sealed class BranchBridgeService : IAsyncDisposable
         {
             _disconnectSignal ??= new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             return _disconnectSignal.Task;
+        }
+    }
+
+    private async Task<int> ProcessRemoteCommandsCoreAsync(CancellationToken ct)
+    {
+        try
+        {
+            var envelope = await _uploader.FetchPendingCommandsAsync(_config, ct).ConfigureAwait(false);
+            if (envelope == null || envelope.Commands.Count == 0) return 0;
+
+            var results = await _commandProcessor.ProcessCommandsAsync(envelope, _terminal, ct: ct).ConfigureAwait(false);
+            if (results.Count > 0)
+            {
+                _pendingCommandResults.AddRange(results);
+                await _uploader.ClearPendingCommandsAsync(_config, ct).ConfigureAwait(false);
+            }
+            return results.Count;
+        }
+        catch (Exception ex)
+        {
+            _logger.Warn($"Uzaktan komut işleme uyarısı: {ex.Message}");
+            return 0;
         }
     }
 

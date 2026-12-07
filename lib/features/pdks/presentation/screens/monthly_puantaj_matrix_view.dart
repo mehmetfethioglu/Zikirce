@@ -210,26 +210,13 @@ class _MonthlyPuantajMatrixViewState
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Aylık 31 Günlük Puantaj Cetveli & İmzalı Teslim',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: pal.textPrimary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Her gün için puantaj kodu (X/G/FM/İ/R/T/B/D), aylık toplamlar, Excel CSV aktarım ve SGK/4857 uyumlu personel imzalı çıktı.',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: pal.textSecondary,
-                        ),
-                      ),
-                    ],
+                  Text(
+                    'Aylık Puantaj Cetveli',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: pal.textPrimary,
+                    ),
                   ),
                   Wrap(
                     spacing: 8,

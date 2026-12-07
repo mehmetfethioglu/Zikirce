@@ -437,7 +437,7 @@ void main() {
         );
 
         // 1b. Özlük Dosyası & Geçmiş Penceresinden Yazdırma
-        await tester.tap(find.text('MEHMET KARAHANLI (#99901)'));
+        await tester.tap(find.text('MEHMET KARAHANLI'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.byKey(const ValueKey('print_dossier_dialog_button')),

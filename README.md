@@ -2,7 +2,7 @@
 
 **Hasibu** is a cross-platform (Android, iOS, Windows ARM64/x64) offline-first enterprise attendance (PDKS), shift scheduling, leave management, and encrypted digital personnel dossier platform developed by **Akarworks (Akar Bilişim Teknolojileri)**.
 
-> **Güncel Sürüm:** `v1.0.18+19` (Windows ARM64 MSIX: `1.0.18.0`)
+> **Güncel Sürüm:** `v1.0.19+20` (Windows ARM64 MSIX: `1.0.19.1`)
 
 ---
 

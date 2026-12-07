@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../providers/pdks_providers.dart';
+import '../providers/terminal_management_controller.dart';
+import '../widgets/branch_terminals_editor_sheet.dart';
 import '../widgets/hasibu_theme_palette.dart';
 import 'cloud_backup_center_dialog.dart';
 import 'pdks_operational_dialogs.dart';
@@ -19,19 +21,14 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
         ref.watch(pdksDashboardProvider.select((s) => s.syncStatus));
     final isCloudBusy =
         ref.watch(pdksDashboardProvider.select((s) => s.isCloudBusy));
-    final autoCloudEnabled = ref.watch(
-      pdksDashboardProvider
-          .select((s) => s.companySettings.autoCloudBackupEnabled),
-    );
-    final autoCloudMinutes = ref.watch(
-      pdksDashboardProvider
-          .select((s) => s.companySettings.autoCloudBackupMinutes),
-    );
     final gmail = ref.watch(
       pdksDashboardProvider.select((s) => s.companySettings.syncGmailAccount),
     );
     final terminalMsg =
         ref.watch(pdksDashboardProvider.select((s) => s.terminalStatusMessage));
+    final allTerminals = ref.watch(
+      branchTerminalsProvider.select((s) => s.terminals),
+    );
     final pal = HasibuPalette.of(context);
 
     return ListView(
@@ -53,10 +50,10 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'Yüz Tanıma & Parmak İzi Terminali (TCP 4370) ve Gmail Bulut Eşitleme',
+                      'Yüz Tanıma & Parmak İzi Terminali',
                       style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800,
                         color: pal.textPrimary,
                       ),
                     ),
@@ -69,15 +66,7 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                'Ağdaki yüz ve parmak izi terminallerine doğrudan TCP 4370 protokolüyle bağlanarak giriş-çıkış hareketlerini çeker ve tanımladığınız Gmail / Google Drive hesabıyla eşitler.',
-                style: TextStyle(
-                  color: pal.textSecondary,
-                  fontSize: 12.5,
-                ),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
@@ -95,30 +84,39 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          'Terminal: $terminalMsg',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: pal.textPrimary,
-                          ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.router_outlined, size: 14, color: pal.textMuted),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                terminalMsg,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                  color: pal.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Gmail / Drive (${gmail.isEmpty ? "Henüz tanımlanmadı" : gmail}): ${syncStatus.message}',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: pal.textSecondary,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Otomatik Bulut Yedekleme: ${autoCloudEnabled ? "Aktif (Her $autoCloudMinutes dk)" : "Kapalı"}',
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
-                            color: pal.textSecondary,
-                          ),
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.cloud_done_outlined, size: 14, color: pal.textMuted),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                '${gmail.isEmpty ? "Drive" : gmail} · ${syncStatus.message}',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: pal.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -131,7 +129,7 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                           onPressed: () =>
                               pullTerminalAndShowPopup(context, ref),
                           icon: const Icon(Icons.download_rounded, size: 16),
-                          label: const Text('Terminalden Şimdi Veri Çek'),
+                          label: const Text('Veri Çek'),
                         ),
                         OutlinedButton.icon(
                           onPressed: () =>
@@ -140,7 +138,7 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                             Icons.radar_rounded,
                             size: 16,
                           ),
-                          label: const Text('Cihaz Bağlantı Kontrolü'),
+                          label: const Text('Tanılama'),
                         ),
                         OutlinedButton.icon(
                           onPressed: () =>
@@ -149,7 +147,7 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                             Icons.alternate_email_rounded,
                             size: 16,
                           ),
-                          label: const Text('Gmail Hesabı Tanımla'),
+                          label: const Text('Bulut Ayarı'),
                         ),
                         FilledButton.tonalIcon(
                           key: const ValueKey('tenfei_btn_cloud_backup'),
@@ -244,6 +242,14 @@ class TenfeiTerminalsAndSyncView extends ConsumerWidget {
                 spacing: 8,
                 runSpacing: 6,
                 children: [
+                  OutlinedButton.icon(
+                    onPressed: () =>
+                        showBranchTerminalsEditorSheet(context, ref, b),
+                    icon: const Icon(Icons.devices_other_rounded, size: 16),
+                    label: Text(
+                      'Terminaller (${allTerminals.where((t) => t.branchId == b.id).length})',
+                    ),
+                  ),
                   OutlinedButton.icon(
                     onPressed: () => showTerminalDiagnosticsDialog(
                       context,

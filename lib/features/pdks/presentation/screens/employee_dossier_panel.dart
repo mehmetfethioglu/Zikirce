@@ -188,7 +188,7 @@ class _EmployeeDossierPanelState extends ConsumerState<EmployeeDossierPanel> {
               ),
               const SizedBox(height: 10),
               ClipRRect(
-                borderRadius: BorderRadius.circular(999),
+                borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 5,

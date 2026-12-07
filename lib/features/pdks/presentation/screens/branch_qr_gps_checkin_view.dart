@@ -62,21 +62,14 @@ class _BranchQrGpsCheckInViewState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Şube Mobil Konum (GPS Geofence) Giriş-Çıkış Sistemi',
+                'Şube GPS Konum Yoklama',
                 style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w800,
                   color: pal.textPrimary,
                 ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                isEmployeeRole
-                    ? 'Kendi şubeniz için GPS konum doğrulamasıyla (anti-spoof korumalı) yalnızca kendi adınıza giriş-çıkış kaydı oluşturabilirsiniz.'
-                    : 'Yüz tanıma terminali bulunmayan şubelerde personeller gerçek GPS konum doğrulaması (Geofence) ile giriş-çıkış yapar.',
-                style: TextStyle(fontSize: 12.5, color: pal.textSecondary),
-              ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 12,
                 runSpacing: 10,

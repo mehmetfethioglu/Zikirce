@@ -282,7 +282,8 @@ class CompanyLogoBadge extends StatelessWidget {
   }
 }
 
-/// Kullanıcıya özgü tema seçici (Açık / Koyu / Sistem).
+/// Kullanıcıya özgü tema seçici (Beyaz, Mint, Parşöment, Saman Kağıdı,
+/// Antrasit, Uzay Gri, OLED Siyahı, Sistem).
 class UserThemeSelectorBar extends ConsumerWidget {
   final bool compact;
 
@@ -291,15 +292,10 @@ class UserThemeSelectorBar extends ConsumerWidget {
     this.compact = false,
   });
 
-  IconData _iconForTheme(HasibuThemeMode mode) {
-    switch (mode) {
-      case HasibuThemeMode.light:
-        return Icons.light_mode_rounded;
-      case HasibuThemeMode.dark:
-        return Icons.dark_mode_rounded;
-      case HasibuThemeMode.system:
-        return Icons.brightness_auto_rounded;
-    }
+  static IconData iconForTheme(HasibuThemeMode mode) {
+    if (mode == HasibuThemeMode.system) return Icons.brightness_auto_rounded;
+    if (mode.isDarkPreset) return Icons.dark_mode_rounded;
+    return Icons.light_mode_rounded;
   }
 
   @override
@@ -321,23 +317,29 @@ class UserThemeSelectorBar extends ConsumerWidget {
             .read(pdksDashboardProvider.notifier)
             .setCurrentUserThemeMode(mode),
         itemBuilder: (_) => [
-          for (final m in HasibuThemeMode.values)
-            PopupMenuItem<HasibuThemeMode>(
-              value: m,
-              child: Row(
-                children: [
-                  Icon(_iconForTheme(m), size: 18),
-                  const SizedBox(width: 8),
-                  Text(
-                    m.label,
-                    style: TextStyle(
-                      fontWeight:
-                          m == activeTheme ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
+          const PopupMenuItem<HasibuThemeMode>(
+            enabled: false,
+            height: 28,
+            child: Text(
+              'Açık Temalar',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
             ),
+          ),
+          for (final m in HasibuThemeMode.lightPresets)
+            _buildMenuEntry(m, activeTheme),
+          const PopupMenuDivider(height: 8),
+          const PopupMenuItem<HasibuThemeMode>(
+            enabled: false,
+            height: 28,
+            child: Text(
+              'Koyu Temalar',
+              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+            ),
+          ),
+          for (final m in HasibuThemeMode.darkPresets)
+            _buildMenuEntry(m, activeTheme),
+          const PopupMenuDivider(height: 8),
+          _buildMenuEntry(HasibuThemeMode.system, activeTheme),
         ],
         child: Container(
           padding: EdgeInsets.symmetric(
@@ -346,15 +348,15 @@ class UserThemeSelectorBar extends ConsumerWidget {
           ),
           decoration: BoxDecoration(
             color: pal.subtle,
-            borderRadius: BorderRadius.circular(8),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(color: pal.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(_iconForTheme(activeTheme), size: 15, color: pal.textPrimary),
+              _ThemeMiniSwatch(mode: activeTheme, size: 14),
               if (!isMobile) ...[
-                const SizedBox(width: 6),
+                const SizedBox(width: 7),
                 Text(
                   activeTheme.label,
                   style: TextStyle(
@@ -374,67 +376,241 @@ class UserThemeSelectorBar extends ConsumerWidget {
         ? '${authSession.displayName} (${authSession.role.label})'
         : 'Varsayılan Görünüm';
 
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: pal.subtle,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: pal.border),
-      ),
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 10,
-        alignment: WrapAlignment.spaceBetween,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _iconForTheme(activeTheme),
-                    size: 18,
-                    color: const Color(0xFF0284C7),
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'Kişisel Tema Tercihi • $userLabel',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: pal.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 3),
-              Text(
-                'Her kullanıcının (Yönetici ve Personellerin) tema seçimi kendi profiline özel kaydedilir.',
-                style: TextStyle(fontSize: 12, color: pal.textSecondary),
-              ),
-            ],
-          ),
-          SegmentedButton<HasibuThemeMode>(
-            key: const ValueKey('settings_theme_segmented_button'),
-            segments: [
-              for (final m in HasibuThemeMode.values)
-                ButtonSegment<HasibuThemeMode>(
-                  value: m,
-                  icon: Icon(_iconForTheme(m), size: 16),
-                  label: Text(m.label),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            _ThemeMiniSwatch(mode: activeTheme, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Kişisel Tema Tercihi • $userLabel',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: pal.textPrimary,
                 ),
-            ],
-            selected: {activeTheme},
-            onSelectionChanged: (sel) => ref
-                .read(pdksDashboardProvider.notifier)
-                .setCurrentUserThemeMode(sel.first),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 3),
+        Text(
+          'Her kullanıcının tema seçimi kendi profiline özel kaydedilir.',
+          style: TextStyle(fontSize: 12, color: pal.textSecondary),
+        ),
+        const SizedBox(height: 12),
+        HasibuThemePickerGrid(
+          key: const ValueKey('settings_theme_segmented_button'),
+          selected: activeTheme,
+          onSelected: (mode) => ref
+              .read(pdksDashboardProvider.notifier)
+              .setCurrentUserThemeMode(mode),
+        ),
+      ],
+    );
+  }
+
+  PopupMenuItem<HasibuThemeMode> _buildMenuEntry(
+    HasibuThemeMode mode,
+    HasibuThemeMode activeTheme,
+  ) {
+    final isSelected = mode == activeTheme;
+    return PopupMenuItem<HasibuThemeMode>(
+      value: mode,
+      height: 38,
+      child: Row(
+        children: [
+          _ThemeMiniSwatch(mode: mode, size: 16),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              mode.label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              ),
+            ),
           ),
+          if (isSelected) const Icon(Icons.check_rounded, size: 16),
         ],
+      ),
+    );
+  }
+}
+
+/// Açık Temalar (Beyaz, Mint, Parşöment, Saman Kağıdı) + Koyu Temalar
+/// (Antrasit, Uzay Gri, OLED Siyahı) + Sistem için renk kartelası seçici.
+class HasibuThemePickerGrid extends StatelessWidget {
+  final HasibuThemeMode selected;
+  final ValueChanged<HasibuThemeMode> onSelected;
+
+  const HasibuThemePickerGrid({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = HasibuPalette.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'AÇIK TEMALAR',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: pal.textMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in HasibuThemeMode.lightPresets)
+              _ThemeOptionTile(
+                mode: mode,
+                isSelected: mode == selected,
+                onTap: () => onSelected(mode),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          'KOYU TEMALAR & SİSTEM',
+          style: TextStyle(
+            fontSize: 10.5,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.6,
+            color: pal.textMuted,
+          ),
+        ),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final mode in HasibuThemeMode.darkPresets)
+              _ThemeOptionTile(
+                mode: mode,
+                isSelected: mode == selected,
+                onTap: () => onSelected(mode),
+              ),
+            _ThemeOptionTile(
+              mode: HasibuThemeMode.system,
+              isSelected: selected == HasibuThemeMode.system,
+              onTap: () => onSelected(HasibuThemeMode.system),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+class _ThemeOptionTile extends StatelessWidget {
+  final HasibuThemeMode mode;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const _ThemeOptionTile({
+    required this.mode,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final pal = HasibuPalette.of(context);
+    return InkWell(
+      key: ValueKey('theme_option_${mode.name}'),
+      borderRadius: BorderRadius.circular(10),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? pal.accentSoft : pal.card,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isSelected ? pal.accent : pal.border,
+            width: isSelected ? 1.5 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ThemeMiniSwatch(mode: mode, size: 18),
+            const SizedBox(width: 8),
+            Text(
+              mode.label,
+              style: TextStyle(
+                fontSize: 12.5,
+                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                color: pal.textPrimary,
+              ),
+            ),
+            if (isSelected) ...[
+              const SizedBox(width: 6),
+              Icon(Icons.check_circle_rounded, size: 15, color: pal.accent),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ThemeMiniSwatch extends StatelessWidget {
+  final HasibuThemeMode mode;
+  final double size;
+
+  const _ThemeMiniSwatch({required this.mode, required this.size});
+
+  @override
+  Widget build(BuildContext context) {
+    if (mode == HasibuThemeMode.system) {
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: HasibuPalette.of(context).border),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            stops: [0.5, 0.5],
+            colors: [Color(0xFFF6F8FA), Color(0xFF14161A)],
+          ),
+        ),
+      );
+    }
+    final target = HasibuPalette.forMode(mode);
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: target.bg,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: target.border, width: 1.2),
+      ),
+      child: Align(
+        alignment: Alignment.bottomRight,
+        child: Container(
+          width: size * 0.44,
+          height: size * 0.44,
+          margin: const EdgeInsets.all(2),
+          decoration: BoxDecoration(
+            color: target.accent,
+            borderRadius: BorderRadius.circular(2.5),
+          ),
+        ),
       ),
     );
   }

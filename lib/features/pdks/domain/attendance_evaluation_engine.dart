@@ -271,6 +271,13 @@ class AttendanceEvaluationEngine {
           candidate.timestamp.isAfter(firstIn.timestamp)) {
         lastOut = candidate;
       }
+      // 4+ okutmalı günde son okuma yönsüz (isCheckIn: true) geldiyse son çifti kapat.
+      if (debounced.length >= 4 &&
+          debounced.length.isEven &&
+          debounced.last.timestamp.isAfter(candidate.timestamp) &&
+          debounced.last.timestamp.difference(candidate.timestamp).inMinutes >= 30) {
+        lastOut = debounced.last;
+      }
     } else if (debounced.length > 1) {
       final candidate = debounced.last;
       if (candidate.id != firstIn.id &&

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/guide/hasibu_user_guide_models.dart';
 import '../../../../core/security/hasibu_security_service.dart';
 import '../../../../core/utils/turkish_search.dart';
 import '../../domain/employee_bulk_import_engine.dart';
@@ -11,6 +12,7 @@ import '../../domain/pdks_models.dart';
 import '../../domain/pdks_print_builders.dart';
 import '../providers/pdks_providers.dart';
 import '../widgets/employee_profile_avatar.dart';
+import '../widgets/hasibu_full_page_scaffold.dart';
 import '../widgets/hasibu_theme_palette.dart';
 import 'employee_history_dossier_dialog.dart';
 import 'hasibu_print_preview_dialog.dart';
@@ -662,9 +664,10 @@ class _EmployeesManagementSettingsViewState
     BuildContext context,
     Employee? existing,
   ) {
-    return showDialog<void>(
-      context: context,
-      builder: (_) => _EmployeeEditDialog(existing: existing),
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => _EmployeeEditDialog(existing: existing),
+      ),
     );
   }
 }
@@ -972,16 +975,142 @@ class _EmployeeEditDialogState extends ConsumerState<_EmployeeEditDialog> {
       themeMode: _empThemeMode,
     );
 
-    return AlertDialog(
+    return HasibuFullPageScaffold(
+      maxWidth: 820,
+      useCloseIcon: true,
+      guideTopicId: HasibuGuideTopicId.employeesMgmt,
       title: Text(
         existing == null
-            ? 'Yeni Personel, Parola & Yetki Kaydı'
-            : '${existing.fullName} Kartını Güncelle',
+            ? 'Yeni Personel Kaydı'
+            : '${existing.fullName} — Kartı Güncelle',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: pal.textPrimary,
+        ),
       ),
-      content: SizedBox(
-        width: 560,
-        child: SingleChildScrollView(
-          child: Column(
+      bottomBar: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.end,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('İptal'),
+          ),
+          FilledButton.icon(
+            key: const ValueKey('employee_dialog_save_button'),
+            onPressed: () {
+              if (_nameCtrl.text.trim().isEmpty) return;
+              final parsedHire = Employee.parseDateKey(_hireCtrl.text);
+              if (parsedHire == null) {
+                setState(
+                  () => _dateValidationError =
+                      'Geçerli bir işe giriş tarihi (YYYY-AA-GG) giriniz.',
+                );
+                return;
+              }
+              final rawExit = _exitCtrl.text.trim();
+              DateTime? parsedExit;
+              if (rawExit.isNotEmpty) {
+                parsedExit = Employee.parseDateKey(rawExit);
+                if (parsedExit == null) {
+                  setState(
+                    () => _dateValidationError =
+                        'Geçerli bir işten çıkış tarihi (YYYY-AA-GG) giriniz.',
+                  );
+                  return;
+                }
+                if (parsedExit.isBefore(parsedHire)) {
+                  setState(
+                    () => _dateValidationError =
+                        'İşten çıkış tarihi işe giriş tarihinden önce olamaz.',
+                  );
+                  return;
+                }
+              }
+              final normalizedProbation =
+                  Employee.normalizeDateKey(_probationCtrl.text.trim());
+              final orderedModules = HasibuModule.activePhaseModules
+                  .where((m) => _selectedModules.contains(m))
+                  .toList(growable: false);
+              final emp = Employee(
+                id: _nextId,
+                cardNo: _cardCtrl.text.trim().padLeft(5, '0'),
+                fullName: _nameCtrl.text.trim().toUpperCase(),
+                title: _titleCtrl.text.trim().toUpperCase(),
+                departmentId: state.departments.any((d) => d.id == _deptId)
+                    ? _deptId
+                    : (state.departments.isNotEmpty
+                        ? state.departments.first.id
+                        : _deptId),
+                branchId: state.effectiveBranchScopeId ?? _branchId,
+                shiftId: _shiftId,
+                hireDate: PdksDashboardNotifier.formatDateKey(parsedHire),
+                exitDate: parsedExit != null
+                    ? PdksDashboardNotifier.formatDateKey(parsedExit)
+                    : null,
+                sgkActive: _sgkActive,
+                annualLeaveEntitlement:
+                    int.tryParse(_leaveEntCtrl.text.trim()) ?? 14,
+                usedAnnualLeave: int.tryParse(_leaveUsedCtrl.text.trim()) ?? 0,
+                kpiScore: double.tryParse(_kpiCtrl.text.trim()) ?? 92.0,
+                password: _passwordCtrl.text.trim().isEmpty
+                    ? '1234'
+                    : _passwordCtrl.text.trim(),
+                allowedModules: orderedModules.isEmpty
+                    ? const <HasibuModule>[HasibuModule.employeePortal]
+                    : orderedModules,
+                photoPath: _photoPathCtrl.text.trim().isEmpty
+                    ? null
+                    : _photoPathCtrl.text.trim(),
+                themeMode: _empThemeMode,
+                nationalId: _nationalIdCtrl.text.trim().isEmpty
+                    ? null
+                    : _nationalIdCtrl.text.trim(),
+                phone: _phoneCtrl.text.trim().isEmpty
+                    ? null
+                    : _phoneCtrl.text.trim(),
+                email: _emailCtrl.text.trim().isEmpty
+                    ? null
+                    : _emailCtrl.text.trim(),
+                iban: _ibanCtrl.text.trim().isEmpty
+                    ? null
+                    : _ibanCtrl.text.trim(),
+                probationEndDate: normalizedProbation,
+                weeklyOffDay: _weeklyOffDay,
+              );
+              final saveFuture =
+                  ref.read(pdksDashboardProvider.notifier).saveEmployee(emp);
+              unawaited(
+                saveFuture.catchError((Object e) {
+                  debugPrint(
+                    'Personel kaydetme arka plan senkronizasyon uyarısı: $e',
+                  );
+                }),
+              );
+              Navigator.of(context).pop();
+            },
+            icon: const Icon(Icons.save_rounded, size: 17),
+            label: const Text('Kaydet'),
+          ),
+        ],
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Material(
+          color: pal.card,
+          borderRadius: BorderRadius.circular(14),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: pal.border),
+            ),
+            child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -1136,18 +1265,10 @@ class _EmployeeEditDialogState extends ConsumerState<_EmployeeEditDialog> {
                       ),
                     ),
                     const SizedBox(height: 8),
-                    SegmentedButton<HasibuThemeMode>(
-                      segments: [
-                        for (final m in HasibuThemeMode.values)
-                          ButtonSegment<HasibuThemeMode>(
-                            value: m,
-                            label: Text(m.label),
-                          ),
-                      ],
-                      selected: {_empThemeMode},
-                      onSelectionChanged: (sel) => setState(
-                        () => _empThemeMode = sel.first,
-                      ),
+                    HasibuThemePickerGrid(
+                      selected: _empThemeMode,
+                      onSelected: (mode) =>
+                          setState(() => _empThemeMode = mode),
                     ),
                   ],
                 ),
@@ -1729,108 +1850,8 @@ class _EmployeeEditDialogState extends ConsumerState<_EmployeeEditDialog> {
             ],
           ),
         ),
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('İptal'),
-        ),
-        FilledButton(
-          key: const ValueKey('employee_dialog_save_button'),
-          onPressed: () {
-            if (_nameCtrl.text.trim().isEmpty) return;
-            final parsedHire = Employee.parseDateKey(_hireCtrl.text);
-            if (parsedHire == null) {
-              setState(
-                () => _dateValidationError =
-                    'Geçerli bir işe giriş tarihi (YYYY-AA-GG) giriniz.',
-              );
-              return;
-            }
-            final rawExit = _exitCtrl.text.trim();
-            DateTime? parsedExit;
-            if (rawExit.isNotEmpty) {
-              parsedExit = Employee.parseDateKey(rawExit);
-              if (parsedExit == null) {
-                setState(
-                  () => _dateValidationError =
-                      'Geçerli bir işten çıkış tarihi (YYYY-AA-GG) giriniz.',
-                );
-                return;
-              }
-              if (parsedExit.isBefore(parsedHire)) {
-                setState(
-                  () => _dateValidationError =
-                      'İşten çıkış tarihi işe giriş tarihinden önce olamaz.',
-                );
-                return;
-              }
-            }
-            final normalizedProbation =
-                Employee.normalizeDateKey(_probationCtrl.text.trim());
-            final orderedModules = HasibuModule.activePhaseModules
-                .where((m) => _selectedModules.contains(m))
-                .toList(growable: false);
-            final emp = Employee(
-              id: _nextId,
-              cardNo: _cardCtrl.text.trim().padLeft(5, '0'),
-              fullName: _nameCtrl.text.trim().toUpperCase(),
-              title: _titleCtrl.text.trim().toUpperCase(),
-              departmentId: state.departments.any((d) => d.id == _deptId)
-                  ? _deptId
-                  : (state.departments.isNotEmpty
-                      ? state.departments.first.id
-                      : _deptId),
-              branchId: state.effectiveBranchScopeId ?? _branchId,
-              shiftId: _shiftId,
-              hireDate: PdksDashboardNotifier.formatDateKey(parsedHire),
-              exitDate: parsedExit != null
-                  ? PdksDashboardNotifier.formatDateKey(parsedExit)
-                  : null,
-              sgkActive: _sgkActive,
-              annualLeaveEntitlement:
-                  int.tryParse(_leaveEntCtrl.text.trim()) ?? 14,
-              usedAnnualLeave: int.tryParse(_leaveUsedCtrl.text.trim()) ?? 0,
-              kpiScore: double.tryParse(_kpiCtrl.text.trim()) ?? 92.0,
-              password: _passwordCtrl.text.trim().isEmpty
-                  ? '1234'
-                  : _passwordCtrl.text.trim(),
-              allowedModules: orderedModules.isEmpty
-                  ? const <HasibuModule>[HasibuModule.employeePortal]
-                  : orderedModules,
-              photoPath: _photoPathCtrl.text.trim().isEmpty
-                  ? null
-                  : _photoPathCtrl.text.trim(),
-              themeMode: _empThemeMode,
-              nationalId: _nationalIdCtrl.text.trim().isEmpty
-                  ? null
-                  : _nationalIdCtrl.text.trim(),
-              phone: _phoneCtrl.text.trim().isEmpty
-                  ? null
-                  : _phoneCtrl.text.trim(),
-              email: _emailCtrl.text.trim().isEmpty
-                  ? null
-                  : _emailCtrl.text.trim(),
-              iban: _ibanCtrl.text.trim().isEmpty
-                  ? null
-                  : _ibanCtrl.text.trim(),
-              probationEndDate: normalizedProbation,
-              weeklyOffDay: _weeklyOffDay,
-            );
-            final saveFuture =
-                ref.read(pdksDashboardProvider.notifier).saveEmployee(emp);
-            unawaited(
-              saveFuture.catchError((Object e) {
-                debugPrint(
-                  'Personel kaydetme arka plan senkronizasyon uyarısı: $e',
-                );
-              }),
-            );
-            Navigator.of(context).pop();
-          },
-          child: const Text('Kaydet'),
-        ),
-      ],
     );
   }
 }
@@ -1875,38 +1896,38 @@ class _EmployeeManagementCard extends StatelessWidget {
 
     final (Color statusBg, Color statusFg, String statusText) = isSeparated
         ? (
-            const Color(0xFFDC2626).withValues(alpha: 0.13),
+            const Color(0xFFDC2626).withValues(alpha: 0.12),
             const Color(0xFFDC2626),
             'İŞTEN AYRILDI',
           )
         : (hasScheduledExit
             ? (
-                const Color(0xFFD97706).withValues(alpha: 0.14),
+                const Color(0xFFD97706).withValues(alpha: 0.13),
                 const Color(0xFFD97706),
                 'ÇIKIŞ PLANLI',
               )
             : (
-                const Color(0xFF059669).withValues(alpha: 0.14),
+                const Color(0xFF059669).withValues(alpha: 0.12),
                 const Color(0xFF059669),
                 'AKTİF',
               ));
 
     final Color sgkColor = emp.sgkActive
         ? const Color(0xFF059669)
-        : const Color(0xFF64748B);
+        : pal.textMuted;
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
         color: isSeparated ? pal.subtle : pal.card,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           onTap: onOpenDossier,
           child: Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(14),
               border: Border.all(
                 color: isSeparated
                     ? const Color(0xFFDC2626).withValues(alpha: 0.25)
@@ -1917,7 +1938,7 @@ class _EmployeeManagementCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     if (bulkSelectionMode) ...[
                       Checkbox(
@@ -1930,143 +1951,47 @@ class _EmployeeManagementCard extends StatelessWidget {
                       opacity: isSeparated ? 0.72 : 1.0,
                       child: EmployeeProfileAvatar(
                         employee: emp,
-                        size: 48,
-                        borderColor: isSeparated
-                            ? const Color(0xFF64748B).withValues(alpha: 0.5)
-                            : null,
+                        size: 54,
+                        borderColor: statusFg.withValues(alpha: 0.45),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
+                          Row(
                             children: [
-                              Text(
-                                '${emp.fullName} (#${emp.cardNo})',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: pal.textPrimary,
+                              Expanded(
+                                child: Text(
+                                  emp.fullName,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 15.5,
+                                    color: pal.textPrimary,
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               _EmpMiniTag(
                                 label: statusText,
                                 bg: statusBg,
                                 fg: statusFg,
                               ),
-                              _EmpMiniTag(
-                                label: emp.sgkActive
-                                    ? 'SGK AKTİF'
-                                    : 'SGK PASİF',
-                                bg: sgkColor.withValues(alpha: 0.13),
-                                fg: sgkColor,
-                              ),
-                              _EmpMiniTag(
-                                label: 'Tema: ${emp.themeMode.label}',
-                                bg: pal.chip,
-                                fg: pal.textSecondary,
-                              ),
                             ],
                           ),
-                          const SizedBox(height: 4),
+                          const SizedBox(height: 3),
                           Text(
-                            '${item.branch.name} • ${item.department.name} • ${emp.title} • '
-                            'Mesai: ${item.shift.name} • İzin: ${emp.formattedRemainingAnnualLeave} G • KPI: %${emp.kpiScore.toStringAsFixed(0)}',
+                            '(#${emp.cardNo}) · ${emp.title}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
                               color: pal.textSecondary,
                             ),
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              _EmpMiniTag(
-                                icon: Icons.login_rounded,
-                                label:
-                                    'İşe Giriş: ${PdksDashboardNotifier.formatDisplayDate(emp.hireDate, includeTodayBadge: false)}',
-                                bg: pal.chip,
-                                fg: pal.textPrimary,
-                              ),
-                              if (emp.hasExitDate)
-                                _EmpMiniTag(
-                                  icon: Icons.logout_rounded,
-                                  label:
-                                      'İşten Çıkış: ${PdksDashboardNotifier.formatDisplayDate(emp.normalizedExitDate!, includeTodayBadge: false)}',
-                                  bg: const Color(0xFFDC2626)
-                                      .withValues(alpha: 0.11),
-                                  fg: const Color(0xFFDC2626),
-                                ),
-                              _EmpMiniTag(
-                                icon: Icons.workspace_premium_outlined,
-                                label: 'Kıdem: ${emp.tenureSummaryAt()}',
-                                bg: const Color(0xFF0284C7)
-                                    .withValues(alpha: 0.10),
-                                fg: const Color(0xFF0284C7),
-                              ),
-                              if ((emp.nationalId ?? '').trim().isNotEmpty)
-                                _EmpMiniTag(
-                                  icon: Icons.badge_outlined,
-                                  label:
-                                      'TC: ${revealSensitiveKvkk ? emp.nationalId!.trim() : HasibuSecurityService.maskNationalId(emp.nationalId)}',
-                                  bg: pal.chip,
-                                  fg: pal.textSecondary,
-                                ),
-                              if ((emp.iban ?? '').trim().isNotEmpty)
-                                _EmpMiniTag(
-                                  icon: Icons.account_balance_outlined,
-                                  label:
-                                      'IBAN: ${revealSensitiveKvkk ? emp.iban!.trim() : HasibuSecurityService.maskIban(emp.iban)}',
-                                  bg: pal.chip,
-                                  fg: pal.textSecondary,
-                                ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            children: [
-                              Text(
-                                'Yetkiler:',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: pal.textSecondary,
-                                ),
-                              ),
-                              for (final mod in emp.allowedModules)
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 7,
-                                    vertical: 2,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF0284C7)
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(6),
-                                    border: Border.all(
-                                      color: const Color(0xFF0284C7)
-                                          .withValues(alpha: 0.30),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    mod.title,
-                                    style: const TextStyle(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w600,
-                                      color: Color(0xFF0284C7),
-                                    ),
-                                  ),
-                                ),
-                            ],
                           ),
                         ],
                       ),
@@ -2075,57 +2000,128 @@ class _EmployeeManagementCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 10),
                 Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    _EmpIconStat(
+                      icon: Icons.storefront_outlined,
+                      text: '${item.branch.name} · ${item.department.name}',
+                      color: pal.textSecondary,
+                    ),
+                    _EmpIconStat(
+                      icon: Icons.schedule_rounded,
+                      text: item.shift.name,
+                      color: pal.textSecondary,
+                    ),
+                    _EmpIconStat(
+                      icon: Icons.login_rounded,
+                      text:
+                          'İşe Giriş: ${PdksDashboardNotifier.formatDisplayDate(emp.hireDate, includeTodayBadge: false)}',
+                      color: pal.textSecondary,
+                    ),
+                    _EmpIconStat(
+                      icon: Icons.beach_access_outlined,
+                      text: '${emp.formattedRemainingAnnualLeave}G izin',
+                      color: pal.textSecondary,
+                    ),
+                    _EmpIconStat(
+                      icon: Icons.workspace_premium_outlined,
+                      text: emp.tenureSummaryAt(),
+                      color: pal.accent,
+                    ),
+                    _EmpIconStat(
+                      icon: Icons.verified_user_outlined,
+                      text: emp.sgkActive ? 'SGK' : 'SGK Pasif',
+                      color: sgkColor,
+                    ),
+                    _EmpIconStat(
+                      icon: Icons.shield_outlined,
+                      text: '${emp.allowedModules.length} yetki',
+                      color: pal.textSecondary,
+                    ),
+                    if ((emp.nationalId ?? '').trim().isNotEmpty)
+                      _EmpIconStat(
+                        icon: Icons.badge_outlined,
+                        text: revealSensitiveKvkk
+                            ? emp.nationalId!.trim()
+                            : HasibuSecurityService.maskNationalId(
+                                emp.nationalId,
+                              ),
+                        color: pal.textSecondary,
+                      ),
+                    if ((emp.iban ?? '').trim().isNotEmpty)
+                      _EmpIconStat(
+                        icon: Icons.account_balance_outlined,
+                        text: revealSensitiveKvkk
+                            ? emp.iban!.trim()
+                            : HasibuSecurityService.maskIban(emp.iban),
+                        color: pal.textSecondary,
+                      ),
+                    if (emp.hasExitDate)
+                      _EmpIconStat(
+                        icon: Icons.logout_rounded,
+                        text:
+                            'İşten Çıkış: ${PdksDashboardNotifier.formatDisplayDate(emp.normalizedExitDate!, includeTodayBadge: false)}',
+                        color: const Color(0xFFDC2626),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Divider(height: 1, color: pal.border),
+                const SizedBox(height: 8),
+                Wrap(
                   spacing: 6,
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     OutlinedButton.icon(
                       onPressed: onOpenDossier,
-                      icon: const Icon(Icons.history_rounded, size: 16),
-                      label: const Text('Personel Geçmişi'),
+                      icon: const Icon(Icons.history_rounded, size: 15),
+                      label: const Text('Geçmiş'),
                     ),
                     OutlinedButton.icon(
                       onPressed: onOpenDocuments,
-                      icon: const Icon(Icons.folder_shared_rounded, size: 16),
-                      label: Text('Özlük Dosyası ($docCount)'),
+                      icon: const Icon(Icons.folder_outlined, size: 15),
+                      label: Text('Özlük ($docCount)'),
                     ),
-                    if (!emp.hasExitDate)
-                      OutlinedButton.icon(
-                        key: ValueKey('quick_exit_employee_${emp.cardNo}'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFDC2626),
-                        ),
-                        onPressed: onQuickExit,
-                        icon: const Icon(Icons.person_off_outlined, size: 16),
-                        label: const Text('İşten Çıkış'),
-                      )
-                    else
-                      OutlinedButton.icon(
-                        key: ValueKey('quick_rehire_employee_${emp.cardNo}'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF059669),
-                        ),
-                        onPressed: onQuickRehire,
-                        icon: const Icon(Icons.restart_alt_rounded, size: 16),
-                        label: const Text('Tekrar Aktif Et'),
-                      ),
                     FilledButton.tonalIcon(
                       key: ValueKey('edit_employee_btn_${emp.cardNo}'),
                       onPressed: onEdit,
-                      icon: const Icon(Icons.manage_accounts_rounded, size: 16),
-                      label: const Text('Kartı Düzenle'),
+                      icon: const Icon(Icons.edit_outlined, size: 15),
+                      label: const Text('Düzenle'),
                     ),
-                    OutlinedButton.icon(
+                    IconButton(
                       key: ValueKey('print_employee_card_${emp.cardNo}'),
+                      tooltip: 'Kartı Yazdır',
                       onPressed: onPrintCard,
-                      icon: const Icon(Icons.print_outlined, size: 16),
-                      label: const Text('Kartı Yazdır'),
+                      icon: Icon(
+                        Icons.print_outlined,
+                        size: 19,
+                        color: pal.textSecondary,
+                      ),
                     ),
+                    if (!emp.hasExitDate)
+                      IconButton(
+                        key: ValueKey('quick_exit_employee_${emp.cardNo}'),
+                        tooltip: 'İşten Çıkış',
+                        color: const Color(0xFFDC2626),
+                        onPressed: onQuickExit,
+                        icon: const Icon(Icons.person_off_outlined, size: 19),
+                      )
+                    else
+                      IconButton(
+                        key: ValueKey('quick_rehire_employee_${emp.cardNo}'),
+                        tooltip: 'Tekrar Aktif Et',
+                        color: const Color(0xFF059669),
+                        onPressed: onQuickRehire,
+                        icon: const Icon(Icons.restart_alt_rounded, size: 19),
+                      ),
                     IconButton(
                       color: const Color(0xFFDC2626),
                       tooltip: 'Personeli Sil',
                       onPressed: onDelete,
-                      icon: const Icon(Icons.delete_outline_rounded),
+                      icon: const Icon(Icons.delete_outline_rounded, size: 19),
                     ),
                   ],
                 ),
@@ -2138,14 +2134,47 @@ class _EmployeeManagementCard extends StatelessWidget {
   }
 }
 
+class _EmpIconStat extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final Color color;
+
+  const _EmpIconStat({
+    required this.icon,
+    required this.text,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 14, color: color),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: color,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
 class _EmpMiniTag extends StatelessWidget {
-  final IconData? icon;
   final String label;
   final Color bg;
   final Color fg;
 
   const _EmpMiniTag({
-    this.icon,
     required this.label,
     required this.bg,
     required this.fg,
@@ -2159,22 +2188,13 @@ class _EmpMiniTag extends StatelessWidget {
         color: bg,
         borderRadius: BorderRadius.circular(6),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: fg),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: fg,
-            ),
-          ),
-        ],
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: fg,
+        ),
       ),
     );
   }

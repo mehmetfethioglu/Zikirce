@@ -237,6 +237,7 @@ class GoogleDriveSyncService {
   static const String masterVaultFileName = 'hasibu_master_vault.enc';
   static const String portalQueueFileName = 'hasibu_portal_queue.enc';
   static const String branchInboxPrefix = 'hasibu_branch_inbox_';
+  static const String branchCommandsPrefix = 'hasibu_branch_commands_';
   static const String _legacyBackupFileName = 'Hasibu_CloudSync_v1.json';
 
   static const Map<String, String> _turkishCharFoldMap = <String, String>{
@@ -291,15 +292,16 @@ class GoogleDriveSyncService {
   static String normalizeDeviceSlug(String? raw) =>
       _foldAndSanitizeSlug(raw, fallback: 'device', maxLength: 40);
 
-  static String branchInboxFileNameForDevice({
-    required String deviceSlug,
-    String? profileId,
-  }) {
-    final cleanProfile = normalizeCloudProfileId(profileId);
-    final cleanSlug = normalizeDeviceSlug(deviceSlug);
-    return cleanProfile == 'default'
-        ? '$branchInboxPrefix$cleanSlug.enc'
-        : '$branchInboxPrefix${cleanProfile}__$cleanSlug.enc';
+  static String branchInboxFileNameForDevice({required String deviceSlug, String? profileId}) =>
+      _deviceFileName(branchInboxPrefix, deviceSlug, profileId);
+
+  static String branchCommandsFileNameForDevice({required String deviceSlug, String? profileId}) =>
+      _deviceFileName(branchCommandsPrefix, deviceSlug, profileId);
+
+  static String _deviceFileName(String prefix, String deviceSlug, String? profileId) {
+    final pId = normalizeCloudProfileId(profileId);
+    final slug = normalizeDeviceSlug(deviceSlug);
+    return pId == 'default' ? '$prefix$slug.enc' : '$prefix${pId}__$slug.enc';
   }
 
   static String? parseBranchInboxDeviceSlug(
@@ -2555,6 +2557,26 @@ class GoogleDriveSyncService {
           ? 'Şube kutusu Drive klasörüne yazıldı ($fileName).'
           : 'Şube kutusu yerel önbelleğe kaydedildi ($fileName).',
     );
+  }
+
+  Future<({bool cloudUploaded, bool mirrorWritten})> uploadEncryptedAuxiliaryFile({required String fileName, required String encryptedPayload}) async {
+    final folder = await _resolveEffectiveSyncFolder(db.getCompanySettings().syncFolderPath);
+    final mirror = await _writeLocalMirror(encryptedPayload, folder, primaryFileName: fileName);
+    final token = (await getAccessToken() ?? '').trim();
+    if (!token.startsWith('ya29.')) return (cloudUploaded: false, mirrorWritten: mirror.wroteDriveFolder);
+    await _runWithTokenRefresh<void>(token, (t) => _uploadEncryptedPayload(t, targetRemoteName: fileName, primaryEncryptedPayload: encryptedPayload, payloadBytes: utf8.encode(encryptedPayload), now: DateTime.now()));
+    return (cloudUploaded: true, mirrorWritten: mirror.wroteDriveFolder);
+  }
+
+  Future<String?> downloadEncryptedAuxiliaryFile({required String fileName}) async {
+    final token = (await getAccessToken() ?? '').trim();
+    if (token.startsWith('ya29.')) {
+      final res = await _runWithTokenRefresh(token, (t) => _downloadEncryptedPayload(t, preferredFile: fileName, fallbackMasterFile: fileName, includeLegacyDefault: false));
+      if (res != null) return res.rawPayload;
+    }
+    final folder = await _resolveEffectiveSyncFolder(db.getCompanySettings().syncFolderPath);
+    final f = File(p.join(folder, fileName));
+    return (folder.isNotEmpty && await f.exists()) ? f.readAsString() : null;
   }
 
   /// Google Drive hesabındaki ve yerel senkronizasyon klasöründeki tüm
