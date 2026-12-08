@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../../lobby/domain/medrese_library_models.dart';
 import 'runner_models.dart';
 import 'runner_predator_catalog.dart';
 
@@ -32,7 +33,7 @@ class Runner3dHudSnapshot {
   PredatorProfile get activePredator => PredatorCatalog.byKind(predatorKind);
 }
 
-enum Runner3dBridgeKind { ready, hud, event, finished }
+enum Runner3dBridgeKind { ready, hud, event, finished, contextLost, libraryEvent }
 
 @immutable
 class Runner3dBridgeMessage {
@@ -40,11 +41,13 @@ class Runner3dBridgeMessage {
     required this.kind,
     this.snapshot,
     this.eventName,
+    this.libraryEvent,
   });
 
   final Runner3dBridgeKind kind;
   final Runner3dHudSnapshot? snapshot;
   final String? eventName;
+  final MedreseLibraryBridgeEvent? libraryEvent;
 }
 
 abstract final class Runner3dBridgeParser {
@@ -55,6 +58,17 @@ abstract final class Runner3dBridgeParser {
       final type = decoded['type'];
       if (type == 'ready') {
         return const Runner3dBridgeMessage(kind: Runner3dBridgeKind.ready);
+      }
+      if (type == 'contextLost') {
+        return const Runner3dBridgeMessage(kind: Runner3dBridgeKind.contextLost);
+      }
+      if (type == 'library') {
+        final libEvt = MedreseLibraryBridgeEvent.tryFromMap(decoded);
+        if (libEvt == null) return null;
+        return Runner3dBridgeMessage(
+          kind: Runner3dBridgeKind.libraryEvent,
+          libraryEvent: libEvt,
+        );
       }
       if (type == 'event') {
         final name = decoded['name']?.toString();

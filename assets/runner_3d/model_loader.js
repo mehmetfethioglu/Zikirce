@@ -85,20 +85,64 @@ export class RunnerAssetBank {
       this._loadRaw('./models/dragon.glb'),
     ]);
 
-    const halilGroup = normalizeModel(halilGltf.scene, 2.2, 'y', Math.PI);
-    halilGroup.traverse((o) => {
+    const tuneHalilMat = (mat) => {
+      if (!mat) return;
+      const mName = (mat.name || '').toLowerCase();
+      mat.roughnessMap = null;
+      mat.metalnessMap = null;
+      if (mat.map) {
+        mat.map.anisotropy = 4;
+        mat.emissiveMap = mat.map;
+        mat.emissive = new THREE.Color(0xffffff);
+        mat.emissiveIntensity = mName.includes('eye') ? 0.22 : (mName.includes('skin') ? 0.14 : 0.20);
+      } else {
+        mat.emissiveMap = null;
+        mat.emissive = mat.color ? mat.color.clone() : new THREE.Color(0x000000);
+        mat.emissiveIntensity = mName.includes('hand') ? 0.10 : 0.14;
+      }
+      if (mName.includes('eye')) {
+        mat.roughness = 0.04;
+        mat.metalness = 0.0;
+        if ('specularIntensity' in mat) mat.specularIntensity = 0.92;
+      } else if (mName.includes('gold')) {
+        mat.roughness = 0.42;
+        mat.metalness = 0.12;
+        if ('specularIntensity' in mat) mat.specularIntensity = 0.42;
+      } else if (mName.includes('skin')) {
+        mat.roughness = 0.76;
+        mat.metalness = 0.0;
+        if ('specularIntensity' in mat) mat.specularIntensity = 0.22;
+      } else {
+        mat.roughness = 0.82;
+        mat.metalness = 0.0;
+        if ('specularIntensity' in mat) mat.specularIntensity = 0.16;
+      }
+      mat.needsUpdate = true;
+    };
+
+    halilGltf.scene.traverse((o) => {
       if (o.isMesh && o.material) {
-        if (o.material.map) {
-          o.material.map.anisotropy = 4;
+        if (Array.isArray(o.material)) {
+          o.material.forEach(tuneHalilMat);
+        } else {
+          tuneHalilMat(o.material);
         }
-        o.material.roughnessMap = null;
-        o.material.metalnessMap = null;
-        o.material.roughness = 0.88;
-        o.material.metalness = 0.02;
-        o.material.needsUpdate = true;
       }
     });
+
+    let headBone = null;
+    halilGltf.scene.traverse((o) => {
+      if (!headBone && (o.isBone || o.type === 'Bone') && /head$/i.test(o.name)) {
+        headBone = o;
+      }
+    });
+
+    const halilGroup = normalizeModel(halilGltf.scene, 2.2, 'y', Math.PI);
     halilGroup.add(createContactShadow(this.glowTex, 0.72));
+
+    const portraitLight = new THREE.PointLight(0xfff4e6, 1.35, 6.5, 1.25);
+    portraitLight.position.set(0.0, 1.78, -1.75);
+    halilGroup.add(portraitLight);
 
     const halilMixer = new THREE.AnimationMixer(halilGltf.scene);
     const clips = {};
@@ -110,7 +154,13 @@ export class RunnerAssetBank {
       }
       clips[clip.name] = act;
     }
-    this.halilData = { group: halilGroup, mixer: halilMixer, clips };
+    this.halilData = {
+      group: halilGroup,
+      mixer: halilMixer,
+      clips,
+      portraitLight,
+      headBone,
+    };
 
     const coinGroup = normalizeModel(coinGltf.scene, 0.78, 'y', 0);
     coinGroup.traverse((o) => {

@@ -165,26 +165,26 @@ export class ObstaclesFactory {
     }
 
     if (kind === 'dragonFlame') {
-      this._addShadow(g, 1.15);
+      this._addShadow(g, 1.05);
       for (const side of [-1, 1]) {
         const post = new THREE.Mesh(this.beamPostGeo, this.stoneMat);
-        post.position.set(side * 0.72, 1.22, 0);
+        post.position.set(side * 0.60, 1.22, 0);
         g.add(post);
 
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.16, 0.34), this.ironMat);
-        cap.position.set(side * 0.72, 2.48, 0);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.16, 0.32), this.ironMat);
+        cap.position.set(side * 0.60, 2.48, 0);
         g.add(cap);
       }
 
-      // High crossbeam at y = 1.72..2.22m so Halil slides cleanly underneath (gap y = 0..1.45m)!
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.32, 0.34), this.timberMat);
-      lintel.position.y = 1.92;
+      // High crossbeam at y = 2.08m so Halil slides cleanly underneath (gap y = 0..1.92m)!
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.30, 0.32), this.timberMat);
+      lintel.position.y = 2.08;
       g.add(lintel);
 
       const animators = [
-        this._addBrazierFlame(g, -0.45, 2.18, 0, 1.1, 0.3),
-        this._addBrazierFlame(g, 0.0, 2.22, 0, 1.25, 1.5),
-        this._addBrazierFlame(g, 0.45, 2.18, 0, 1.1, 2.7),
+        this._addBrazierFlame(g, -0.40, 2.32, 0, 1.05, 0.3),
+        this._addBrazierFlame(g, 0.0, 2.36, 0, 1.2, 1.5),
+        this._addBrazierFlame(g, 0.40, 2.32, 0, 1.05, 2.7),
       ];
       return {
         group: g,

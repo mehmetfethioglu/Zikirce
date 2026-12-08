@@ -35,6 +35,44 @@ test('migration 0008 creates all D1 read optimization indexes cleanly', async ()
   const weeklyIdx = await db.prepare('PRAGMA index_list(weekly_league_members)').all<{ name: string }>();
   const weeklyNames = new Set((weeklyIdx.results ?? []).map((r) => r.name));
   assert.ok(weeklyNames.has('idx_weekly_league_members_player_week'));
+
+  const nickSyncIdx = await db.prepare('PRAGMA index_list(player_sync)').all<{ name: string }>();
+  assert.ok(
+    new Set((nickSyncIdx.results ?? []).map((r) => r.name)).has('idx_player_sync_nickname_norm'),
+  );
+
+  const nickDailyIdx = await db.prepare('PRAGMA index_list(daily_leaderboard)').all<{ name: string }>();
+  assert.ok(
+    new Set((nickDailyIdx.results ?? []).map((r) => r.name)).has('idx_daily_leaderboard_nickname_norm'),
+  );
+
+  const syncPlan = await db
+    .prepare(
+      `EXPLAIN QUERY PLAN
+       SELECT 1 AS hit
+       FROM player_sync
+       WHERE LOWER(TRIM(nickname)) = LOWER(TRIM(?))
+         AND player_id != ?
+       LIMIT 1`,
+    )
+    .bind('Ali', 'ch_other')
+    .all<{ detail: string }>();
+  const syncPlanText = (syncPlan.results ?? []).map((r) => r.detail).join(' ');
+  assert.match(syncPlanText, /idx_player_sync_nickname_norm/);
+
+  const boardPlan = await db
+    .prepare(
+      `EXPLAIN QUERY PLAN
+       SELECT 1 AS hit
+       FROM daily_leaderboard
+       WHERE LOWER(TRIM(nickname)) = LOWER(TRIM(?))
+         AND player_id != ?
+       LIMIT 1`,
+    )
+    .bind('Ali', 'ch_other')
+    .all<{ detail: string }>();
+  const boardPlanText = (boardPlan.results ?? []).map((r) => r.detail).join(' ');
+  assert.match(boardPlanText, /idx_daily_leaderboard_nickname_norm/);
 });
 
 test('leaderboard CTE queries work across daily/weekly/all, hit memory cache, and invalidate on score submit', async () => {

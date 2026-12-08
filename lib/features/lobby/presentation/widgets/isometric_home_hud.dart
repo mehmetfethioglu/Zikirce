@@ -24,6 +24,10 @@ class IsometricHomeHud extends StatelessWidget {
     required this.onOpenSolvedQuotes,
     this.onOpenChallenge,
     this.onOpenMedreses,
+    this.onOpenLeaderboard,
+    this.onOpenSettings,
+    this.runnerTelemetry,
+    this.isRunActive = false,
     required this.onIslandAction,
     required this.onIslandDismiss,
     this.showBottomActions = true,
@@ -40,6 +44,10 @@ class IsometricHomeHud extends StatelessWidget {
   final VoidCallback onOpenSolvedQuotes;
   final VoidCallback? onOpenChallenge;
   final VoidCallback? onOpenMedreses;
+  final VoidCallback? onOpenLeaderboard;
+  final VoidCallback? onOpenSettings;
+  final LobbyRunnerTelemetry? runnerTelemetry;
+  final bool isRunActive;
   final VoidCallback onIslandAction;
   final VoidCallback onIslandDismiss;
   final bool showBottomActions;
@@ -66,6 +74,8 @@ class IsometricHomeHud extends StatelessWidget {
             onAvatarTap: onAvatarTap,
             onOpenQuests: onOpenQuests,
             onOpenAtelier: onOpenAtelier,
+            runnerTelemetry: runnerTelemetry,
+            isRunActive: isRunActive,
             onActionTap: onIslandAction,
             onDismiss: onIslandDismiss,
           ),
@@ -74,6 +84,7 @@ class IsometricHomeHud extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 _BottomIconButton(
                   icon: Icons.inventory_2_rounded,
@@ -81,35 +92,40 @@ class IsometricHomeHud extends StatelessWidget {
                   highlightDot: chestReady,
                   onTap: onOpenRituals,
                 ),
-                const SizedBox(width: 8),
                 _BottomIconButton(
                   icon: Icons.format_quote_rounded,
                   tooltip: 'Çözülen Sözler',
                   onTap: onOpenSolvedQuotes,
                 ),
-                const SizedBox(width: 8),
                 _BottomIconButton(
                   icon: Icons.storefront_rounded,
                   tooltip: 'Atölye',
                   onTap: onOpenAtelier,
                 ),
-                if (onOpenMedreses != null) ...[
-                  const SizedBox(width: 8),
+                if (onOpenMedreses != null)
                   _BottomIconButton(
                     icon: Icons.mosque_rounded,
                     tooltip: 'Medreseler',
                     onTap: onOpenMedreses!,
                   ),
-                ],
-                if (onOpenChallenge != null) ...[
-                  const SizedBox(width: 8),
+                if (onOpenChallenge != null)
                   _BottomIconButton(
                     icon: Icons.sports_kabaddi_rounded,
                     tooltip: 'Arkadaşına Meydan Oku',
                     onTap: onOpenChallenge!,
                   ),
-                ],
-                const Spacer(),
+                if (onOpenLeaderboard != null)
+                  _BottomIconButton(
+                    icon: Icons.leaderboard_rounded,
+                    tooltip: 'Sıralama',
+                    onTap: onOpenLeaderboard!,
+                  ),
+                if (onOpenSettings != null)
+                  _BottomIconButton(
+                    icon: Icons.settings_rounded,
+                    tooltip: 'Ayarlar',
+                    onTap: onOpenSettings!,
+                  ),
               ],
             ),
           )
@@ -143,8 +159,8 @@ class _BottomIconButton extends StatelessWidget {
         child: GestureDetector(
           onTap: onTap,
           child: Container(
-            width: 42,
-            height: 42,
+            width: 38,
+            height: 38,
             decoration: BoxDecoration(
               color: TownTwilightPalette.hudSurface,
               shape: BoxShape.circle,

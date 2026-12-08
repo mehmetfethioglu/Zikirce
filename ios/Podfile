@@ -63,4 +63,29 @@ post_install do |installer|
       Pod::UI.puts "share_plus patch note: #{e.message}"
     end
   end
+
+  # iOS WKWebView Pigeon safety guard: prevent swift_abortRetainUnowned if
+  # evaluateJavaScript completes after the Pigeon registrar starts tearing down.
+  wk_delegate_files = Dir.glob(File.join(File.dirname(__FILE__), '.symlinks', 'plugins', 'webview_flutter_wkwebview', '**', 'WebViewProxyAPIDelegate.swift')) +
+                      Dir.glob(File.join(installer.sandbox.root.to_s, '**', 'WebViewProxyAPIDelegate.swift'))
+  wk_delegate_files.uniq.each do |delegate_file|
+    next unless File.exist?(delegate_file)
+    begin
+      content = File.read(delegate_file)
+      unless content.include?('weak registrar = pigeonApi.pigeonRegistrar')
+        File.chmod(0644, delegate_file) rescue nil
+        eval_pattern = /(pigeonInstance\.evaluateJavaScript\(javaScriptString\)\s*\{\s*result,\s*error\s+in\r?\n)(.*?)(\r?\n\s*\}\r?\n\s*\}\r?\n\r?\n\s*func evaluateJavaScript)/m
+        patched = content.sub(eval_pattern) do
+          "pigeonInstance.evaluateJavaScript(javaScriptString) { [weak registrar = pigeonApi.pigeonRegistrar] result, error in\n      guard let registrar = registrar, !registrar.ignoreCallsToDart else {\n        return\n      }\n      withExtendedLifetime(registrar) {\n#{$2}\n      }#{$3}"
+        end
+        if patched != content
+          File.write(delegate_file, patched)
+        else
+          Pod::UI.puts "wkwebview Pigeon guard note: pattern did not match #{delegate_file}"
+        end
+      end
+    rescue => e
+      Pod::UI.puts "wkwebview Pigeon guard note: #{e.message}"
+    end
+  end
 end

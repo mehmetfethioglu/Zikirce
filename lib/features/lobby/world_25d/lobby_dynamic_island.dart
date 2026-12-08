@@ -22,6 +22,8 @@ class LobbyDynamicIsland extends StatelessWidget {
     required this.onOpenAtelier,
     required this.onActionTap,
     required this.onDismiss,
+    this.runnerTelemetry,
+    this.isRunActive = false,
   });
 
   final LobbyIslandState islandState;
@@ -35,11 +37,16 @@ class LobbyDynamicIsland extends StatelessWidget {
   final VoidCallback onOpenAtelier;
   final VoidCallback onActionTap;
   final VoidCallback onDismiss;
+  final LobbyRunnerTelemetry? runnerTelemetry;
+  final bool isRunActive;
 
   @override
   Widget build(BuildContext context) {
-    final isExpanded = islandState.mode == LobbyIslandMode.notice;
-    final radius = isExpanded ? 24.0 : 999.0;
+    final isRunning = isRunActive && runnerTelemetry != null;
+    final isExpanded = isRunning ||
+        islandState.mode == LobbyIslandMode.notice ||
+        runnerTelemetry != null;
+    final radius = isExpanded ? 22.0 : 999.0;
 
     return AnimatedSize(
       duration: const Duration(milliseconds: 240),
@@ -50,13 +57,15 @@ class LobbyDynamicIsland extends StatelessWidget {
         curve: Curves.easeOutCubic,
         padding: EdgeInsets.symmetric(
           horizontal: isExpanded ? 14 : 10,
-          vertical: isExpanded ? 11 : 7,
+          vertical: isExpanded ? 9 : 7,
         ),
         decoration: BoxDecoration(
           color: TownTwilightPalette.hudBg,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: TownTwilightPalette.hudBorder,
+            color: (runnerTelemetry?.isLowTime ?? false)
+                ? TownTwilightPalette.coral
+                : TownTwilightPalette.hudBorder,
             width: 1.4,
           ),
           boxShadow: const [
@@ -71,25 +80,32 @@ class LobbyDynamicIsland extends StatelessWidget {
           duration: const Duration(milliseconds: 200),
           switchInCurve: Curves.easeOutCubic,
           switchOutCurve: Curves.easeInCubic,
-          child: switch (islandState.mode) {
-            LobbyIslandMode.stats => StatsIslandContent(
-                key: const ValueKey('island_stats'),
-                nickname: nickname,
-                progress: progress,
-                completedQuests: completedQuests,
-                totalQuests: totalQuests,
-                palette: palette,
-                onAvatarTap: onAvatarTap,
-                onOpenQuests: onOpenQuests,
-                onOpenAtelier: onOpenAtelier,
-              ),
-            LobbyIslandMode.notice => NoticeIslandContent(
-                key: ValueKey('island_notice_${islandState.title}'),
-                state: islandState,
-                palette: palette,
-                onDismiss: onDismiss,
-              ),
-          },
+          child: isRunning
+              ? RunnerLiveIslandContent(
+                  key: const ValueKey('island_running'),
+                  telemetry: runnerTelemetry!,
+                )
+              : switch (islandState.mode) {
+                  LobbyIslandMode.running || LobbyIslandMode.stats =>
+                    StatsIslandContent(
+                      key: const ValueKey('island_stats'),
+                      nickname: nickname,
+                      progress: progress,
+                      completedQuests: completedQuests,
+                      totalQuests: totalQuests,
+                      palette: palette,
+                      onAvatarTap: onAvatarTap,
+                      onOpenQuests: onOpenQuests,
+                      onOpenAtelier: onOpenAtelier,
+                      runnerTelemetry: runnerTelemetry,
+                    ),
+                  LobbyIslandMode.notice => NoticeIslandContent(
+                      key: ValueKey('island_notice_${islandState.title}'),
+                      state: islandState,
+                      palette: palette,
+                      onDismiss: onDismiss,
+                    ),
+                },
         ),
       ),
     );

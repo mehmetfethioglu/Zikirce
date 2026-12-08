@@ -171,6 +171,11 @@ class RunnerIdleLaunchDock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final activePredator =
+        PredatorCatalog.activeForDistance(economy.totalRunMeters.toDouble());
+    final nextInfo =
+        PredatorCatalog.nextPredatorInfo(economy.totalRunMeters.toDouble());
+
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
@@ -216,6 +221,25 @@ class RunnerIdleLaunchDock extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   minimumSize: Size.zero,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Icon(Icons.pets_rounded, size: 13, color: activePredator.accentColor),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Takipçi: ${activePredator.name} • ${nextInfo.metersRemaining}m sonra ${nextInfo.next.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: TownTwilightPalette.hudTextMuted,
+                  ),
                 ),
               ),
             ],

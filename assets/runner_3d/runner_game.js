@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
 import { createWorldEnvironment, LANE_X, rawCurveX } from './scene_world.js';
 import { RunnerAssetBank } from './model_loader.js';
+import { attachLibraryToRunner } from './medrese_bookshelf_controller.js';
 
 const SANCTUARY_WARN_SECONDS = 9.0;
 const PREDATOR_THRESHOLDS = [
@@ -8,7 +9,7 @@ const PREDATOR_THRESHOLDS = [
   ['lion', 180],
   ['tiger', 360],
   ['eagle', 540],
-  ['dragon', 750],
+  ['dragon', 720],
 ];
 
 class CuhelaRunner3D {
@@ -21,9 +22,27 @@ class CuhelaRunner3D {
       antialias: true,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.0));
+    const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isApple ? 1.5 : 2.0));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.2;
+
+    this._lifecyclePaused = Boolean(document.hidden);
+    const setLifecyclePaused = (paused) => {
+      this._lifecyclePaused = Boolean(paused);
+      if (!this._lifecyclePaused) this.lastFrameMs = performance.now();
+    };
+    canvas.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      this._lifecyclePaused = true;
+      this._postBridge({ type: 'contextLost' });
+    });
+    canvas.addEventListener('webglcontextrestored', () => {
+      setLifecyclePaused(document.hidden);
+    });
+    document.addEventListener('visibilitychange', () => setLifecyclePaused(document.hidden));
+    window.addEventListener('pagehide', () => setLifecyclePaused(true));
+    window.addEventListener('pageshow', () => setLifecyclePaused(document.hidden));
 
     this.world = createWorldEnvironment(this.scene);
     this.bank = new RunnerAssetBank(this.world.glowTex, this.world.sandstoneTex);
@@ -68,6 +87,9 @@ class CuhelaRunner3D {
     this.lastHudPostMs = 0;
     this.lastEmberMs = 0;
     this.readyPosted = false;
+    this.activeMode = 'runner';
+    this.libraryStage = null;
+    this.halilYaw = Math.PI;
 
     this._bindResize();
     this._bindInput();
@@ -93,6 +115,8 @@ class CuhelaRunner3D {
       const sec = Number(params.get('sec') || '25');
       const dist = Number(params.get('dist') || '0');
       this.startRun(sec, dist);
+    } else if (params.get('mode') === 'library') {
+      this.libraryStage?.enterDemo();
     }
 
     this._postBridge({ type: 'ready' });
@@ -146,9 +170,10 @@ class CuhelaRunner3D {
     if (this.state.previewPredatorOverride) {
       return this.state.previewPredatorOverride;
     }
+    const cyc = ((totalMeters % 900) + 900) % 900;
     let selected = 'wolf';
     for (const [kind, threshold] of PREDATOR_THRESHOLDS) {
-      if (totalMeters >= threshold) selected = kind;
+      if (cyc >= threshold) selected = kind;
     }
     return selected;
   }
@@ -201,6 +226,9 @@ class CuhelaRunner3D {
 
   setPaused(paused) {
     this.state.paused = Boolean(paused);
+    if (!this.state.paused && !this._lifecyclePaused) {
+      this.lastFrameMs = performance.now();
+    }
   }
 
   setPreviewPredator(kind) {
@@ -272,7 +300,7 @@ class CuhelaRunner3D {
   }
 
   _isRunInputAllowed() {
-    return this.state.phase === 'running' || this.state.phase === 'sanctuaryApproaching';
+    return this.activeMode === 'runner' && (this.state.phase === 'running' || this.state.phase === 'sanctuaryApproaching');
   }
 
   _moveLeft() {
@@ -300,9 +328,10 @@ class CuhelaRunner3D {
     const s = this.state;
     if (s.slideRemaining > 0.1) return;
     if (s.isJumping) {
-      s.jumpElapsed = Math.max(s.jumpElapsed, 0.46);
+      s.isJumping = false;
+      s.jumpHeight = 0;
     }
-    s.slideRemaining = 0.62;
+    s.slideRemaining = 0.92;
     this._playHalilClip('Slide');
   }
 
@@ -372,13 +401,6 @@ class CuhelaRunner3D {
     s.distanceMeters += speed * dt;
     s.remainingRunSeconds = Math.max(0, s.remainingRunSeconds - dt);
 
-    const cumulative = s.startingTotalMeters + s.distanceMeters;
-    const desiredPredator = this._predatorForMeters(cumulative);
-    if (desiredPredator !== s.activePredatorKind) {
-      s.activePredatorKind = desiredPredator;
-      this._ensureChaser(desiredPredator);
-    }
-
     if (s.phase === 'running' && s.remainingRunSeconds <= SANCTUARY_WARN_SECONDS) {
       s.phase = 'sanctuaryApproaching';
       s.sanctuaryWorldDist = s.distanceMeters + Math.max(s.remainingRunSeconds * speed, 38);
@@ -433,7 +455,7 @@ class CuhelaRunner3D {
 
       if (!ob.resolved && dz >= -0.95 && dz <= 0.95) {
         const obX = LANE_X[Math.round(ob.lane)] ?? 0;
-        if (Math.abs(s.laneVisualX - obX) < 1.05) {
+        if (Math.abs(s.laneVisualX - obX) < 0.78) {
           const clearedByJump = ob.kind === 'lowBarrier' && s.jumpHeight > 0.72;
           const clearedBySlide =
             (ob.kind === 'eagleDive' || ob.kind === 'dragonFlame') && s.slideRemaining > 0.05;
@@ -499,12 +521,15 @@ class CuhelaRunner3D {
     this.world.update(baseDist, nowSec);
 
     if (this.bank.halilData) {
-      const hg = this.bank.halilData.group;
+      const { group: hg, portraitLight, headBone } = this.bank.halilData;
       const slideSquash = s.slideRemaining > 0 ? 0.86 : 1.0;
       hg.position.set(s.laneVisualX, s.jumpHeight, 0);
       hg.scale.set(1, slideSquash, 1);
       const bankTilt = ((LANE_X[s.lane] - s.laneVisualX) / 1.85) * 0.16;
-      hg.rotation.z = -bankTilt;
+      const targetYaw = s.phase === 'idleAtGate' ? Math.PI - 0.14 + Math.sin(nowSec * 0.85) * 0.12 : 0;
+      this.halilYaw += (targetYaw - this.halilYaw) * 0.22;
+      hg.rotation.set(0, this.halilYaw, -bankTilt);
+      if (portraitLight) portraitLight.intensity = s.phase === 'idleAtGate' ? 1.15 : 0.45;
       hg.visible = true;
     }
 
@@ -560,12 +585,8 @@ class CuhelaRunner3D {
     if (s.phase === 'idleAtGate') {
       this.camera.fov = 56;
       this.camera.updateProjectionMatrix();
-      this.camera.position.set(
-        0.22 + Math.sin(nowSec * 0.6) * 0.14,
-        3.0 + Math.cos(nowSec * 0.85) * 0.05,
-        5.85,
-      );
-      this.camera.lookAt(0.1, 1.05, -15);
+      this.camera.position.set(0.10 + Math.sin(nowSec * 0.55) * 0.08, 1.98 + Math.cos(nowSec * 0.8) * 0.03, 4.95);
+      this.camera.lookAt(0.02, 1.38, -2.5);
     } else {
       const sprintFov = 56 + Math.min(4.0, (s.distanceMeters / 300) * 4.0);
       if (Math.abs(this.camera.fov - sprintFov) > 0.05) {
@@ -596,13 +617,14 @@ class CuhelaRunner3D {
 
   _loop(nowMs) {
     requestAnimationFrame((t) => this._loop(t));
-    if (this.state.paused) {
+    if (this.state.paused || this._lifecyclePaused) {
       this.lastFrameMs = nowMs;
       return;
     }
     const dt = Math.min(0.05, Math.max(0.001, (nowMs - this.lastFrameMs) / 1000));
     this.lastFrameMs = nowMs;
 
+    if (this.activeMode === 'library' && this.libraryStage?.renderFrame(dt, nowMs / 1000)) return;
     this._stepSimulation(dt, nowMs / 1000, nowMs);
     this.renderer.render(this.scene, this.camera);
 
@@ -643,6 +665,7 @@ class CuhelaRunner3D {
     const h = Math.max(1, window.innerHeight);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this.libraryStage?.resize(w, h);
     this.renderer.setSize(w, h, false);
   }
 
@@ -706,6 +729,7 @@ window.CuhelaRunner = {
   setPreviewPredator: (kind) => game.setPreviewPredator(kind),
   getState: () => ({ ...game.state }),
 };
+game.libraryStage = attachLibraryToRunner(game, window.CuhelaRunner);
 game.init().catch((err) => {
   console.error('CuhelaRunner3D init failed:', err);
 });

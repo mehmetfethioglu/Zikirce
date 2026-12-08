@@ -11,8 +11,11 @@ import 'package:lugat/data/repositories/dictionary_repository.dart';
 import 'package:lugat/data/repositories/level_repository.dart';
 import 'package:lugat/features/lobby/presentation/screens/home_lobby_screen.dart';
 import 'package:lugat/features/lobby/presentation/screens/medrese_sessions_screen.dart';
+import 'package:lugat/features/lobby/world_25d/lobby_dynamic_island.dart';
+import 'package:lugat/features/runner/presentation/runner_hud_overlay.dart';
 import 'package:lugat/features/runner/presentation/runner_lobby_world.dart';
 import 'package:lugat/features/session/presentation/screens/session_screen.dart';
+import 'package:lugat/features/stats/presentation/screens/settings_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _MapFakeLevelRepo implements LevelRepository {
@@ -250,6 +253,32 @@ void main() {
 
       expect(find.text('Yağıbasan Medresesi'), findsOneWidget);
       expect(find.text('100 Akçe ile Medreseyi Aç'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'HomeLobbyScreen merges top bars into single Dynamic Island and opens Settings & Leaderboard on 360x640',
+    (tester) async {
+      await _pumpLobbyAtSize(tester, size: const Size(360, 640));
+
+      expect(find.byType(LobbyDynamicIsland), findsOneWidget);
+      expect(find.byType(RunnerTopMetricsBar), findsNothing);
+      expect(find.byTooltip('Sıralama'), findsOneWidget);
+      expect(find.byTooltip('Ayarlar'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byTooltip('Sıralama'));
+      await tester.pumpAndSettle();
+      expect(find.text('Sıralama & Divan Ligi'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.byIcon(Icons.close_rounded).last);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Ayarlar'));
+      await tester.pumpAndSettle();
+      expect(find.byType(SettingsScreen), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -9,6 +9,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/sound_service.dart';
 import '../../lobby/domain/medrese_catalog.dart';
+import '../../lobby/domain/medrese_library_models.dart';
 import '../../progress/state/progress_controller.dart';
 import '../domain/runner_3d_bridge_models.dart';
 import '../domain/runner_economy_controller.dart';
@@ -27,6 +28,12 @@ class RunnerLobbyWorld extends ConsumerStatefulWidget {
     required this.onEnterMedrese,
     required this.onEnterDaily27,
     this.onRunActiveChanged,
+    this.bridgeHandle,
+    this.hideRunnerHud = false,
+    this.showTopMetricsBar = true,
+    this.onLiveHudChanged,
+    this.onLibraryEvent,
+    this.onFallback2dChanged,
     this.topInset = 76,
     this.bottomInset = 72,
   });
@@ -35,6 +42,12 @@ class RunnerLobbyWorld extends ConsumerStatefulWidget {
   final VoidCallback onEnterMedrese;
   final VoidCallback onEnterDaily27;
   final ValueChanged<bool>? onRunActiveChanged;
+  final Runner3dBridgeHandle? bridgeHandle;
+  final bool hideRunnerHud;
+  final bool showTopMetricsBar;
+  final ValueChanged<Runner3dHudSnapshot>? onLiveHudChanged;
+  final ValueChanged<MedreseLibraryBridgeEvent>? onLibraryEvent;
+  final ValueChanged<bool>? onFallback2dChanged;
   final double topInset;
   final double bottomInset;
 
@@ -45,14 +58,33 @@ class RunnerLobbyWorld extends ConsumerStatefulWidget {
 class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
     with SingleTickerProviderStateMixin {
   final RunnerEngine _fallbackEngine = RunnerEngine();
-  final Runner3dBridgeHandle _bridgeHandle = Runner3dBridgeHandle();
+  final Runner3dBridgeHandle _ownedBridgeHandle = Runner3dBridgeHandle();
   late final Ticker _fallbackTicker;
+
+  Runner3dBridgeHandle get _activeBridge => widget.bridgeHandle ?? _ownedBridgeHandle;
   Duration? _lastElapsed;
   ui.Image? _halilWalkSheet;
   Runner3dHudSnapshot _hud3d = const Runner3dHudSnapshot();
   int _lastEarnedBonusSeconds = 0;
   bool _outcomeRecorded = false;
   bool _swipeHandledInDrag = false;
+  bool _forceFallback2d = false;
+  (RunnerPhase, int, int, int, PredatorKind)? _lastEmittedHudKey;
+
+  void _emitLiveHud(Runner3dHudSnapshot snap) {
+    final cb = widget.onLiveHudChanged;
+    if (cb == null) return;
+    final key = (
+      snap.phase,
+      snap.distanceMeters,
+      snap.remainingRunSeconds,
+      snap.coinsCollected,
+      snap.predatorKind,
+    );
+    if (_lastEmittedHudKey == key) return;
+    _lastEmittedHudKey = key;
+    cb(snap);
+  }
 
   @override
   void initState() {
@@ -73,7 +105,7 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
     if (!ref.read(runner3dEnabledProvider)) {
       unawaited(_loadFallbackSprites());
     } else {
-      _bridgeHandle.resetToIdle(
+      _activeBridge.resetToIdle(
         economy.effectiveNextRunSeconds,
         economy.totalRunMeters,
       );
@@ -100,6 +132,14 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
     setState(() => _halilWalkSheet = walk);
   }
 
+  Future<void> _activateFallback2d() async {
+    if (!mounted || _forceFallback2d) return;
+    await _loadFallbackSprites();
+    if (!mounted) return;
+    setState(() => _forceFallback2d = true);
+    widget.onFallback2dChanged?.call(true);
+  }
+
   @override
   void dispose() {
     _fallbackTicker.dispose();
@@ -114,17 +154,18 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
     _lastElapsed = null;
     widget.onRunActiveChanged?.call(true);
 
-    if (ref.read(runner3dEnabledProvider)) {
+    if (ref.read(runner3dEnabledProvider) && !_forceFallback2d) {
       _hud3d = Runner3dHudSnapshot(
         phase: RunnerPhase.running,
         remainingRunSeconds: economy.effectiveNextRunSeconds,
         predatorKind:
             PredatorCatalog.activeForDistance(economy.totalRunMeters.toDouble()).kind,
       );
-      _bridgeHandle.startRun(
+      _activeBridge.startRun(
         economy.effectiveNextRunSeconds,
         economy.totalRunMeters,
       );
+      _emitLiveHud(_hud3d);
     } else {
       _fallbackEngine.startRun(
         runSeconds: economy.effectiveNextRunSeconds,
@@ -133,27 +174,48 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
       if (!_fallbackTicker.isActive) {
         _fallbackTicker.start();
       }
+      final st = _fallbackEngine.state;
+      _emitLiveHud(
+        Runner3dHudSnapshot(
+          phase: st.phase,
+          distanceMeters: st.distanceMeters.round(),
+          remainingRunSeconds: st.remainingRunSeconds.ceil(),
+          coinsCollected: st.coinsCollected,
+          predatorKind: st.activePredatorKind,
+        ),
+      );
     }
     setState(() {});
   }
 
   void _resetToIdle() {
     final economy = ref.read(runnerEconomyControllerProvider);
-    if (ref.read(runner3dEnabledProvider)) {
+    if (ref.read(runner3dEnabledProvider) && !_forceFallback2d) {
       _hud3d = Runner3dHudSnapshot(
         phase: RunnerPhase.idleAtGate,
         remainingRunSeconds: economy.effectiveNextRunSeconds,
         predatorKind:
             PredatorCatalog.activeForDistance(economy.totalRunMeters.toDouble()).kind,
       );
-      _bridgeHandle.resetToIdle(
+      _activeBridge.resetToIdle(
         economy.effectiveNextRunSeconds,
         economy.totalRunMeters,
       );
+      _emitLiveHud(_hud3d);
     } else {
       _fallbackEngine.resetToIdle(
         runSeconds: economy.effectiveNextRunSeconds,
         startingTotalMeters: economy.totalRunMeters,
+      );
+      final st = _fallbackEngine.state;
+      _emitLiveHud(
+        Runner3dHudSnapshot(
+          phase: st.phase,
+          distanceMeters: st.distanceMeters.round(),
+          remainingRunSeconds: st.remainingRunSeconds.ceil(),
+          coinsCollected: st.coinsCollected,
+          predatorKind: st.activePredatorKind,
+        ),
       );
     }
     setState(() {});
@@ -178,6 +240,7 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
   void _on3dFinished(Runner3dHudSnapshot snapshot) {
     if (!mounted) return;
     setState(() => _hud3d = snapshot);
+    _emitLiveHud(snapshot);
     if (_outcomeRecorded) return;
     _outcomeRecorded = true;
     widget.onRunActiveChanged?.call(false);
@@ -202,6 +265,15 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
     if (events.caught || events.timedOut) _playSoundEvent('caught');
 
     final st = _fallbackEngine.state;
+    _emitLiveHud(
+      Runner3dHudSnapshot(
+        phase: st.phase,
+        distanceMeters: st.distanceMeters.round(),
+        remainingRunSeconds: st.remainingRunSeconds.ceil(),
+        coinsCollected: st.coinsCollected,
+        predatorKind: st.activePredatorKind,
+      ),
+    );
     if (st.isFinished && !_outcomeRecorded) {
       _outcomeRecorded = true;
       _fallbackTicker.stop();
@@ -271,7 +343,7 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
 
   @override
   Widget build(BuildContext context) {
-    final use3d = ref.watch(runner3dEnabledProvider);
+    final use3d = ref.watch(runner3dEnabledProvider) && !_forceFallback2d;
     final economy = ref.watch(runnerEconomyControllerProvider);
     final st = _fallbackEngine.state;
 
@@ -291,12 +363,16 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
       children: [
         if (use3d)
           Runner3dWebView(
-            bridgeHandle: _bridgeHandle,
+            bridgeHandle: _activeBridge,
             onHudUpdate: (snap) {
-              if (mounted) setState(() => _hud3d = snap);
+              if (!mounted) return;
+              setState(() => _hud3d = snap);
+              _emitLiveHud(snap);
             },
             onEvent: _playSoundEvent,
             onFinished: _on3dFinished,
+            onLibraryEvent: widget.onLibraryEvent,
+            onUnavailable: () => unawaited(_activateFallback2d()),
           )
         else
           LayoutBuilder(
@@ -315,63 +391,66 @@ class _RunnerLobbyWorldState extends ConsumerState<RunnerLobbyWorld>
               ),
             ),
           ),
-        Positioned(
-          left: 16,
-          right: 16,
-          top: MediaQuery.paddingOf(context).top + widget.topInset,
-          child: IgnorePointer(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RunnerTopMetricsBar(
-                  distanceMeters: isRunning ? runDistance : economy.totalRunMeters,
-                  remainingRunSeconds:
-                      isRunning ? runSeconds : economy.effectiveNextRunSeconds,
-                  sessionBonusSeconds: liveBonusTotal,
-                  isLowTime: isRunning && runSeconds <= 9,
+        if (!widget.hideRunnerHud) ...[
+          if (widget.showTopMetricsBar)
+            Positioned(
+              left: 16,
+              right: 16,
+              top: MediaQuery.paddingOf(context).top + widget.topInset,
+              child: IgnorePointer(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    RunnerTopMetricsBar(
+                      distanceMeters: isRunning ? runDistance : economy.totalRunMeters,
+                      remainingRunSeconds:
+                          isRunning ? runSeconds : economy.effectiveNextRunSeconds,
+                      sessionBonusSeconds: liveBonusTotal,
+                      isLowTime: isRunning && runSeconds <= 9,
+                    ),
+                    if (isRunning) ...[
+                      const SizedBox(height: 8),
+                      RunnerPredatorWarningBanner(
+                        phase: phase,
+                        predator: predator,
+                      ),
+                    ],
+                  ],
                 ),
-                if (isRunning) ...[
-                  const SizedBox(height: 8),
-                  RunnerPredatorWarningBanner(
-                    phase: phase,
-                    predator: predator,
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-        if (phase == RunnerPhase.idleAtGate)
-          Positioned(
-            left: 14,
-            right: 14,
-            bottom: MediaQuery.paddingOf(context).bottom + widget.bottomInset,
-            child: RunnerIdleLaunchDock(
-              activeSpec: widget.activeSpec,
-              economy: economy,
-              onStartRun: _startRun,
-              onEnterMedrese: widget.onEnterMedrese,
-              onEnterDaily27: widget.onEnterDaily27,
-            ),
-          ),
-        if (isFinished)
-          Positioned.fill(
-            child: ColoredBox(
-              color: const Color(0x66060D10),
-              child: RunnerOutcomeOverlay(
-                phase: phase,
-                distanceMeters: runDistance,
-                earnedBonusSeconds: _lastEarnedBonusSeconds,
-                totalBankedBonusSeconds: economy.sessionBonusTimeSeconds,
-                predator: predator,
-                onEnterMedrese: () {
-                  _resetToIdle();
-                  widget.onEnterMedrese();
-                },
-                onReplayRun: _startRun,
               ),
             ),
-          ),
+          if (phase == RunnerPhase.idleAtGate)
+            Positioned(
+              left: 14,
+              right: 14,
+              bottom: MediaQuery.paddingOf(context).bottom + widget.bottomInset,
+              child: RunnerIdleLaunchDock(
+                activeSpec: widget.activeSpec,
+                economy: economy,
+                onStartRun: _startRun,
+                onEnterMedrese: widget.onEnterMedrese,
+                onEnterDaily27: widget.onEnterDaily27,
+              ),
+            ),
+          if (isFinished)
+            Positioned.fill(
+              child: ColoredBox(
+                color: const Color(0x66060D10),
+                child: RunnerOutcomeOverlay(
+                  phase: phase,
+                  distanceMeters: runDistance,
+                  earnedBonusSeconds: _lastEarnedBonusSeconds,
+                  totalBankedBonusSeconds: economy.sessionBonusTimeSeconds,
+                  predator: predator,
+                  onEnterMedrese: () {
+                    _resetToIdle();
+                    widget.onEnterMedrese();
+                  },
+                  onReplayRun: _startRun,
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }

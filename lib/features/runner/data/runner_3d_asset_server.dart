@@ -41,6 +41,13 @@ class Runner3dAssetServer {
     return entryUri!;
   }
 
+  Future<Uri> restart() async {
+    try {
+      await dispose();
+    } catch (_) {}
+    return start();
+  }
+
   Future<void> _handleRequest(HttpRequest request) async {
     try {
       final rawPath = Uri.decodeComponent(request.uri.path);

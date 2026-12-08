@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.9.0';
-const int kCurrentBuildNumber = 20;
+const String kCurrentAppVersion = '4.9.1';
+const int kCurrentBuildNumber = 21;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,31 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.9.1',
+      dateLabel: 'Aralık 2026',
+      headline: 'Yeni 3B Halil, Medrese Kütüphanesi & iOS Kararlılık İyileştirmesi',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.face_retouching_natural_rounded,
+          title: 'Yenilenen 3B Halil & Sabit Koşu Takipçisi',
+          detail:
+              'Halil daha pürüzsüz yüz/sarık modeline kavuştu; koşu boyunca takipçi canavar aynı kalıp sonraki menzilde değişiyor.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.menu_book_rounded,
+          title: 'Uyumlu 3B Medrese Kütüphanesi & Kadraj',
+          detail:
+              'Kütüphane renkleri koşu dünyasıyla bütünleştirildi, 3B ciltli kitaplar netleştirildi ve Halil ekranda tam görünür hale getirildi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.verified_user_rounded,
+          title: 'iOS Arka Plan & WebView Kararlılığı',
+          detail:
+              'iOS cihazlarda uygulamayı arka plana alırken yaşanabilen WebView çökmesi yaşam döngüsü korumasıyla giderildi.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.9.0',
       dateLabel: 'Aralık 2026',

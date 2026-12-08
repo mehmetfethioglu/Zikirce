@@ -19,11 +19,20 @@ import '../../../puzzle/presentation/widgets/daily_quests_sheet.dart';
 import '../../../puzzle/state/daily_quest_model.dart';
 import '../../../release_notes/domain/release_notes_catalog.dart';
 import '../../../release_notes/presentation/widgets/release_notes_sheet.dart';
+import '../../../runner/domain/runner_3d_bridge_models.dart';
+import '../../../runner/domain/runner_economy_controller.dart';
+import '../../../runner/domain/runner_models.dart';
+import '../../../runner/domain/runner_predator_catalog.dart';
 import '../../../runner/presentation/medrese_directory_sheet.dart';
+import '../../../runner/presentation/runner_3d_webview.dart';
 import '../../../runner/presentation/runner_lobby_world.dart';
+import '../../../stats/presentation/screens/settings_screen.dart';
 import '../../../stats/presentation/screens/stats_screen.dart';
+import '../../../stats/presentation/widgets/divan_league_card.dart';
+import '../../../stats/presentation/widgets/profile_leaderboard_card.dart';
 import '../../../stats/presentation/widgets/solved_quotes_sheet.dart';
 import '../../domain/medrese_catalog.dart';
+import '../../domain/medrese_library_models.dart';
 import '../../world_25d/lobby_island_state.dart';
 import '../widgets/daily_rituals_strip.dart';
 import '../widgets/isometric_home_hud.dart';
@@ -70,10 +79,17 @@ class _RunnerLobbyHost extends ConsumerStatefulWidget {
 }
 
 class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
+  final Runner3dBridgeHandle _bridgeHandle = Runner3dBridgeHandle();
+  final StreamController<MedreseLibraryBridgeEvent> _libraryEvents =
+      StreamController<MedreseLibraryBridgeEvent>.broadcast();
+
   LobbyIslandState _islandState = const LobbyIslandState.stats();
   Timer? _noticeTimer;
   bool _checkedReleaseNotes = false;
   bool _isRunActive = false;
+  String? _activeLibraryPackId;
+  bool _runnerFallback2d = false;
+  Runner3dHudSnapshot? _liveHud;
 
   @override
   void initState() {
@@ -117,6 +133,7 @@ class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
   @override
   void dispose() {
     _noticeTimer?.cancel();
+    unawaited(_libraryEvents.close());
     super.dispose();
   }
 
@@ -159,12 +176,51 @@ class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
     final packIndex = activeIdx >= 0 ? activeIdx : 0;
     final activePack = packs[packIndex];
     final activeSpec = MedreseCatalog.forPack(activePack, index: packIndex);
+    final economy = ref.watch(runnerEconomyControllerProvider);
+    final live = _liveHud;
+    final coinsNow = _isRunActive ? (live?.coinsCollected ?? 0) : 0;
+    final liveBonus = (economy.sessionBonusTimeSeconds + coinsNow)
+        .clamp(0, RunnerEconomyState.maxSessionBonusSeconds);
+    final dist = _isRunActive ? (live?.distanceMeters ?? 0) : economy.totalRunMeters;
+    final cumulativeDist =
+        (_isRunActive ? economy.totalRunMeters + dist : economy.totalRunMeters)
+            .toDouble();
+    final activePred = _isRunActive && live != null
+        ? live.activePredator
+        : PredatorCatalog.activeForDistance(cumulativeDist);
+    final nextPred = PredatorCatalog.nextPredatorInfo(cumulativeDist);
+    final remSecs = _isRunActive
+        ? (live?.remainingRunSeconds ?? economy.effectiveNextRunSeconds)
+        : economy.effectiveNextRunSeconds;
+    final runnerTelemetry = LobbyRunnerTelemetry(
+      distanceMeters: dist,
+      remainingRunSeconds: remSecs,
+      sessionBonusSeconds: liveBonus,
+      maxSessionBonusSeconds: RunnerEconomyState.maxSessionBonusSeconds,
+      isLowTime: _isRunActive && remSecs <= 9,
+      predatorName: activePred.name,
+      nextPredatorName: nextPred.next.name,
+      metersToNextPredator: nextPred.metersRemaining,
+      warningText: activePred.warningText,
+      isSanctuaryApproaching:
+          _isRunActive && live?.phase == RunnerPhase.sanctuaryApproaching,
+    );
 
     return Stack(
       children: [
         Positioned.fill(
           child: RunnerLobbyWorld(
             activeSpec: activeSpec,
+            bridgeHandle: _bridgeHandle,
+            hideRunnerHud: _activeLibraryPackId != null,
+            showTopMetricsBar: false,
+            onLiveHudChanged: (snap) {
+              if (mounted) setState(() => _liveHud = snap);
+            },
+            onLibraryEvent: _libraryEvents.add,
+            onFallback2dChanged: (fallback) {
+              if (mounted) setState(() => _runnerFallback2d = fallback);
+            },
             onEnterMedrese: () => _enterMedrese(context, activePack.id),
             onEnterDaily27: () => _enterDaily27(context),
             onRunActiveChanged: (active) {
@@ -174,9 +230,10 @@ class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
             },
           ),
         ),
-        Positioned.fill(
-          child: SafeArea(
-            child: IsometricHomeHud(
+        if (_activeLibraryPackId == null)
+          Positioned.fill(
+            child: SafeArea(
+              child: IsometricHomeHud(
               nickname: nickname,
               progress: progress,
               todayKey: todayKey,
@@ -213,17 +270,53 @@ class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
                 },
               ),
               onOpenChallenge: () => showChallengeShareSheet(context),
-              onIslandAction: _dismissIsland,
-              onIslandDismiss: _dismissIsland,
+              onOpenLeaderboard: () => _openLeaderboardPopup(context, progress),
+              onOpenSettings: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(builder: (_) => const SettingsScreen()),
+              ),
+              runnerTelemetry: runnerTelemetry,
+              isRunActive: _isRunActive,
+                onIslandAction: _dismissIsland,
+                onIslandDismiss: _dismissIsland,
+              ),
             ),
           ),
-        ),
+        if (_activeLibraryPackId != null)
+          Positioned.fill(
+            child: MedreseSessionsScreen(
+              packId: _activeLibraryPackId!,
+              embeddedIn3dStage: true,
+              bridgeHandle: _bridgeHandle,
+              libraryEvents: _libraryEvents.stream,
+              onExit: _exitMedreseLibrary,
+              onSessionActiveChanged: (active) => _bridgeHandle.setPaused(active),
+            ),
+          ),
       ],
     );
   }
 
-  Future<void> _enterMedrese(BuildContext context, String packId) {
-    return Navigator.of(context).push(
+  Future<void> _enterMedrese(BuildContext context, String packId) async {
+    final use3dStage = ref.read(runner3dEnabledProvider) && !_runnerFallback2d;
+    if (use3dStage) {
+      final levelRepo = ref.read(levelRepositoryProvider);
+      final progress = ref.read(progressControllerProvider).progress;
+      final isPlus = ref.read(monetizationControllerProvider).entitlement.isPlusActive;
+      final bonus = ref.read(runnerEconomyControllerProvider).sessionBonusTimeSeconds;
+      final payload = MedreseLibraryPayload.fromState(
+        packs: levelRepo.packs,
+        progress: progress,
+        isPlusActive: isPlus,
+        levelsForPack: levelRepo.levelsInPack,
+        focusedPackId: packId,
+        runnerBonusSeconds: bonus,
+      );
+      _bridgeHandle.enterMedreseLibrary(payload.toJsonString());
+      setState(() => _activeLibraryPackId = packId);
+      return;
+    }
+
+    await Navigator.of(context).push(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 360),
         reverseTransitionDuration: const Duration(milliseconds: 280),
@@ -238,6 +331,54 @@ class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  void _exitMedreseLibrary() {
+    _bridgeHandle.exitMedreseLibrary();
+    setState(() => _activeLibraryPackId = null);
+  }
+
+  void _openLeaderboardPopup(BuildContext context, PlayerProgress progress) {
+    final palette = context.palette;
+    showModernPopup<void>(
+      context: context,
+      maxWidth: 420,
+      builder: (ctx) => Container(
+        color: palette.canvas,
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 16),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Sıralama & Divan Ligi',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: palette.ink,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(ctx).pop(),
+                    icon: Icon(Icons.close_rounded, color: palette.inkMuted),
+                    visualDensity: VisualDensity.compact,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              const ProfileLeaderboardCard(),
+              const SizedBox(height: 12),
+              DivanLeagueCard(progress: progress),
+            ],
+          ),
+        ),
       ),
     );
   }

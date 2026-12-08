@@ -12,7 +12,7 @@ class RunnerEngine {
   RunnerEngine({int seed = 1337}) : _rng = math.Random(seed);
 
   static const double _jumpDuration = 0.56;
-  static const double _slideDuration = 0.56;
+  static const double _slideDuration = 0.85;
   static const double _sanctuaryThresholdSec = 9.0;
 
   final math.Random _rng;
@@ -166,9 +166,7 @@ class RunnerEngine {
         ? _state.lane.toDouble()
         : _state.laneVisualX + laneDiff * math.min(1.0, dt * 14.0);
 
-    final activePredator = PredatorCatalog.activeForDistance(
-      _state.startingTotalMeters + nextDistance,
-    );
+    final activePredator = PredatorCatalog.byKind(_state.activePredatorKind);
 
     final nextCoins = <RunnerCoin>[];
     var coinsCollected = _state.coinsCollected;
@@ -204,8 +202,8 @@ class RunnerEngine {
         final sameLane = (nextVisualX - lane).abs() <= 0.45;
         final cleared = switch (o.kind) {
           ObstacleKind.lowBarrier || ObstacleKind.tigerPounce => jumpHeight > 0.30,
-          ObstacleKind.eagleDive => slideRem > 0.0,
-          ObstacleKind.tallPillar || ObstacleKind.dragonFlame => false,
+          ObstacleKind.eagleDive || ObstacleKind.dragonFlame => slideRem > 0.0,
+          ObstacleKind.tallPillar => false,
         };
         if (sameLane && !cleared) {
           stumbled = true;

@@ -82,22 +82,38 @@ abstract final class PredatorCatalog {
       kind: PredatorKind.dragon,
       name: 'Ejderha',
       title: 'Cehalet Ejderhası',
-      minMeters: 750,
+      minMeters: 720,
       accentColor: Color(0xFFD94C38),
       glowColor: Color(0xFFFF9845),
       attackStyle: PredatorAttackStyle.flameCorridor,
-      warningText: 'Cehalet Ejderhası alev püskürtüyor!',
+      warningText: 'Cehalet Ejderhası alev püskürtüyor — Aşağı kay veya şerit değiştir!',
     ),
   ];
 
+  static const double metersPerStage = 180.0;
+  static const double fullCycleMeters = 900.0;
+
   static PredatorProfile activeForDistance(double cumulativeMeters) {
+    final cycle = cumulativeMeters < 0 ? 0.0 : (cumulativeMeters % fullCycleMeters);
     PredatorProfile selected = all.first;
     for (final profile in all) {
-      if (cumulativeMeters >= profile.minMeters) {
+      if (cycle >= profile.minMeters) {
         selected = profile;
       }
     }
     return selected;
+  }
+
+  static ({PredatorProfile next, int metersRemaining}) nextPredatorInfo(
+    double cumulativeMeters,
+  ) {
+    final safe = cumulativeMeters < 0 ? 0.0 : cumulativeMeters;
+    final cycle = safe % fullCycleMeters;
+    final stageIdx = (cycle ~/ metersPerStage).clamp(0, all.length - 1);
+    final nextProfile = all[(stageIdx + 1) % all.length];
+    final nextStageBoundary = (stageIdx + 1) * metersPerStage;
+    final rem = (nextStageBoundary - cycle).ceil().clamp(1, metersPerStage.toInt());
+    return (next: nextProfile, metersRemaining: rem);
   }
 
   static PredatorProfile byKind(PredatorKind kind) {

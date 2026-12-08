@@ -38,7 +38,7 @@ class RunnerEconomyState {
   static const int defaultInitialRunSeconds = 30;
   static const int minEmergencyRunSeconds = 15;
   static const int maxRunTimeBankSeconds = 120;
-  static const int maxSessionBonusSeconds = 60;
+  static const int maxSessionBonusSeconds = 180;
   static const int metersPerMenzil = 400;
 
   final int runTimeBankSeconds;

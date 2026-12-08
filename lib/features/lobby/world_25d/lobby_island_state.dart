@@ -3,6 +3,36 @@ import 'package:flutter/foundation.dart';
 enum LobbyIslandMode {
   stats,
   notice,
+  running,
+}
+
+/// Live runner & economy metrics unified inside [LobbyDynamicIsland] so
+/// the home screen displays strictly ONE top Dynamic Island capsule.
+@immutable
+class LobbyRunnerTelemetry {
+  const LobbyRunnerTelemetry({
+    required this.distanceMeters,
+    required this.remainingRunSeconds,
+    required this.sessionBonusSeconds,
+    required this.maxSessionBonusSeconds,
+    required this.isLowTime,
+    required this.predatorName,
+    required this.nextPredatorName,
+    required this.metersToNextPredator,
+    required this.warningText,
+    required this.isSanctuaryApproaching,
+  });
+
+  final int distanceMeters;
+  final int remainingRunSeconds;
+  final int sessionBonusSeconds;
+  final int maxSessionBonusSeconds;
+  final bool isLowTime;
+  final String predatorName;
+  final String nextPredatorName;
+  final int metersToNextPredator;
+  final String warningText;
+  final bool isSanctuaryApproaching;
 }
 
 @immutable

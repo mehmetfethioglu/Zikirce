@@ -41,15 +41,22 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('RunnerEngine & Predators', () {
-    test('escalates through all 5 predators across distance thresholds', () {
+    test('escalates and cycles through all 5 predators every 180m / 900m', () {
       expect(PredatorCatalog.activeForDistance(0).kind, PredatorKind.wolf);
       expect(PredatorCatalog.activeForDistance(200).kind, PredatorKind.lion);
       expect(PredatorCatalog.activeForDistance(400).kind, PredatorKind.tiger);
       expect(PredatorCatalog.activeForDistance(600).kind, PredatorKind.eagle);
       expect(PredatorCatalog.activeForDistance(800).kind, PredatorKind.dragon);
+      expect(PredatorCatalog.activeForDistance(900).kind, PredatorKind.wolf);
+      expect(PredatorCatalog.activeForDistance(1080).kind, PredatorKind.lion);
+      expect(PredatorCatalog.activeForDistance(1620).kind, PredatorKind.dragon);
+
+      final nextInfo = PredatorCatalog.nextPredatorInfo(740);
+      expect(nextInfo.next.kind, PredatorKind.wolf);
+      expect(nextInfo.metersRemaining, 160);
     });
 
-    test('jump clears lowBarrier, slide clears eagleDive, and coins accumulate', () {
+    test('jump clears lowBarrier, slide clears eagleDive & dragonFlame, and coins accumulate', () {
       final engine = RunnerEngine(seed: 42)..startRun(runSeconds: 30);
 
       engine.debugSpawnCoin(lane: 1, z: 0.08);
@@ -68,6 +75,11 @@ void main() {
       engine.debugSpawnObstacle(lane: 1, kind: ObstacleKind.eagleDive, z: 0.07);
       final slideTick = engine.step(0.03);
       expect(slideTick.stumbled, isFalse);
+
+      engine.slide();
+      engine.debugSpawnObstacle(lane: 1, kind: ObstacleKind.dragonFlame, z: 0.07);
+      final dragonSlideTick = engine.step(0.03);
+      expect(dragonSlideTick.stumbled, isFalse);
     });
 
     test('repeated hits trigger caughtByBeast and low run time opens Medrese sanctuary', () {
@@ -88,6 +100,25 @@ void main() {
         refugeEngine.step(0.05);
       }
       expect(refugeEngine.state.phase, RunnerPhase.reachedSanctuary);
+    });
+
+    test('keeps the same predator locked throughout a single run while escalating between runs', () {
+      final engine = RunnerEngine(seed: 11)..startRun(runSeconds: 30, startingTotalMeters: 0);
+      expect(engine.state.activePredatorKind, PredatorKind.wolf);
+
+      for (var i = 0; i < 400; i++) {
+        engine.step(0.05);
+      }
+      expect(engine.state.distanceMeters, greaterThan(190));
+      expect(engine.state.activePredatorKind, PredatorKind.wolf);
+
+      engine.startRun(runSeconds: 30, startingTotalMeters: 300);
+      expect(engine.state.activePredatorKind, PredatorKind.lion);
+      for (var i = 0; i < 400; i++) {
+        engine.step(0.05);
+      }
+      expect(engine.state.startingTotalMeters + engine.state.distanceMeters, greaterThan(370));
+      expect(engine.state.activePredatorKind, PredatorKind.lion);
     });
   });
 
@@ -180,6 +211,27 @@ void main() {
       );
       expect(gainedFuel, 30);
       expect(container.read(runnerEconomyControllerProvider).runTimeBankSeconds, 30);
+
+      expect(RunnerEconomyState.maxSessionBonusSeconds, 180);
+      final highDelta = await eco.recordRunResult(
+        distanceMeters: 420,
+        coinsCollected: 95,
+        remainingRunSeconds: 10,
+      );
+      expect(highDelta, 95);
+      final consumedHigh = await eco.consumeSessionBonusSeconds();
+      expect(consumedHigh, 95);
+
+      final bigCtrl = SessionController(
+        parentRef: container.read(Provider((ref) => ref)),
+        session: session,
+        dictionary: _EmptyDictRepo(),
+        enableTicker: false,
+        runnerBonusSeconds: consumedHigh,
+      );
+      addTearDown(bigCtrl.dispose);
+      expect(bigCtrl.state.totalSeconds, 155);
+      expect(bigCtrl.state.appliedRunnerBonusSeconds, 95);
     });
   });
 

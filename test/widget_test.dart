@@ -20,7 +20,7 @@ import 'package:lugat/features/puzzle/presentation/widgets/letter_matrix_board.d
 import 'package:lugat/features/runner/presentation/runner_lobby_world.dart';
 import 'package:lugat/features/stats/presentation/screens/stats_screen.dart';
 import 'package:lugat/features/stats/presentation/widgets/circular_badges_carousel.dart';
-import 'package:lugat/features/stats/presentation/widgets/profile_leaderboard_card.dart';
+import 'package:lugat/features/stats/presentation/widgets/stats_pack_section.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _WidgetFakeLevelRepo implements LevelRepository {
@@ -359,10 +359,22 @@ void main() {
     // Open Profil screen by tapping the top-left avatar in the Dynamic Island
     await tester.tap(find.byKey(const Key('lobby_profile_avatar')));
     await tester.pumpAndSettle();
+    expect(find.byType(StatsScreen), findsOneWidget);
     expect(find.text('Mektepli'), findsOneWidget);
     expect(find.byTooltip('Geri dön'), findsOneWidget);
     expect(find.bySemanticsLabel('Profil fotoğrafını değiştir'), findsOneWidget);
+    expect(find.text('Koşu & Menzil Karnesi'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('profile_tab_badges')));
+    await tester.pumpAndSettle();
     expect(find.byType(CircularBadgesCarousel), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('profile_tab_corpus')));
+    await tester.pumpAndSettle();
+    expect(find.byType(StatsPackSection), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('profile_tab_general')));
+    await tester.pumpAndSettle();
 
     final profileScroll = find
         .descendant(
@@ -371,19 +383,18 @@ void main() {
         )
         .first;
     await tester.scrollUntilVisible(
-      find.byType(ProfileLeaderboardCard),
-      150,
-      scrollable: profileScroll,
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Günün Sıralaması'), findsOneWidget);
-
-    await tester.scrollUntilVisible(
       find.text('Kelime Sandığım'),
       150,
       scrollable: profileScroll,
     );
     await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Sıralamayı Gör →'));
+    await tester.pumpAndSettle();
+    expect(find.text('Günün Sıralaması'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
+
     await tester.tap(find.text('Kelime Sandığım'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), 'afiyet');
@@ -393,12 +404,6 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    await tester.scrollUntilVisible(
-      find.byTooltip('Ayarlar'),
-      -200,
-      scrollable: profileScroll,
-    );
-    await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Ayarlar'));
     await tester.pumpAndSettle();
     expect(find.text('Oyuncu Adı'), findsOneWidget);

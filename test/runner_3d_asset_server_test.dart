@@ -65,13 +65,21 @@ void main() {
       final rawResp = await utf8.decodeStream(rawSock);
       await rawSock.close();
       expect(rawResp, anyOf(startsWith('HTTP/1.1 403'), startsWith('HTTP/1.1 404')));
+
+      final restartedUri = await server.restart();
+      expect(server.isRunning, isTrue);
+      final afterRestart = await (await client.getUrl(restartedUri)).close();
+      expect(afterRestart.statusCode, HttpStatus.ok);
     });
   });
 
   group('Runner3dBridgeParser', () {
-    test('parses ready, hud, event, and finished bridge messages cleanly', () {
+    test('parses ready, contextLost, hud, event, and finished bridge messages cleanly', () {
       final ready = Runner3dBridgeParser.tryParse('{"type":"ready"}');
       expect(ready?.kind, Runner3dBridgeKind.ready);
+
+      final lost = Runner3dBridgeParser.tryParse('{"type":"contextLost"}');
+      expect(lost?.kind, Runner3dBridgeKind.contextLost);
 
       final evt = Runner3dBridgeParser.tryParse('{"type":"event","name":"coin"}');
       expect(evt?.kind, Runner3dBridgeKind.event);

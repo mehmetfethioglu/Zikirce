@@ -20,7 +20,8 @@ function roundRect(ctx, x, y, w, h, r) {
 }
 
 function createCobbleTextures() {
-  const size = 1024;
+  const size = 512;
+  const k = size / 1024;
   const albedo = document.createElement('canvas');
   albedo.width = size;
   albedo.height = size;
@@ -56,11 +57,11 @@ function createCobbleTextures() {
     const colW = size / cols;
     const offset = (r % 2) * (colW * 0.5);
     for (let c = -1; c <= cols; c++) {
-      const jitterW = (rand() - 0.5) * 10;
-      const x = c * colW + offset + 5 + jitterW * 0.3;
-      const y = r * rowH + 5;
-      const w = colW - 10;
-      const h = rowH - 10;
+      const jitterW = (rand() - 0.5) * 10 * k;
+      const x = c * colW + offset + 5 * k + jitterW * 0.3;
+      const y = r * rowH + 5 * k;
+      const w = colW - 10 * k;
+      const h = rowH - 10 * k;
       const tone = rand();
       const warmShift = rand() > 0.68 ? 14 : 0;
       const red = Math.round(44 + tone * 34 + warmShift);
@@ -68,23 +69,23 @@ function createCobbleTextures() {
       const blue = Math.round(62 + tone * 28);
 
       ctx.fillStyle = `rgb(${red},${green},${blue})`;
-      roundRect(ctx, x, y, w, h, 14);
+      roundRect(ctx, x, y, w, h, 14 * k);
       ctx.fill();
 
       // Subtle bevel highlight & dark worn edge
       ctx.strokeStyle = 'rgba(255, 224, 175, 0.10)';
-      ctx.lineWidth = 3;
+      ctx.lineWidth = Math.max(1, 3 * k);
       ctx.stroke();
 
       const lum = Math.round(150 + tone * 95);
       btx.fillStyle = `rgb(${lum},${lum},${lum})`;
-      roundRect(btx, x, y, w, h, 14);
+      roundRect(btx, x, y, w, h, 14 * k);
       btx.fill();
 
       // Wet sheen variation across stones so lantern lights gleam naturally
       const wet = Math.round(80 + tone * 115);
       rtx.fillStyle = `rgb(${wet},${wet},${wet})`;
-      roundRect(rtx, x, y, w, h, 14);
+      roundRect(rtx, x, y, w, h, 14 * k);
       rtx.fill();
     }
   }
@@ -93,23 +94,23 @@ function createCobbleTextures() {
   ctx.fillStyle = 'rgba(182, 162, 128, 0.12)';
   ctx.fillRect(Math.round(size * 0.34), 0, Math.round(size * 0.32), size);
   ctx.strokeStyle = 'rgba(242, 185, 75, 0.24)';
-  ctx.lineWidth = 3;
+  ctx.lineWidth = Math.max(1, 3 * k);
   for (let m = 0; m < 4; m++) {
     const my = m * (size / 4) + size / 8;
     const mx = size / 2;
     ctx.beginPath();
-    ctx.moveTo(mx, my - 22);
-    ctx.lineTo(mx + 22, my);
-    ctx.lineTo(mx, my + 22);
-    ctx.lineTo(mx - 22, my);
+    ctx.moveTo(mx, my - 22 * k);
+    ctx.lineTo(mx + 22 * k, my);
+    ctx.lineTo(mx, my + 22 * k);
+    ctx.lineTo(mx - 22 * k, my);
     ctx.closePath();
     ctx.stroke();
   }
 
   // Carved stone edge curbstones
   ctx.fillStyle = '#5a5346';
-  ctx.fillRect(0, 0, 26, size);
-  ctx.fillRect(size - 26, 0, 26, size);
+  ctx.fillRect(0, 0, Math.round(26 * k), size);
+  ctx.fillRect(size - Math.round(26 * k), 0, Math.round(26 * k), size);
 
   const map = new THREE.CanvasTexture(albedo);
   map.wrapS = THREE.RepeatWrapping;

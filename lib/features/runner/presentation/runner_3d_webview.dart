@@ -6,8 +6,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../lobby/domain/medrese_library_models.dart';
 import '../data/runner_3d_asset_server.dart';
 import '../domain/runner_3d_bridge_models.dart';
+import 'runner_3d_bridge_handle.dart';
+
+export 'runner_3d_bridge_handle.dart';
 
 /// Enables the hardware-accelerated Three.js 3D WebView runner on Android/iOS
 /// runtime builds while keeping headless widget/unit tests fast & dependency-free.
@@ -18,71 +22,7 @@ final runner3dEnabledProvider = Provider<bool>(
       !Platform.environment.containsKey('FLUTTER_TEST'),
 );
 
-/// Imperative bridge handle for sending lifecycle and run commands into Three.js.
-class Runner3dBridgeHandle {
-  WebViewController? _controller;
-  bool _ready = false;
-  (int, int)? _pendingIdle;
-  (int, int)? _pendingStart;
-
-  void _attach(WebViewController controller) {
-    _controller = controller;
-  }
-
-  void _markReady() {
-    _ready = true;
-    final start = _pendingStart;
-    if (start != null) {
-      _pendingStart = null;
-      _pendingIdle = null;
-      startRun(start.$1, start.$2);
-      return;
-    }
-    final idle = _pendingIdle;
-    if (idle != null) {
-      _pendingIdle = null;
-      resetToIdle(idle.$1, idle.$2);
-    }
-  }
-
-  void _detach() {
-    _controller = null;
-    _ready = false;
-  }
-
-  void startRun(int runSeconds, int startingTotalMeters) {
-    if (!_ready || _controller == null) {
-      _pendingStart = (runSeconds, startingTotalMeters);
-      return;
-    }
-    unawaited(
-      _controller!.runJavaScript(
-        'window.CuhelaRunner?.startRun($runSeconds, $startingTotalMeters);',
-      ),
-    );
-  }
-
-  void resetToIdle(int runSeconds, int startingTotalMeters) {
-    if (!_ready || _controller == null) {
-      _pendingIdle = (runSeconds, startingTotalMeters);
-      return;
-    }
-    unawaited(
-      _controller!.runJavaScript(
-        'window.CuhelaRunner?.resetToIdle($runSeconds, $startingTotalMeters);',
-      ),
-    );
-  }
-
-  void setPaused(bool paused) {
-    if (!_ready || _controller == null) return;
-    unawaited(
-      _controller!.runJavaScript('window.CuhelaRunner?.setPaused($paused);'),
-    );
-  }
-}
-
-/// Full-bleed WebGL2 Three.js viewport backed by an offline loopback asset server.
+/// Full-bleed WebGL2 Three.js viewport backed by a resilient offline loopback asset server.
 class Runner3dWebView extends StatefulWidget {
   const Runner3dWebView({
     super.key,
@@ -90,12 +30,16 @@ class Runner3dWebView extends StatefulWidget {
     required this.onHudUpdate,
     required this.onEvent,
     required this.onFinished,
+    this.onLibraryEvent,
+    this.onUnavailable,
   });
 
   final Runner3dBridgeHandle bridgeHandle;
   final ValueChanged<Runner3dHudSnapshot> onHudUpdate;
   final ValueChanged<String> onEvent;
   final ValueChanged<Runner3dHudSnapshot> onFinished;
+  final ValueChanged<MedreseLibraryBridgeEvent>? onLibraryEvent;
+  final VoidCallback? onUnavailable;
 
   @override
   State<Runner3dWebView> createState() => _Runner3dWebViewState();
@@ -105,7 +49,9 @@ class _Runner3dWebViewState extends State<Runner3dWebView>
     with WidgetsBindingObserver {
   final Runner3dAssetServer _server = Runner3dAssetServer();
   WebViewController? _controller;
+  Timer? _watchdogTimer;
   bool _sceneReady = false;
+  int _recoveryAttempts = 0;
 
   @override
   void initState() {
@@ -114,59 +60,126 @@ class _Runner3dWebViewState extends State<Runner3dWebView>
     unawaited(_boot());
   }
 
+  void _armWatchdog() {
+    _watchdogTimer?.cancel();
+    _watchdogTimer = Timer(const Duration(seconds: 12), () {
+      if (!mounted || _sceneReady) return;
+      unawaited(_recoverOrFallback());
+    });
+  }
+
   Future<void> _boot() async {
-    final uri = await _server.start();
-    if (!mounted) return;
+    try {
+      final uri = await _server.start();
+      if (!mounted) return;
 
-    final controller = WebViewController()
-      ..setJavaScriptMode(JavaScriptMode.unrestricted)
-      ..setBackgroundColor(const Color(0xFF0C1F27))
-      ..addJavaScriptChannel(
-        'CuhelaBridge',
-        onMessageReceived: (JavaScriptMessage msg) {
-          final parsed = Runner3dBridgeParser.tryParse(msg.message);
-          if (parsed == null || !mounted) return;
-          switch (parsed.kind) {
-            case Runner3dBridgeKind.ready:
-              widget.bridgeHandle._markReady();
-              if (mounted) setState(() => _sceneReady = true);
-            case Runner3dBridgeKind.hud:
-              if (parsed.snapshot != null) {
-                widget.onHudUpdate(parsed.snapshot!);
+      final controller = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(const Color(0xFF0C1F27))
+        ..setNavigationDelegate(
+          NavigationDelegate(
+            onWebResourceError: (WebResourceError error) {
+              if (error.isForMainFrame == true) {
+                unawaited(_recoverOrFallback());
               }
-            case Runner3dBridgeKind.event:
-              if (parsed.eventName != null) {
-                widget.onEvent(parsed.eventName!);
+            },
+            onHttpError: (HttpResponseError error) {
+              if (error.request?.uri.host == '127.0.0.1' &&
+                  (error.response?.statusCode ?? 500) >= 500) {
+                unawaited(_recoverOrFallback());
               }
-            case Runner3dBridgeKind.finished:
-              if (parsed.snapshot != null) {
-                widget.onFinished(parsed.snapshot!);
-              }
-          }
-        },
-      )
-      ..loadRequest(uri);
+            },
+          ),
+        )
+        ..addJavaScriptChannel(
+          'CuhelaBridge',
+          onMessageReceived: _handleBridgeMessage,
+        )
+        ..loadRequest(uri);
 
-    widget.bridgeHandle._attach(controller);
+      widget.bridgeHandle.attachController(controller);
+      _armWatchdog();
+      if (!mounted) return;
+      setState(() => _controller = controller);
+    } catch (_) {
+      widget.onUnavailable?.call();
+    }
+  }
+
+  void _handleBridgeMessage(JavaScriptMessage msg) {
+    final parsed = Runner3dBridgeParser.tryParse(msg.message);
+    if (parsed == null || !mounted) return;
+    switch (parsed.kind) {
+      case Runner3dBridgeKind.ready:
+        _watchdogTimer?.cancel();
+        _recoveryAttempts = 0;
+        widget.bridgeHandle.markReady();
+        if (mounted) setState(() => _sceneReady = true);
+      case Runner3dBridgeKind.hud:
+        if (parsed.snapshot != null) {
+          widget.onHudUpdate(parsed.snapshot!);
+        }
+      case Runner3dBridgeKind.event:
+        if (parsed.eventName != null) {
+          widget.onEvent(parsed.eventName!);
+        }
+      case Runner3dBridgeKind.finished:
+        if (parsed.snapshot != null) {
+          widget.onFinished(parsed.snapshot!);
+        }
+      case Runner3dBridgeKind.contextLost:
+        widget.bridgeHandle.markUnready();
+        unawaited(_recoverOrFallback());
+      case Runner3dBridgeKind.libraryEvent:
+        if (parsed.libraryEvent != null) {
+          widget.onLibraryEvent?.call(parsed.libraryEvent!);
+        }
+    }
+  }
+
+  Future<void> _recoverOrFallback() async {
     if (!mounted) return;
-    setState(() => _controller = controller);
+    if (_recoveryAttempts >= 2) {
+      _watchdogTimer?.cancel();
+      widget.onUnavailable?.call();
+      return;
+    }
+    _recoveryAttempts += 1;
+    widget.bridgeHandle.markUnready();
+    setState(() => _sceneReady = false);
+    try {
+      final freshUri = await _server.restart();
+      final ctrl = _controller;
+      if (!mounted || ctrl == null) return;
+      _armWatchdog();
+      await ctrl.loadRequest(freshUri);
+    } catch (_) {
+      widget.onUnavailable?.call();
+    }
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Never invoke evaluateJavaScript while iOS WKWebView is suspending;
+    // visibilitychange/pagehide in runner_game.js pause Three.js locally.
     if (state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||
-        state == AppLifecycleState.hidden) {
-      widget.bridgeHandle.setPaused(true);
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      widget.bridgeHandle.setBackgrounded(true);
     } else if (state == AppLifecycleState.resumed) {
-      widget.bridgeHandle.setPaused(false);
+      widget.bridgeHandle.setBackgrounded(false);
+      if (!_server.isRunning || !_sceneReady) {
+        unawaited(_recoverOrFallback());
+      }
     }
   }
 
   @override
   void dispose() {
+    _watchdogTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
-    widget.bridgeHandle._detach();
+    widget.bridgeHandle.detach();
     unawaited(_server.dispose());
     super.dispose();
   }
