@@ -25,7 +25,9 @@ class CuhelaRunner3D {
     const isApple = /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isApple ? 1.5 : 2.0));
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.2;
+    this.renderer.toneMappingExposure = 1.15;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
     this._lifecyclePaused = Boolean(document.hidden);
     const setLifecyclePaused = (paused) => {
@@ -98,6 +100,8 @@ class CuhelaRunner3D {
   async init() {
     this._handleResize();
     await this.bank.loadCore();
+    this.world.attachArchitectureKit(this.bank.archKits);
+    this.libraryStage?.room?.attachHallGlb?.(this.bank.archKits.medreseHallGltf);
     if (this.bank.halilData) {
       this.scene.add(this.bank.halilData.group);
       this._playHalilClip('Idle');

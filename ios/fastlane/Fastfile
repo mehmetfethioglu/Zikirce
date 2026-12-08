@@ -128,15 +128,15 @@ platform :ios do
     end
 
     changelog_text = <<~CHANGELOG
-      Cühela v4.9.1 (Build 21) TestFlight:
-      • Yeni 3B Halil modeli ve koşu boyunca sabit kalan takipçi canavar.
-      • Koşu dünyasıyla uyumlu 3B Medrese Kütüphanesi, kitaplık kadrajı ve ciltli kitaplar.
-      • iOS arka plan geçişlerinde WKWebView Swift/Pigeon çökme koruması.
+      Cühela v4.9.2 (Build 22) TestFlight:
+      • Anadolu Selçuklu 3B Koşu Dünyası: Kesme taş viyadükler, geometrik yol dokuları, şafak gökyüzü ve uzak Harran kubbeleri.
+      • Yeni 3B Engeller & Üç Katmanlı Taçkapı: Pazar tezgâhları, taş bariyerler, oyma ahşap engeller ve firuze çinili Taçkapı.
+      • Tonozlu Medrese Kütüphanesi: Sivri kemerli taş tonoz, oyma ceviz kitaplık, fener ışıkları ve Selçuklu halısı.
 
-      What's New in Cühela v4.9.1 (Build 21):
-      • Upgraded 3D Halil character and persistent chaser throughout each run.
-      • Cohesive runner-matched 3D Medrese library framing, lighting, and leather books.
-      • Fixed iOS background WKWebView Swift/Pigeon termination crash.
+      What's New in Cühela v4.9.2 (Build 22):
+      • Anatolian Seljuk 3D Runner Arena: Cut limestone viaducts, geometric road tiles, dawn skybox, and distant Harran domes.
+      • New 3D Obstacles & Three-Tiered Taçkapı Gate: Bazaar stalls, stone barriers, carved timber hurdles, and turquoise-tiled gate.
+      • Vaulted Medrese Library: Pointed limestone arch vault, carved walnut bookcase, warm pier lanterns, and woven Seljuk carpet.
     CHANGELOG
 
     begin

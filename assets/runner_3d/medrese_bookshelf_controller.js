@@ -9,8 +9,8 @@ import {
   disposeShelfEntry,
 } from './medrese_shelf_builder.js';
 
-const SHELF_PITCH_Y = 1.12;
-const CENTER_SHELF_Y = 2.24;
+const SHELF_PITCH_Y = 0.98;
+const CENTER_SHELF_Y = 1.76;
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 export class MedreseBookshelfController {
@@ -19,8 +19,8 @@ export class MedreseBookshelfController {
     this.playHalilClip = playHalilClip;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x0f2732);
-    this.scene.fog = new THREE.FogExp2(0x132f3a, 0.012);
+    this.scene.background = new THREE.Color(0x6b5842);
+    this.scene.fog = new THREE.FogExp2(0x6b5842, 0.006);
     this.camera = new THREE.PerspectiveCamera(58, 1, 0.2, 55);
 
     this.room = createMedreseHallRoom(glowTex, sandstoneTex);
@@ -59,15 +59,19 @@ export class MedreseBookshelfController {
     const aspect = Math.max(0.4, this.camera.aspect || 0.462);
     const halfTanY = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
     const halfTanX = halfTanY * aspect;
-    const cameraZ = clamp(2.08 / halfTanX - 1.68, 4.35, 5.65);
-    const cameraY = 1.95;
-    const lookAtY = 1.54;
+    const cameraZ = clamp(2.65 / halfTanX - 1.68, 5.20, 6.95);
+    const cameraX = 0.58;
+    const cameraY = 2.24;
+    const lookAtX = -0.10;
+    const lookAtY = 2.48;
     const standZ = this.room.halilStandPos.z;
     const visHalfXAtHalil = (cameraZ - standZ) * halfTanX;
-    const standX = -clamp(visHalfXAtHalil * 0.54, 0.46, 0.92);
+    const standX = -clamp(visHalfXAtHalil * 0.46, 0.62, 1.02);
     return {
+      cameraX,
       cameraY,
       cameraZ,
+      lookAtX,
       lookAtY,
       standPos: new THREE.Vector3(standX, this.room.halilStandPos.y, standZ),
     };
@@ -209,13 +213,13 @@ export class MedreseBookshelfController {
     for (const [idx, entry] of this.activePool.entries()) {
       const y = CENTER_SHELF_Y - (idx - this.shelfFloat) * SHELF_PITCH_Y;
       entry.group.position.set(0, y, 0);
-      entry.group.visible = y >= 0.45 && y <= 4.15;
+      entry.group.visible = y >= 0.42 && y <= 2.45;
       const shelf = this.shelves[idx];
       const bookScroll = clamp(this.shelfScrolls.get(shelf.packId) ?? 0, 0, this._maxBookScroll(shelf));
       entry.booksRow.position.x = -bookScroll * BOOK_SPACING_X;
 
       for (const b of entry.bookEntries) {
-        b.mesh.visible = Math.abs(b.baseX + entry.booksRow.position.x) <= 1.48;
+        b.mesh.visible = Math.abs(b.baseX + entry.booksRow.position.x) <= 1.34;
         let zOffset = b.baseZ + (b.mesh.userData.isCurrent ? Math.sin(nowSec * 3.1) * 0.025 : 0);
         b.mesh.rotation.x = 0;
         b.mesh.rotation.z = b.baseTiltZ || 0;
@@ -243,11 +247,11 @@ export class MedreseBookshelfController {
       }
     }
     this.camera.position.set(
-      Math.sin(nowSec * 0.45) * 0.035,
+      this.layout.cameraX + Math.sin(nowSec * 0.45) * 0.03,
       this.layout.cameraY + Math.cos(nowSec * 0.6) * 0.02,
       this.layout.cameraZ,
     );
-    this.camera.lookAt(0.0, this.layout.lookAtY, -1.68);
+    this.camera.lookAt(this.layout.lookAtX, this.layout.lookAtY, -1.68);
   }
 
   render(renderer) { renderer.render(this.scene, this.camera); }
@@ -349,6 +353,7 @@ export function attachLibraryToRunner(game, runnerApi) {
     exitMedreseLibrary: () => { game.activeMode = 'runner'; controller.exit(game.scene, game.bank.halilData?.group); },
   });
   return {
+    room: controller.room,
     enterDemo: () => runnerApi.enterMedreseLibrary(createDemoLibraryPayload()),
     resize: (w, h) => controller.resize(w, h),
     renderFrame: (dt, nowSec) => {

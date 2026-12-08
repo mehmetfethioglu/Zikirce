@@ -2,6 +2,7 @@ import * as THREE from './vendor/three.module.min.js';
 import { GLTFLoader } from './vendor/GLTFLoader.js';
 import * as SkeletonUtils from './vendor/SkeletonUtils.js';
 import { ObstaclesFactory } from './obstacles_factory.js';
+import { preloadSeljukTextures } from './seljuk_textures.js';
 
 function normalizeModel(root, targetSize, fitAxis = 'y', yawRad = Math.PI) {
   const wrapper = new THREE.Group();
@@ -52,6 +53,7 @@ export class RunnerAssetBank {
     this.glowTex = glowTex;
     this.halilData = null;
     this.coinProto = null;
+    this.archKits = {};
     this.predators = new Map();
     this.obstaclesFactory = new ObstaclesFactory(
       sandstoneTex,
@@ -75,6 +77,10 @@ export class RunnerAssetBank {
       tigerGltf,
       eagleGltf,
       dragonGltf,
+      viaductGltf,
+      obstaclesGltf,
+      tackapiGltf,
+      medreseHallGltf,
     ] = await Promise.all([
       this._loadRaw('./models/halil.glb'),
       this._loadRaw('./models/coin.glb'),
@@ -83,7 +89,14 @@ export class RunnerAssetBank {
       this._loadRaw('./models/tiger.glb'),
       this._loadRaw('./models/eagle.glb'),
       this._loadRaw('./models/dragon.glb'),
+      this._loadRaw('./models/seljuk_viaduct_kit.glb'),
+      this._loadRaw('./models/seljuk_obstacles_kit.glb'),
+      this._loadRaw('./models/seljuk_tackapi_gate.glb'),
+      this._loadRaw('./models/seljuk_medrese_hall.glb'),
+      preloadSeljukTextures(),
     ]);
+    this.archKits = { viaductGltf, obstaclesGltf, tackapiGltf, medreseHallGltf };
+    this.obstaclesFactory.setKit(obstaclesGltf);
 
     const tuneHalilMat = (mat) => {
       if (!mat) return;
@@ -122,6 +135,7 @@ export class RunnerAssetBank {
 
     halilGltf.scene.traverse((o) => {
       if (o.isMesh && o.material) {
+        o.castShadow = true;
         if (Array.isArray(o.material)) {
           o.material.forEach(tuneHalilMat);
         } else {

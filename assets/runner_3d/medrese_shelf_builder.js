@@ -1,14 +1,14 @@
 import * as THREE from './vendor/three.module.min.js';
 
-export const BOOK_SPACING_X = 0.30;
+export const BOOK_SPACING_X = 0.28;
 
 export function createSharedShelfAssets() {
   return {
-    plankGeo: new THREE.BoxGeometry(3.52, 0.09, 0.56),
-    plankMat: new THREE.MeshStandardMaterial({ color: 0x9b6a3f, roughness: 0.60 }),
-    plankTrimGeo: new THREE.BoxGeometry(3.52, 0.022, 0.025),
+    plankGeo: new THREE.BoxGeometry(3.16, 0.085, 0.52),
+    plankMat: new THREE.MeshStandardMaterial({ color: 0x6b4326, roughness: 0.68 }),
+    plankTrimGeo: new THREE.BoxGeometry(3.16, 0.022, 0.025),
     plankTrimMat: new THREE.MeshStandardMaterial({ color: 0xe2b65a, metalness: 0.55, roughness: 0.36 }),
-    plateGeo: new THREE.PlaneGeometry(2.05, 0.22),
+    plateGeo: new THREE.PlaneGeometry(1.95, 0.21),
     coverGeo: new THREE.BoxGeometry(0.032, 0.72, 0.36),
     spineGeo: new THREE.BoxGeometry(0.228, 0.72, 0.045),
     pagesGeo: new THREE.BoxGeometry(0.176, 0.695, 0.335),
@@ -16,9 +16,9 @@ export function createSharedShelfAssets() {
     ribMat: new THREE.MeshStandardMaterial({ color: 0xe2b45e, metalness: 0.55, roughness: 0.34 }),
     ribbonMat: new THREE.MeshStandardMaterial({ color: 0xc23a2f, emissive: 0x4d0d08, roughness: 0.52 }),
     ribbonGeo: new THREE.BoxGeometry(0.04, 0.22, 0.022),
-    lockGlassGeo: new THREE.BoxGeometry(3.38, 0.86, 0.04),
+    lockGlassGeo: new THREE.BoxGeometry(3.04, 0.84, 0.04),
     lockGlassMat: new THREE.MeshStandardMaterial({ color: 0x162b34, transparent: true, opacity: 0.44, roughness: 0.25 }),
-    lockBarGeo: new THREE.BoxGeometry(3.42, 0.08, 0.06),
+    lockBarGeo: new THREE.BoxGeometry(3.08, 0.08, 0.06),
     lockBarMat: new THREE.MeshStandardMaterial({ color: 0xe2b45e, metalness: 0.65, roughness: 0.30 }),
   };
 }

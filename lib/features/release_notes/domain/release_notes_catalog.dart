@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.9.1';
-const int kCurrentBuildNumber = 21;
+const String kCurrentAppVersion = '4.9.2';
+const int kCurrentBuildNumber = 22;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,32 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.9.2',
+      dateLabel: 'Aralık 2026',
+      headline:
+          'Anadolu Selçuklu 3B Koşu Alanı, Taçkapı & Tonozlu Medrese Kütüphanesi',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.landscape_rounded,
+          title: 'Anadolu Selçuklu 3B Koşu Dünyası',
+          detail:
+              'Kesme taş viyadükler, geometrik yol dokuları, şafak gökyüzü ve uzak Harran kubbeleriyle tüm koşu sahnesi baştan tasarlandı.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.account_balance_rounded,
+          title: 'Yeni 3B Engeller & Üç Katmanlı Taçkapı',
+          detail:
+              'Pazar tezgâhları, taş duvarlar, oyma ahşap engeller ve firuze çinili Selçuklu Taçkapısı gerçek 3B modellerle eklendi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.auto_stories_rounded,
+          title: 'Tonozlu Medrese Kütüphanesi',
+          detail:
+              'Sivri kemerli taş tonoz, oyma ceviz kitaplık, fener ışıkları ve Selçuklu halısıyla sıcak bir ilim salonu oluşturuldu.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.9.1',
       dateLabel: 'Aralık 2026',
