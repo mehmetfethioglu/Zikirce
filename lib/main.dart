@@ -3,9 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'core/database/database_helper.dart';
-import 'core/services/kilerce_notification_service.dart';
 import 'core/theme/app_theme.dart';
-import 'features/kiler/domain/expiry_reminder_service.dart';
 import 'features/kiler/domain/kiler_service.dart';
 import 'features/kiler/presentation/kilerce_hub_screen.dart';
 import 'features/monetization/domain/subscription_service.dart';
@@ -32,12 +30,6 @@ void main() async {
     UserProfileService.instance.loadProfile(),
   ]);
   unawaited(GoogleAuthSyncService.instance.init());
-  unawaited(ExpiryReminderService.instance.checkAndNotifyIfNeeded());
-  unawaited(
-    KilerceNotificationService.instance.syncAllReminders(
-      allowImmediateTodayAlert: true,
-    ),
-  );
   unawaited(SubscriptionService.instance.initAdMob());
   unawaited(SubscriptionService.instance.initRevenueCat());
 

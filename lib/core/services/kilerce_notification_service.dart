@@ -7,6 +7,7 @@ import '../../features/kiler/domain/kiler_models.dart';
 import '../../features/kiler/domain/kiler_service.dart';
 import '../../features/recipes/data/sqlite_meal_module_repository.dart';
 import '../../features/recipes/domain/recipe_recommendation_engine.dart';
+import 'kilerce_reminder_planner.dart';
 
 class MenuMissingNotificationPayload {
   final String title;
@@ -77,6 +78,8 @@ class KilerceNotificationService {
 
   final MethodChannel _channel;
   final DateTime Function() _nowProvider;
+  VoidCallback? _pantryListener;
+  Timer? _pantrySyncDebounce;
 
   KilerceNotificationService._internal({
     MethodChannel? channel,
@@ -345,6 +348,27 @@ class KilerceNotificationService {
     }
   }
 
+  void startAutoSync() {
+    if (_pantryListener != null) return;
+    _pantryListener = () {
+      _pantrySyncDebounce?.cancel();
+      _pantrySyncDebounce = Timer(const Duration(milliseconds: 600), () {
+        unawaited(syncAllReminders());
+      });
+    };
+    KilerService.instance.addListener(_pantryListener!);
+  }
+
+  void stopAutoSync() {
+    _pantrySyncDebounce?.cancel();
+    _pantrySyncDebounce = null;
+    final listener = _pantryListener;
+    if (listener != null) {
+      KilerService.instance.removeListener(listener);
+      _pantryListener = null;
+    }
+  }
+
   Future<bool> syncMorningMenuReminder({
     List<MealPlanEntry>? entries,
     Map<String, KilerRecipe>? recipeById,
@@ -354,15 +378,16 @@ class KilerceNotificationService {
     try {
       final settings = await loadSettings();
       if (!settings.morningMenuEnabled) {
-        await _cancelReminder(menuMissingNotificationId);
+        await _cancelMenuHorizon();
         return false;
       }
 
       final DateTime now = _nowProvider();
       final DateTime today = DateTime(now.year, now.month, now.day);
       final String todayIso = MealDateUtils.toIsoDate(today);
-      final String tomorrowIso =
-          MealDateUtils.toIsoDate(today.add(const Duration(days: 1)));
+      final String horizonEndIso = MealDateUtils.toIsoDate(
+        today.add(const Duration(days: KilerceReminderPlanner.horizonDays + 1)),
+      );
 
       final List<MealPlanEntry> effectiveEntries;
       final Map<String, KilerRecipe> effectiveRecipeById;
@@ -373,7 +398,7 @@ class KilerceNotificationService {
       } else {
         final repo = SqliteMealModuleRepository();
         final loaded = await Future.wait<dynamic>([
-          repo.getEntriesForDateRange(todayIso, tomorrowIso),
+          repo.getEntriesForDateRange(todayIso, horizonEndIso),
           repo.getCustomRecipes(),
         ]);
         effectiveEntries = loaded[0] as List<MealPlanEntry>;
@@ -385,53 +410,43 @@ class KilerceNotificationService {
       final List<PantryItem> effectivePantry =
           pantryItems ?? KilerService.instance.value.pantryItems;
 
-      final MorningTriggerWindow window = computeNextMorningTrigger(
+      final HorizonReminderPlan plan =
+          KilerceReminderPlanner.planMorningMenuHorizon(
         now: now,
         hour: settings.morningHour,
         minute: settings.morningMinute,
-      );
-
-      final payload = buildMenuMissingNotificationPayload(
-        dateIso: window.targetDateIso,
         entries: effectiveEntries,
         recipeById: effectiveRecipeById,
         pantryItems: effectivePantry,
+        channelId: menuChannelId,
       );
+      final bool scheduled = await _applyHorizonPlan(plan);
 
-      bool scheduled = false;
-      if (payload != null) {
-        scheduled = await _scheduleReminder(
-          id: menuMissingNotificationId,
-          channelId: menuChannelId,
-          title: payload.title,
-          body: payload.body,
-          triggerAtMillis: window.triggerAt.millisecondsSinceEpoch,
+      if (allowImmediateTodayAlert && now.hour >= 7 && now.hour < 13) {
+        final MorningTriggerWindow window = computeNextMorningTrigger(
+          now: now,
+          hour: settings.morningHour,
+          minute: settings.morningMinute,
         );
-      } else {
-        await _cancelReminder(menuMissingNotificationId);
-      }
-
-      if (allowImmediateTodayAlert &&
-          !window.isToday &&
-          now.hour >= 7 &&
-          now.hour < 13) {
-        final todayPayload = buildMenuMissingNotificationPayload(
-          dateIso: todayIso,
-          entries: effectiveEntries,
-          recipeById: effectiveRecipeById,
-          pantryItems: effectivePantry,
-        );
-        if (todayPayload != null) {
-          final prefs = await SharedPreferences.getInstance();
-          if (prefs.getString(_prefMenuLastNotifiedDay) != todayIso) {
-            final shown = await _showNotification(
-              id: menuMissingNotificationId,
-              channelId: menuChannelId,
-              title: todayPayload.title,
-              body: todayPayload.body,
-            );
-            if (shown) {
-              await prefs.setString(_prefMenuLastNotifiedDay, todayIso);
+        if (!window.isToday) {
+          final todayPayload = buildMenuMissingNotificationPayload(
+            dateIso: todayIso,
+            entries: effectiveEntries,
+            recipeById: effectiveRecipeById,
+            pantryItems: effectivePantry,
+          );
+          if (todayPayload != null) {
+            final prefs = await SharedPreferences.getInstance();
+            if (prefs.getString(_prefMenuLastNotifiedDay) != todayIso) {
+              final shown = await _showNotification(
+                id: menuMissingNotificationId,
+                channelId: menuChannelId,
+                title: todayPayload.title,
+                body: todayPayload.body,
+              );
+              if (shown) {
+                await prefs.setString(_prefMenuLastNotifiedDay, todayIso);
+              }
             }
           }
         }
@@ -444,49 +459,65 @@ class KilerceNotificationService {
     }
   }
 
-  Future<bool> syncExpiryReminder() async {
+  Future<bool> syncExpiryReminder({List<PantryItem>? pantryItems}) async {
     try {
       final bool enabled = await ExpiryReminderService.instance.isEnabled();
-      final List<PantryItem> expiring =
-          KilerService.instance.value.expiringSoonItems;
-      if (!enabled || expiring.isEmpty) {
+      if (!enabled) {
+        await cancelExpirySchedule();
+        return false;
+      }
+
+      final List<PantryItem> effectivePantry =
+          pantryItems ?? KilerService.instance.value.pantryItems;
+      if (effectivePantry.isEmpty) {
         await cancelExpirySchedule();
         return false;
       }
 
       final settings = await loadSettings();
-      final DateTime now = _nowProvider();
-      final int offsetMinutes = settings.morningMinute + 5;
-      final int sktHour =
-          (settings.morningHour + (offsetMinutes ~/ 60)) % 24;
-      final int sktMinute = offsetMinutes % 60;
-      final MorningTriggerWindow window = computeNextMorningTrigger(
-        now: now,
-        hour: sktHour,
-        minute: sktMinute,
-      );
-
-      final String previewNames =
-          expiring.take(3).map((e) => e.name).join(', ');
-      final String title = '${expiring.length} ürünün SKT\'si yaklaşıyor';
-      final String body =
-          '$previewNames için Kilerce kurtarma tariflerine göz atın.';
-
-      return await _scheduleReminder(
-        id: expiryNotificationId,
+      final HorizonReminderPlan plan = KilerceReminderPlanner.planExpiryHorizon(
+        now: _nowProvider(),
+        morningHour: settings.morningHour,
+        morningMinute: settings.morningMinute,
+        pantryItems: effectivePantry,
         channelId: sktChannelId,
-        title: title,
-        body: body,
-        triggerAtMillis: window.triggerAt.millisecondsSinceEpoch,
       );
+      return await _applyHorizonPlan(plan);
     } catch (e) {
       debugPrint('KilerceNotificationService.syncExpiryReminder error: $e');
       return false;
     }
   }
 
+  Future<bool> _applyHorizonPlan(HorizonReminderPlan plan) async {
+    for (final int cancelId in plan.toCancelIds) {
+      await _cancelReminder(cancelId);
+    }
+    bool anyScheduled = false;
+    for (final ScheduledReminderSpec spec in plan.toSchedule) {
+      final bool ok = await _scheduleReminder(
+        id: spec.id,
+        channelId: spec.channelId,
+        title: spec.title,
+        body: spec.body,
+        triggerAtMillis: spec.triggerAtMillis,
+      );
+      if (ok) anyScheduled = true;
+    }
+    return anyScheduled;
+  }
+
+  Future<void> _cancelMenuHorizon() async {
+    for (int offset = 0; offset < KilerceReminderPlanner.horizonDays; offset++) {
+      await _cancelReminder(KilerceReminderPlanner.menuBaseId + offset);
+    }
+  }
+
   Future<void> cancelExpirySchedule() async {
-    await _cancelReminder(expiryNotificationId);
+    await _cancelReminder(KilerceReminderPlanner.legacyExpiryId);
+    for (int offset = 0; offset < KilerceReminderPlanner.horizonDays; offset++) {
+      await _cancelReminder(KilerceReminderPlanner.expiryBaseId + offset);
+    }
   }
 
   Future<void> syncAllReminders({bool allowImmediateTodayAlert = false}) async {

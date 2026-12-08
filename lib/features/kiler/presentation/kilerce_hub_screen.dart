@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/services/changelog_service.dart';
+import '../../../core/services/kilerce_notification_service.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/kilerce_logo_mark.dart';
 import '../../../l10n/app_localizations.dart';
@@ -13,6 +14,7 @@ import '../../recipes/domain/meal_module_notifier.dart';
 import '../../recipes/presentation/meal_plan_home_screen.dart';
 import '../../recipes/presentation/recipe_explorer_screen.dart';
 import '../../taklit_tagsis/domain/taklit_tagsis_service.dart';
+import '../domain/expiry_reminder_service.dart';
 import '../domain/kiler_service.dart';
 import 'shopping_and_profile_screen.dart';
 
@@ -38,7 +40,8 @@ class KilerceHubScreen extends StatefulWidget {
   State<KilerceHubScreen> createState() => _KilerceHubScreenState();
 }
 
-class _KilerceHubScreenState extends State<KilerceHubScreen> {
+class _KilerceHubScreenState extends State<KilerceHubScreen>
+    with WidgetsBindingObserver {
   late int _currentIndex;
   bool _syncedInitialRecipesTab = false;
   Timer? _tagsisSyncTimer;
@@ -53,6 +56,8 @@ class _KilerceHubScreenState extends State<KilerceHubScreen> {
       KilerService.instance.loadAll();
     }
     if (widget.autoShowUserGuide) {
+      WidgetsBinding.instance.addObserver(this);
+      KilerceNotificationService.instance.startAutoSync();
       EdgeWorkerSyncService.initAutoSyncListener();
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _runStartupPrompts();
@@ -70,7 +75,24 @@ class _KilerceHubScreenState extends State<KilerceHubScreen> {
   Future<void> _runStartupPrompts() async {
     await _maybeShowFirstLaunchGuide();
     if (!mounted) return;
+    await KilerceNotificationService.instance.requestPermissionIfNeededOnce();
+    if (!mounted) return;
+    unawaited(ExpiryReminderService.instance.checkAndNotifyIfNeeded());
+    unawaited(
+      KilerceNotificationService.instance.syncAllReminders(
+        allowImmediateTodayAlert: true,
+      ),
+    );
     ChangelogService.checkAndShowOnStartup(context);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!widget.autoShowUserGuide) return;
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.resumed) {
+      unawaited(KilerceNotificationService.instance.syncAllReminders());
+    }
   }
 
   @override
@@ -102,6 +124,8 @@ class _KilerceHubScreenState extends State<KilerceHubScreen> {
   void dispose() {
     _tagsisSyncTimer?.cancel();
     if (widget.autoShowUserGuide) {
+      WidgetsBinding.instance.removeObserver(this);
+      KilerceNotificationService.instance.stopAutoSync();
       EdgeWorkerSyncService.dispose();
     }
     if (KilerceHubController._tabSwitcher == _switchTab) {

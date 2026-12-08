@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/recipe_models.dart';
+import '../../domain/recipe_taste_profile.dart';
 import 'kitchen_checkin_sheets.dart';
 import 'meal_plan_entry_card.dart';
 import 'meal_plan_home_header.dart';
@@ -33,6 +34,9 @@ class MealPlanHomeView extends StatelessWidget {
   final ValueChanged<KitchenDailyPrompt>? onSkipPromptPlanned;
   final ValueChanged<KitchenDailyPrompt>? onOpenUnplannedPrompt;
   final ValueChanged<KitchenDailyPrompt>? onSkipUnplannedPrompt;
+  final RecipeTasteProfile tasteProfile;
+  final VoidCallback? onOpenTasteSwipe;
+  final VoidCallback? onResetTaste;
 
   const MealPlanHomeView({
     super.key,
@@ -61,6 +65,9 @@ class MealPlanHomeView extends StatelessWidget {
     this.onSkipPromptPlanned,
     this.onOpenUnplannedPrompt,
     this.onSkipUnplannedPrompt,
+    this.tasteProfile = RecipeTasteProfile.empty,
+    this.onOpenTasteSwipe,
+    this.onResetTaste,
   });
 
   void _openSetupSheet(BuildContext context) {
@@ -77,6 +84,10 @@ class MealPlanHomeView extends StatelessWidget {
       onTransferMissing: onTransferMissingToShopping,
       onShareWeek: onShareWeek,
       onClearWeek: onClearWeek,
+      likedCount: tasteProfile.likedIds.length,
+      dislikedCount: tasteProfile.dislikedIds.length,
+      onOpenTasteSwipe: onOpenTasteSwipe,
+      onResetTaste: onResetTaste,
     );
   }
 
@@ -147,8 +158,11 @@ class MealPlanHomeView extends StatelessWidget {
             if (!hasEntries) ...[
               MealPlanEmptyWeekCard(
                 isLoading: state.isLoading,
+                likedCount: tasteProfile.likedIds.length,
+                dislikedCount: tasteProfile.dislikedIds.length,
                 onGenerateSmartWeek: onGenerateSmartWeek,
                 onOpenSetup: () => _openSetupSheet(context),
+                onOpenTasteSwipe: onOpenTasteSwipe,
               ),
               const SizedBox(height: 12),
             ],

@@ -4,9 +4,12 @@ import '../../../family_profiles/domain/family_profile_engine.dart';
 import '../../../kiler/domain/kiler_models.dart';
 import '../../../kiler/presentation/widgets/quick_ingredient_add_sheet.dart';
 import '../../domain/recipe_models.dart';
+import '../../domain/recipe_taste_profile.dart';
 import 'recipe_catalog_filter_bar.dart';
 import 'recipe_filter_sheet.dart';
 import 'recipe_match_card.dart';
+import 'recipe_taste_controls.dart';
+import 'recipe_taste_swipe_deck.dart';
 
 /// Streamlined explore view with compact search, single-row active filter bar,
 /// modal multi-facet filter sheet, and clutter-free recipe match cards.
@@ -39,6 +42,11 @@ class RecipeCatalogExploreView extends StatefulWidget {
   final Future<int> Function(List<DraftPantryAddition> drafts)?
       onBatchAddPantryItems;
   final RecipeDaypart? activeDaypart;
+  final RecipeTasteProfile tasteProfile;
+  final ValueChanged<EvaluatedRecipeMatch>? onSwipeRight;
+  final ValueChanged<EvaluatedRecipeMatch>? onSwipeLeft;
+  final VoidCallback? onUndoSwipe;
+  final VoidCallback? onResetTaste;
 
   const RecipeCatalogExploreView({
     super.key,
@@ -69,6 +77,11 @@ class RecipeCatalogExploreView extends StatefulWidget {
     this.onAddRescueRecipeToPlan,
     this.onBatchAddPantryItems,
     this.activeDaypart,
+    this.tasteProfile = RecipeTasteProfile.empty,
+    this.onSwipeRight,
+    this.onSwipeLeft,
+    this.onUndoSwipe,
+    this.onResetTaste,
   });
 
   @override
@@ -78,6 +91,7 @@ class RecipeCatalogExploreView extends StatefulWidget {
 
 class _RecipeCatalogExploreViewState extends State<RecipeCatalogExploreView> {
   late final TextEditingController _searchController;
+  bool _isSwipeMode = false;
 
   @override
   void initState() {
@@ -164,73 +178,66 @@ class _RecipeCatalogExploreViewState extends State<RecipeCatalogExploreView> {
         widget.selectedCategory != null ||
         _hasRegionFilter ||
         widget.searchQuery.trim().isNotEmpty;
+    final Widget headerBlock = _ExploreTopBar(
+      view: widget,
+      searchController: _searchController,
+      isSwipeMode: _isSwipeMode,
+      onClearSearch: _clearSearch,
+      onToggleSwipeMode: () => setState(() => _isSwipeMode = !_isSwipeMode),
+      onOpenFilterSheet: _openFilterSheet,
+      onClearAll: _resetAllFilters,
+    );
+
+    if (_isSwipeMode) {
+      final deck = RecipeTasteAffinityIndex.buildDiscoverySwipeDeck(
+        matches: widget.matches,
+        profile: widget.tasteProfile,
+      );
+      return Column(
+        children: [
+          headerBlock,
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+              child: RecipeTasteSwipeDeck(
+                cards: deck,
+                likedCount: widget.tasteProfile.likedIds.length,
+                dislikedCount: widget.tasteProfile.dislikedIds.length,
+                canUndo: widget.tasteProfile.canUndo,
+                onSwipeRight: (m) => widget.onSwipeRight?.call(m),
+                onSwipeLeft: (m) => widget.onSwipeLeft?.call(m),
+                onUndo: () => widget.onUndoSwipe?.call(),
+                onTapCard: widget.onRecipeTap,
+                onResetPreferences: widget.onResetTaste,
+                onBackToList: () => setState(() => _isSwipeMode = false),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
 
     return CustomScrollView(
       physics: const BouncingScrollPhysics(),
       slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: RecipeSearchBar(
-                        controller: _searchController,
-                        hasQuery: widget.searchQuery.isNotEmpty,
-                        onChanged: widget.onSearchChanged,
-                        onClear: _clearSearch,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Tooltip(
-                      message: 'Özel Ev Tarifi Ekle',
-                      child: InkWell(
-                        onTap: widget.onOpenCustomRecipeForm,
-                        borderRadius: BorderRadius.circular(14),
-                        child: Container(
-                          padding: const EdgeInsets.all(11),
-                          decoration: BoxDecoration(
-                            color: context.pastelSageTint,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Icon(
-                            Icons.post_add_rounded,
-                            size: 20,
-                            color: context.accentPrimary,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                SingleRowSmartFilterBar(
-                  selectedFilter: widget.selectedFilter,
-                  selectedRegion: widget.selectedRegion,
-                  selectedCategory: widget.selectedCategory,
-                  readyNowCount: widget.readyNowCount,
-                  wasteSaverCount: widget.wasteSaverCount,
-                  activeProfile: widget.activeProfile,
-                  onOpenFilterSheet: _openFilterSheet,
-                  onFilterChanged: widget.onFilterChanged,
-                  onRegionChanged: widget.onRegionChanged,
-                  onCategoryChanged: widget.onCategoryChanged,
-                  onClearAll: _resetAllFilters,
-                ),
-              ],
+        SliverToBoxAdapter(child: headerBlock),
+        if (widget.searchQuery.trim().isEmpty && widget.onSwipeRight != null)
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+              child: RecipeTasteStatusBanner(
+                likedCount: widget.tasteProfile.likedIds.length,
+                dislikedCount: widget.tasteProfile.dislikedIds.length,
+                onOpenSwipe: () => setState(() => _isSwipeMode = true),
+                onReset: widget.onResetTaste,
+              ),
             ),
           ),
-        ),
         if (widget.isLoading && widget.matches.isEmpty)
           const SliverFillRemaining(
             hasScrollBody: false,
             child: Center(
-              child: CircularProgressIndicator(
-                color: AppColors.primaryEmerald,
-              ),
+              child: CircularProgressIndicator(color: AppColors.primaryEmerald),
             ),
           )
         else if (widget.matches.isEmpty)
@@ -255,6 +262,7 @@ class _RecipeCatalogExploreViewState extends State<RecipeCatalogExploreView> {
                 return RecipeMatchCard(
                   key: ValueKey(match.recipe.id),
                   match: match,
+                  tasteVote: widget.tasteProfile.voteFor(match.recipe.id),
                   onTap: () => widget.onRecipeTap(match),
                   onToggleFavorite: () => widget.onToggleFavorite(match),
                   onQuickAddToPlan: () => widget.onQuickAddToPlan(match),
@@ -264,29 +272,132 @@ class _RecipeCatalogExploreViewState extends State<RecipeCatalogExploreView> {
           ),
         if (widget.matches.isNotEmpty &&
             (widget.cloudHasMore || widget.isCloudLoading))
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
-              child: widget.isCloudLoading
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(vertical: 12),
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.2,
-                          color: AppColors.primaryEmerald,
-                        ),
-                      ),
-                    )
-                  : OutlinedButton.icon(
-                      onPressed: widget.onLoadMoreCloud,
-                      icon: const Icon(Icons.cloud_download_outlined, size: 18),
-                      label: const Text(
-                        'Daha Fazla Bulut Tarifi Yükle (23.933+)',
-                      ),
-                    ),
-            ),
+          _CloudMoreSliver(
+            isCloudLoading: widget.isCloudLoading,
+            onLoadMoreCloud: widget.onLoadMoreCloud,
           ),
       ],
+    );
+  }
+}
+
+class _ExploreTopBar extends StatelessWidget {
+  final RecipeCatalogExploreView view;
+  final TextEditingController searchController;
+  final bool isSwipeMode;
+  final VoidCallback onClearSearch;
+  final VoidCallback onToggleSwipeMode;
+  final VoidCallback onOpenFilterSheet;
+  final VoidCallback onClearAll;
+
+  const _ExploreTopBar({
+    required this.view,
+    required this.searchController,
+    required this.isSwipeMode,
+    required this.onClearSearch,
+    required this.onToggleSwipeMode,
+    required this.onOpenFilterSheet,
+    required this.onClearAll,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: RecipeSearchBar(
+                  controller: searchController,
+                  hasQuery: view.searchQuery.isNotEmpty,
+                  onChanged: view.onSearchChanged,
+                  onClear: onClearSearch,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: isSwipeMode ? 'Liste Görünümü' : 'Kaydırarak Seç',
+                child: InkWell(
+                  onTap: onToggleSwipeMode,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: isSwipeMode ? context.accentPrimary : context.pastelSageTint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(
+                      isSwipeMode ? Icons.view_list_rounded : Icons.swipe_rounded,
+                      size: 20,
+                      color: isSwipeMode ? context.onAccentPrimary : context.accentPrimary,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: 'Özel Ev Tarifi Ekle',
+                child: InkWell(
+                  onTap: view.onOpenCustomRecipeForm,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.all(11),
+                    decoration: BoxDecoration(
+                      color: context.pastelSageTint,
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Icon(Icons.post_add_rounded, size: 20, color: context.accentPrimary),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          SingleRowSmartFilterBar(
+            selectedFilter: view.selectedFilter,
+            selectedRegion: view.selectedRegion,
+            selectedCategory: view.selectedCategory,
+            readyNowCount: view.readyNowCount,
+            wasteSaverCount: view.wasteSaverCount,
+            activeProfile: view.activeProfile,
+            onOpenFilterSheet: onOpenFilterSheet,
+            onFilterChanged: view.onFilterChanged,
+            onRegionChanged: view.onRegionChanged,
+            onCategoryChanged: view.onCategoryChanged,
+            onClearAll: onClearAll,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CloudMoreSliver extends StatelessWidget {
+  final bool isCloudLoading;
+  final VoidCallback? onLoadMoreCloud;
+  const _CloudMoreSliver({required this.isCloudLoading, required this.onLoadMoreCloud});
+
+  @override
+  Widget build(BuildContext context) {
+    return SliverToBoxAdapter(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 28),
+        child: isCloudLoading
+            ? const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 12),
+                  child: CircularProgressIndicator(strokeWidth: 2.2, color: AppColors.primaryEmerald),
+                ),
+              )
+            : OutlinedButton.icon(
+                onPressed: onLoadMoreCloud,
+                icon: const Icon(Icons.cloud_download_outlined, size: 18),
+                label: const Text('Daha Fazla Bulut Tarifi Yükle (23.933+)'),
+              ),
+      ),
     );
   }
 }

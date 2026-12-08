@@ -419,7 +419,7 @@ const List<KilerRecipe> kilerceBreakfastAndSoupRecipes = [
     isLowSodium: true,
     cleanLabelBadges: ['Vegan', 'Glütensiz', 'Yüksek Lif'],
     mealSlots: [MealSlot.soupStarter],
-    chefTip: 'Un yerine mercimeğin kendi nişastasıyla kıvam almasını sağlayarak çorbayı %100 glutensiz tutabilirsiniz.',
+    chefTip: 'Un yerine mercimeğin kendi nişastasıyla kıvam almasını sağlayarak çorbayı %100 glütensiz tutabilirsiniz.',
     sourceReference: 'TÜBER Standart Çorba Porsiyonu (300 g)',
   ),
   KilerRecipe(

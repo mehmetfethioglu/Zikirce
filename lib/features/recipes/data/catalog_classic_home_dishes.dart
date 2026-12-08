@@ -173,7 +173,7 @@ const List<KilerRecipe> kilerceClassicHomeRecipes = [
     steps: [
       'İnce yemeklik doğranmış soğanları zeytinyağında yumuşayana dek 7 dk kavurun, pirinci ekleyip 3 dk çevirin ve ince yeşilliklerle dinlendirin.',
       'Tuzu alınmış asma yapraklarının parlak yüzü alta gelecek şekilde iç harç koyup kalem gibi ince sarın.',
-      'Tencereye dizip üzerini limon dilimleri ve sıcak suyla geçmeyecek kadar kapatın; kısık ateşte 40 dk pişirin.',
+      'Tencereye dizip üzerine limon dilimleri yerleştirin, üzerini geçmeyecek kadar sıcak su ekleyip kısık ateşte 40 dk pişirin.',
     ],
     containsGluten: false,
     containsLactose: false,
@@ -494,7 +494,7 @@ const List<KilerRecipe> kilerceClassicHomeRecipes = [
     ],
     steps: [
       'Halka doğranmış patatesleri az zeytinyağı ve karabiberle harmanlayıp 200 derece fırında 12 dk ön pişirme yapın.',
-      'Tavada soğan, doğranmış biber, kıyma ve domatesi suyunu hafife çekene dek 8 dk soteleyin.',
+      'Tavada soğan, doğranmış biber, kıyma ve domatesi suyunu hafifçe çekene dek 8 dk soteleyin.',
       'Fırın kabına patates-kıyma-patates katmanlarını dizip yarım bardak sıcak salçalı su gezdirin ve 20 dk fırınlayın.',
     ],
     containsGluten: false,
@@ -722,7 +722,7 @@ const List<KilerRecipe> kilerceClassicHomeRecipes = [
       RecipeIngredient(tag: 'ceviz', name: 'Dövülmüş Ceviz/Fındık', amount: 30, unit: 'gr', isOptional: true),
     ],
     steps: [
-      'Yıkanmış pirinci az su ile açılıp suyunu çekene dek 10 dk haşlayın, sütü ekleyip kısık ateşte 15 dk kıvam aldırın.',
+      'Yıkanmış pirinci az su ile pirinçler açılıp suyunu çekene dek 10 dk haşlayın, sütü ekleyip kısık ateşte 15 dk kıvam aldırın.',
       'Ilıştırılmış yumurta sarısını karıştırıp güveç kaplarına bölüştürün ve tepsiye yarısına kadar soğuk su koyun.',
       '210 derece üst ızgara ayarında üzeri kızarana dek 10 dk fırınlayın; ılıklaştığında bal ve cevizle servis edin.',
     ],

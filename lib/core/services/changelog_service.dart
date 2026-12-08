@@ -48,11 +48,28 @@ class ChangelogRelease {
 
 class ChangelogService {
   static const String _prefKeyLastSeenVersionCode = 'Changelog_LastSeenVersionCode';
-  static const int currentVersionCode = 29;
-  static const String currentVersionName = '3.4.0';
+  static const int currentVersionCode = 30;
+  static const String currentVersionName = '3.5.0';
 
   /// Sürüm geçmişi (En yeni sürüm en başta yer alır)
   static const List<ChangelogRelease> releases = [
+    ChangelogRelease(
+      versionCode: 30, versionName: '3.5.0', releaseDateTr: 'Aralık 2026', releaseDateEn: 'December 2026',
+      items: [
+        ChangelogItem(
+          type: ChangelogType.newFeature, icon: Icons.swipe_rounded,
+          titleTr: 'Kaydırarak Damak Tadı Seçimi & Akıllı Liste', titleEn: 'Swipe Taste Preferences & Smarter Weekly Plans',
+          descTr: 'Tarifleri sağa/sola kaydırarak beğenip eleyin; öneriler ve akıllı haftalık listeniz tercihlerinize göre şekillensin.',
+          descEn: 'Swipe recipes right or left to teach Kilerce your taste; recommendations and smart weekly meal plans adapt automatically.',
+        ),
+        ChangelogItem(
+          type: ChangelogType.improvement, icon: Icons.auto_awesome_rounded,
+          titleTr: 'Gelişmiş Mutfak Bildirimleri & Performans', titleEn: 'Smarter Kitchen Reminders & Performance',
+          descTr: 'Sabah menüsü ve SKT uyarıları iyileştirildi; modüler mutfak motoru ile daha hızlı akış sağlandı.',
+          descEn: 'Improved morning menu and expiry reminders with a faster, modular recipe & meal-plan engine.',
+        ),
+      ],
+    ),
     ChangelogRelease(
       versionCode: 29,
       versionName: '3.4.0',

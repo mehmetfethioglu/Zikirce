@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/recipe_models.dart';
+import 'recipe_taste_controls.dart';
 
 /// Modal bottom sheet holding weekly planner settings and secondary actions
 /// (progressive disclosure) so the home meal feed remains uncluttered.
@@ -16,6 +17,10 @@ class MealPlanSetupSheet extends StatefulWidget {
   final VoidCallback onTransferMissing;
   final VoidCallback onShareWeek;
   final VoidCallback onClearWeek;
+  final int likedCount;
+  final int dislikedCount;
+  final VoidCallback? onOpenTasteSwipe;
+  final VoidCallback? onResetTaste;
 
   const MealPlanSetupSheet({
     super.key,
@@ -30,6 +35,10 @@ class MealPlanSetupSheet extends StatefulWidget {
     required this.onTransferMissing,
     required this.onShareWeek,
     required this.onClearWeek,
+    this.likedCount = 0,
+    this.dislikedCount = 0,
+    this.onOpenTasteSwipe,
+    this.onResetTaste,
   });
 
   static Future<void> show(
@@ -45,6 +54,10 @@ class MealPlanSetupSheet extends StatefulWidget {
     required VoidCallback onTransferMissing,
     required VoidCallback onShareWeek,
     required VoidCallback onClearWeek,
+    int likedCount = 0,
+    int dislikedCount = 0,
+    VoidCallback? onOpenTasteSwipe,
+    VoidCallback? onResetTaste,
   }) {
     return showModalBottomSheet<void>(
       context: context,
@@ -62,6 +75,10 @@ class MealPlanSetupSheet extends StatefulWidget {
         onTransferMissing: onTransferMissing,
         onShareWeek: onShareWeek,
         onClearWeek: onClearWeek,
+        likedCount: likedCount,
+        dislikedCount: dislikedCount,
+        onOpenTasteSwipe: onOpenTasteSwipe,
+        onResetTaste: onResetTaste,
       ),
     );
   }
@@ -240,29 +257,33 @@ class _MealPlanSetupSheetState extends State<MealPlanSetupSheet> {
                 _preset.description,
                 style: TextStyle(color: context.textSecondaryColor, fontSize: 12),
               ),
-              const SizedBox(height: 16),
+              if (widget.onOpenTasteSwipe != null) ...[
+                const SizedBox(height: 12),
+                RecipeTasteStatusBanner(
+                  likedCount: widget.likedCount,
+                  dislikedCount: widget.dislikedCount,
+                  onOpenSwipe: () {
+                    Navigator.pop(context);
+                    widget.onOpenTasteSwipe!();
+                  },
+                  onReset: widget.onResetTaste,
+                ),
+              ],
+              const SizedBox(height: 14),
               SizedBox(
                 width: double.infinity,
                 height: 46,
                 child: ElevatedButton(
                   onPressed: widget.isLoading
                       ? null
-                      : () {
-                          Navigator.pop(context);
-                          widget.onGenerateSmartWeek();
-                        },
+                      : () { Navigator.pop(context); widget.onGenerateSmartWeek(); },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: context.accentPrimary,
                     foregroundColor: context.onAccentPrimary,
                     elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  child: const Text(
-                    'Akıllı Haftalık Liste Oluştur',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-                  ),
+                  child: const Text('Akıllı Haftalık Liste Oluştur', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
                 ),
               ),
               if (widget.hasEntries) ...[

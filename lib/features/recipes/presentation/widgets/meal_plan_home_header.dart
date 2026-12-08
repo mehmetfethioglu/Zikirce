@@ -191,18 +191,25 @@ class MealPlanSevenDayStrip extends StatelessWidget {
 /// Clean CTA card shown when the selected week has no planned meals yet.
 class MealPlanEmptyWeekCard extends StatelessWidget {
   final bool isLoading;
+  final int likedCount;
+  final int dislikedCount;
   final VoidCallback onGenerateSmartWeek;
   final VoidCallback onOpenSetup;
+  final VoidCallback? onOpenTasteSwipe;
 
   const MealPlanEmptyWeekCard({
     super.key,
     required this.isLoading,
+    this.likedCount = 0,
+    this.dislikedCount = 0,
     required this.onGenerateSmartWeek,
     required this.onOpenSetup,
+    this.onOpenTasteSwipe,
   });
 
   @override
   Widget build(BuildContext context) {
+    final bool hasVotes = (likedCount + dislikedCount) > 0;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BioMinimalUi.cardDecoration(context, radius: 18),
@@ -211,19 +218,12 @@ class MealPlanEmptyWeekCard extends StatelessWidget {
         children: [
           Text(
             'Haftalık yemek listen henüz boş',
-            style: TextStyle(
-              color: context.textPrimaryColor,
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-            ),
+            style: TextStyle(color: context.textPrimaryColor, fontSize: 15.5, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 4),
           Text(
-            'Kilerindeki ürünlere göre 7 günlük sade bir plan oluştur.',
-            style: TextStyle(
-              color: context.textSecondaryColor,
-              fontSize: 12.5,
-            ),
+            'Kilerindeki ürünlere ve damak tadına göre 7 günlük sade bir plan oluştur.',
+            style: TextStyle(color: context.textSecondaryColor, fontSize: 12.5),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -235,9 +235,7 @@ class MealPlanEmptyWeekCard extends StatelessWidget {
                 backgroundColor: context.accentPrimary,
                 foregroundColor: context.onAccentPrimary,
                 elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(13),
-                ),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
               ),
               child: const Text(
                 'Akıllı Haftalık Liste Oluştur',
@@ -245,17 +243,36 @@ class MealPlanEmptyWeekCard extends StatelessWidget {
               ),
             ),
           ),
+          if (onOpenTasteSwipe != null) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              height: 42,
+              child: OutlinedButton.icon(
+                onPressed: isLoading ? null : onOpenTasteSwipe,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: context.pastelSageTint,
+                  foregroundColor: context.accentPrimary,
+                  side: BorderSide.none,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(13)),
+                ),
+                icon: const Icon(Icons.swipe_rounded, size: 17),
+                label: Text(
+                  hasVotes
+                      ? 'Tercihleri Güncelle · 💚 $likedCount · 👎 $dislikedCount'
+                      : 'Kaydırarak Seç & Planla',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
           const SizedBox(height: 6),
           Center(
             child: TextButton(
               onPressed: onOpenSetup,
               child: Text(
                 'Kişi sayısı ve plan stilini seç',
-                style: TextStyle(
-                  color: context.accentPrimary,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
+                style: TextStyle(color: context.accentPrimary, fontSize: 12, fontWeight: FontWeight.w700),
               ),
             ),
           ),

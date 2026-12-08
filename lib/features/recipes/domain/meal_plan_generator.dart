@@ -1,6 +1,7 @@
 import '../../family_profiles/domain/family_profile_engine.dart';
 import '../../kiler/domain/kiler_models.dart';
 import 'recipe_recommendation_engine.dart';
+import 'recipe_taste_profile.dart';
 
 typedef PresetScoreStrategy = double Function(
   EvaluatedRecipeMatch match,
@@ -64,11 +65,7 @@ class MealPlanGenerator {
           (match.matchRatio * 40.0) +
           (match.combinedHealthScore * 0.35);
     },
-    MealPlanPreset.regionalAnatolianTour: (
-      match,
-      dayIndex,
-      previousMainCategory,
-    ) {
+    MealPlanPreset.regionalAnatolianTour: (match, dayIndex, previousMainCategory) {
       final String targetRegionId = TurkishRegionRegistry
           .sevenRegions[dayIndex % TurkishRegionRegistry.sevenRegions.length]
           .id;
@@ -98,6 +95,7 @@ class MealPlanGenerator {
     List<MealSlot> slots = defaultSlots,
     String? preferredRegionId,
     int? addedAtMs,
+    RecipeTasteProfile tasteProfile = RecipeTasteProfile.empty,
   }) {
     final DateTime monday = MealDateUtils.startOfWeekMonday(
       MealDateUtils.fromIsoDate(weekMondayIso),
@@ -111,17 +109,20 @@ class MealPlanGenerator {
         ? preferredRegionId
         : null;
 
-    final List<EvaluatedRecipeMatch> allEvaluated =
-        RecipeRecommendationEngine.evaluateAll(
+    final allEvaluated = RecipeRecommendationEngine.evaluateAll(
       pantryItems: pantryItems,
       activeProfile: activeProfile,
       customRecipes: customRecipes,
       favoriteIds: favoriteIds,
+      tasteProfile: tasteProfile,
     );
     if (allEvaluated.isEmpty) return const [];
 
-    final PresetScoreStrategy strategy = _presetStrategies[preset] ??
-        _presetStrategies[MealPlanPreset.zeroWasteSmart]!;
+    final tasteIndex = tasteProfile.hasPreferences
+        ? RecipeTasteAffinityIndex.build(tasteProfile, allEvaluated.map((m) => m.recipe))
+        : null;
+    final PresetScoreStrategy strategy =
+        _presetStrategies[preset] ?? _presetStrategies[MealPlanPreset.zeroWasteSmart]!;
 
     final Map<String, int> weeklyUsageCount = {};
     final Map<MealSlot, String> lastSlotRecipeId = {};
@@ -139,21 +140,20 @@ class MealPlanGenerator {
         final List<EvaluatedRecipeMatch> pool =
             slotCandidates.isNotEmpty ? slotCandidates : allEvaluated;
 
-        final List<EvaluatedRecipeMatch> safePool =
-            pool.where((m) => m.isProfileSafe).toList();
-        final List<EvaluatedRecipeMatch> eligible =
-            safePool.isNotEmpty ? safePool : pool;
+        final safePool = pool.where((m) => m.isProfileSafe).toList();
+        final baseEligible = safePool.isNotEmpty ? safePool : pool;
+        final eligible = tasteIndex != null ? tasteIndex.filterPlanPool(baseEligible) : baseEligible;
 
         final EvaluatedRecipeMatch? chosen = _pickBestCandidate(
           candidates: eligible,
           strategy: strategy,
           dayIndex: dayIdx,
-          previousMainCategory:
-              slot == MealSlot.mainCourse ? previousMainCategory : null,
+          previousMainCategory: slot == MealSlot.mainCourse ? previousMainCategory : null,
           weeklyUsageCount: weeklyUsageCount,
           lastUsedForSlot: lastSlotRecipeId[slot],
           usedOnSameDay: usedOnSameDay,
           preferredRegionId: activePreferredRegion,
+          tasteIndex: tasteIndex,
         );
 
         if (chosen == null) continue;
@@ -191,6 +191,7 @@ class MealPlanGenerator {
     required String? lastUsedForSlot,
     required Set<String> usedOnSameDay,
     String? preferredRegionId,
+    RecipeTasteAffinityIndex? tasteIndex,
   }) {
     EvaluatedRecipeMatch? best;
     double bestScore = double.negativeInfinity;
@@ -199,9 +200,11 @@ class MealPlanGenerator {
       final String id = match.recipe.id;
       double score = strategy(match, dayIndex, previousMainCategory);
 
-      if (preferredRegionId != null &&
-          match.recipe.regionId == preferredRegionId) {
+      if (preferredRegionId != null && match.recipe.regionId == preferredRegionId) {
         score += 105.0;
+      }
+      if (tasteIndex != null) {
+        score += tasteIndex.planScoreAdjustment(match.recipe);
       }
       if (match.isFavorite) {
         score += 12.0;

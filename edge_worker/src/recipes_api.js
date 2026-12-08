@@ -333,7 +333,7 @@ export async function handleRecipesSearch(request, env, corsHeaders, ctx) {
   if (rawRows) {
     cacheStatus = 'HIT-MEM';
   } else {
-    kvCacheKey = `srch_v1:${await sha256HexShort(cacheKey)}`;
+    kvCacheKey = `srch_v2:${await sha256HexShort(cacheKey)}`;
     const kvCached = await readKvJsonCache(env, kvCacheKey);
     if (Array.isArray(kvCached)) {
       rawRows = kvCached;
@@ -565,7 +565,7 @@ export async function handlePantryMatch(request, env, corsHeaders, rawBody, ctx)
   if (rawRows) {
     cacheStatus = 'HIT-MEM';
   } else {
-    kvCacheKey = `pm_v1:${await sha256HexShort(cacheKey)}`;
+    kvCacheKey = `pm_v2:${await sha256HexShort(cacheKey)}`;
     const kvCached = await readKvJsonCache(env, kvCacheKey);
     if (Array.isArray(kvCached)) {
       rawRows = kvCached;
@@ -687,7 +687,7 @@ export async function handleRecipeDetail(request, env, corsHeaders, recipeId, ct
   const nowMs = Date.now();
   let row = getMemCache(_memDetailCache, cleanId, nowMs);
   if (!row) {
-    const kvDetailKey = `dtl_v1:${cleanId}`;
+    const kvDetailKey = `dtl_v2:${cleanId}`;
     const kvCached = await readKvJsonCache(env, kvDetailKey);
     if (kvCached && typeof kvCached === 'object' && kvCached.id === cleanId) {
       row = kvCached;

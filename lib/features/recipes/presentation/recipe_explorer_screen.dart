@@ -4,6 +4,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../kiler/domain/kiler_service.dart';
 import '../domain/meal_module_notifier.dart';
 import '../domain/recipe_recommendation_engine.dart';
+import '../domain/recipe_taste_notifier.dart';
 import 'kitchen_prompt_actions.dart';
 import 'widgets/custom_recipe_form_sheet.dart';
 import 'widgets/recipe_catalog_explore_view.dart';
@@ -155,7 +156,9 @@ class _ExploreTabBody extends ConsumerWidget {
     final wasteRescueMatches = ref.watch(
       mealModuleNotifierProvider.select((s) => s.wasteRescueMatches),
     );
+    final tasteProfile = ref.watch(recipeTasteNotifierProvider);
     final notifier = ref.read(mealModuleNotifierProvider.notifier);
+    final tasteNotifier = ref.read(recipeTasteNotifierProvider.notifier);
 
     return ValueListenableBuilder<KilerState>(
       valueListenable: KilerService.instance,
@@ -186,6 +189,11 @@ class _ExploreTabBody extends ConsumerWidget {
           searchQuery: searchQuery,
           activeProfile: activeProfile,
           activeDaypart: notifier.currentDaypart,
+          tasteProfile: tasteProfile,
+          onSwipeRight: (m) => tasteNotifier.swipeRight(m.recipe.id),
+          onSwipeLeft: (m) => tasteNotifier.swipeLeft(m.recipe.id),
+          onUndoSwipe: tasteNotifier.undoLastSwipe,
+          onResetTaste: tasteNotifier.resetAllPreferences,
           pantryItemCount: kilerState.pantryItems.length,
           readyNowCount: readyNowCount,
           wasteSaverCount: wasteSaverCount,

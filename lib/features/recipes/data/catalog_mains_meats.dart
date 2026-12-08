@@ -747,7 +747,7 @@ const List<KilerRecipe> kilerceMainsAndMeatsRecipes = [
   ),
   KilerRecipe(
     id: 'karabugday_sebze_pilavi',
-    title: 'Glutensiz Sebzeli Karabuğday (Greçka) Pilavı',
+    title: 'Glütensiz Sebzeli Karabuğday (Greçka) Pilavı',
     subtitle: 'Düşük glisemik indeksli, lif ve magnezyum zengini temiz karbonhidrat tabağı',
     emoji: '🌾',
     category: RecipeCategoryRegistry.legumesGrains,
@@ -794,7 +794,7 @@ const List<KilerRecipe> kilerceMainsAndMeatsRecipes = [
   KilerRecipe(
     id: 'cevizli_peynirli_eriste',
     title: 'Cevizli & Peynirli Ev Yapımı Erişte',
-    subtitle: 'Kavak tereyağında kavrulmuş ceviz ve tulum/beyaz peynirli Anadolu klasiği',
+    subtitle: 'Köy tereyağında kavrulmuş ceviz ve tulum/beyaz peynirli Anadolu klasiği',
     emoji: '🍝',
     category: RecipeCategoryRegistry.legumesGrains,
     regionId: TurkishRegionRegistry.karadeniz,

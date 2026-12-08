@@ -154,16 +154,24 @@ object KilerceNotificationHelper {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val ids = (prefs.getStringSet(KEY_IDS, emptySet()) ?: emptySet()).toList()
         val now = System.currentTimeMillis()
+        val missedWindowMs = 3L * 60L * 60L * 1000L
         for (idStr in ids) {
             val id = idStr.toIntOrNull() ?: continue
             val triggerAt = prefs.getLong("at_$id", 0L)
-            if (triggerAt <= now) {
+            val channelId = prefs.getString("ch_$id", CHANNEL_MENU) ?: CHANNEL_MENU
+            val title = prefs.getString("title_$id", null)
+            val body = prefs.getString("body_$id", null)
+            if (triggerAt <= 0L || title == null || body == null) {
                 removeFromPrefs(context, id)
                 continue
             }
-            val channelId = prefs.getString("ch_$id", CHANNEL_MENU) ?: CHANNEL_MENU
-            val title = prefs.getString("title_$id", null) ?: continue
-            val body = prefs.getString("body_$id", null) ?: continue
+            if (triggerAt <= now) {
+                if (now - triggerAt <= missedWindowMs) {
+                    showNotification(context, id, channelId, title, body)
+                }
+                removeFromPrefs(context, id)
+                continue
+            }
             setAlarm(context, id, channelId, title, body, triggerAt)
         }
     }
@@ -192,6 +200,20 @@ object KilerceNotificationHelper {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as? AlarmManager
             ?: return false
         val pendingIntent = buildBroadcastPendingIntent(context, id, channelId, title, body)
+        val canExact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            alarmManager.canScheduleExactAlarms()
+        if (canExact) {
+            try {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    triggerAtMillis,
+                    pendingIntent
+                )
+                return true
+            } catch (_: SecurityException) {
+                // Fall back to inexact Doze-friendly alarm if exact permission was revoked.
+            }
+        }
         alarmManager.setAndAllowWhileIdle(
             AlarmManager.RTC_WAKEUP,
             triggerAtMillis,
@@ -236,7 +258,11 @@ class KilerceReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val action = intent?.action ?: return
         when (action) {
-            Intent.ACTION_BOOT_COMPLETED -> {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED,
+            "android.intent.action.QUICKBOOT_POWERON" -> {
                 KilerceNotificationHelper.rescheduleAllFromPrefs(context)
             }
             KilerceNotificationHelper.ACTION_SHOW_REMINDER -> {

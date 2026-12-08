@@ -128,7 +128,7 @@ const List<KilerRecipe> kilerceVegSaladsSnacksRecipes = [
       RecipeIngredient(tag: 'tuz', name: 'Tuz & Karabiber', amount: 1, unit: 'Çay Kaşığı', isPantryStaple: true),
     ],
     steps: [
-      'Küp doğranmış patlıcan ve biberleri az zeytinyağıyla harmanlayıp 200 derece fırında 16 dk közleyin.',
+      'Küp doğranmış patlıcan, biber ve dilerseniz kabağı az zeytinyağıyla harmanlayıp 200 derece fırında 16 dk közleyin.',
       'Ayrı bir tavada sarımsak ve rendelenmiş domatesleri 8 dk pişirerek yoğun bir sos hazırlayın.',
       'Fırınlanmış sebzeleri sıcak domates sosuyla buluşturup 2 dk dinlendirdikten sonra servis edin.',
     ],

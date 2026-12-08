@@ -6,9 +6,11 @@ import '../../kiler/domain/kiler_models.dart';
 import '../../kiler/domain/kiler_service.dart';
 import '../domain/meal_module_notifier.dart';
 import '../domain/recipe_recommendation_engine.dart';
+import '../domain/recipe_taste_notifier.dart';
 import 'kitchen_prompt_actions.dart';
 import 'widgets/meal_plan_home_view.dart';
 import 'widgets/meal_slot_picker_sheet.dart';
+import 'widgets/smart_weekly_swipe_sheet.dart';
 
 /// Home tab screen displaying the Mealbird-inspired Yemek Listem.
 class MealPlanHomeScreen extends ConsumerWidget {
@@ -18,6 +20,8 @@ class MealPlanHomeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(mealModuleNotifierProvider);
     final notifier = ref.read(mealModuleNotifierProvider.notifier);
+    final tasteProfile = ref.watch(recipeTasteNotifierProvider);
+    final tasteNotifier = ref.read(recipeTasteNotifierProvider.notifier);
 
     return ValueListenableBuilder<KilerState>(
       valueListenable: KilerService.instance,
@@ -53,15 +57,16 @@ class MealPlanHomeScreen extends ConsumerWidget {
                 onGenerateSmartWeek: () async {
                   await notifier.generateWeeklyPlan();
                   if (!context.mounted) return;
+                  final msg = tasteProfile.hasPreferences
+                      ? '⚡ Haftalık listeniz damak tadınız, kiler ve aile profiline göre oluşturuldu!'
+                      : '⚡ Haftalık yemek listeniz kiler ve aile profiline göre oluşturuldu!';
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        '⚡ Haftalık yemek listeniz kiler ve aile profiline göre oluşturuldu!',
-                      ),
-                      backgroundColor: AppColors.primaryEmerald,
-                    ),
+                    SnackBar(content: Text(msg), backgroundColor: AppColors.primaryEmerald),
                   );
                 },
+                tasteProfile: tasteProfile,
+                onOpenTasteSwipe: () => _openWeeklyTasteSwipe(context, notifier),
+                onResetTaste: tasteNotifier.resetAllPreferences,
                 onTransferMissingToShopping: () => _transferGapsToShopping(
                   context: context,
                   gaps: state.weeklyShoppingGaps,
@@ -187,6 +192,22 @@ class MealPlanHomeScreen extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+
+  static Future<void> _openWeeklyTasteSwipe(
+    BuildContext context,
+    MealModuleNotifier notifier,
+  ) async {
+    final bool? shouldGenerate = await SmartWeeklySwipeSheet.show(context);
+    if (shouldGenerate != true || !context.mounted) return;
+    await notifier.generateWeeklyPlan();
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('✨ Haftalık listeniz damak tadınıza göre güncellendi!'),
+        backgroundColor: AppColors.primaryEmerald,
+      ),
     );
   }
 

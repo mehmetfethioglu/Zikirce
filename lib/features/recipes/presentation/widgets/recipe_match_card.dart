@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../domain/recipe_models.dart';
+import '../../domain/recipe_taste_profile.dart';
 import 'recipe_visual_header.dart';
 
 /// Editorial full-bleed recipe card keeping dish imagery and title front and center
@@ -11,6 +12,7 @@ class RecipeMatchCard extends StatelessWidget {
   final VoidCallback? onToggleFavorite;
   final VoidCallback? onQuickAddToPlan;
   final bool? isFavorite;
+  final RecipeTasteVote? tasteVote;
 
   const RecipeMatchCard({
     super.key,
@@ -19,6 +21,7 @@ class RecipeMatchCard extends StatelessWidget {
     this.onToggleFavorite,
     this.onQuickAddToPlan,
     this.isFavorite,
+    this.tasteVote,
   });
 
   static const Map<String, IconData> _categoryIcons = {
@@ -123,64 +126,66 @@ class RecipeMatchCard extends StatelessWidget {
               left: 12,
               right: 12,
               child: Row(
-                children: [
-                  _GlassCircleBadge(
-                    tooltip: recipe.category,
-                    child: Icon(categoryIcon, color: Colors.white, size: 16),
-                  ),
-                  const SizedBox(width: 6),
-                  _PantryStatusDot(match: match),
-                  const Spacer(),
-                  _ScoreNumberPill(score: match.combinedHealthScore),
-                  if (onToggleFavorite != null) ...[
+                  children: [
+                    _GlassCircleBadge(tooltip: recipe.category, child: Icon(categoryIcon, color: Colors.white, size: 16)),
                     const SizedBox(width: 6),
-                    _GlassCircleButton(
-                      tooltip: effectiveFavorite
-                          ? 'Favoriden Çıkar'
-                          : 'Favorilere Ekle',
-                      onTap: onToggleFavorite!,
-                      child: Icon(
-                        effectiveFavorite
-                            ? Icons.favorite_rounded
-                            : Icons.favorite_border_rounded,
-                        size: 17,
-                        color: effectiveFavorite
-                            ? AppColors.dangerRed
-                            : Colors.white,
-                      ),
-                    ),
-                  ] else if (effectiveFavorite) ...[
-                    const SizedBox(width: 6),
-                    const _GlassCircleBadge(
-                      tooltip: 'Favori',
-                      child: Icon(
-                        Icons.favorite_rounded,
-                        size: 16,
-                        color: AppColors.dangerRed,
-                      ),
-                    ),
-                  ],
-                  if (onQuickAddToPlan != null) ...[
-                    const SizedBox(width: 6),
-                    Semantics(
-                      button: true,
-                      label: 'Takvime Ekle',
-                      child: _GlassCircleButton(
-                        tooltip: 'Takvime Ekle',
-                        onTap: onQuickAddToPlan!,
-                        child: const Icon(
-                          Icons.add_rounded,
-                          size: 19,
-                          color: Colors.white,
+                    _PantryStatusDot(match: match),
+                    if (tasteVote != null) ...[const SizedBox(width: 6), _TasteVoteBadge(vote: tasteVote!)],
+                    const Spacer(),
+                    _ScoreNumberPill(score: match.combinedHealthScore),
+                    if (onToggleFavorite != null) ...[
+                      const SizedBox(width: 6),
+                      _GlassCircleButton(
+                        tooltip: effectiveFavorite ? 'Favoriden Çıkar' : 'Favorilere Ekle',
+                        onTap: onToggleFavorite!,
+                        child: Icon(
+                          effectiveFavorite ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                          size: 17,
+                          color: effectiveFavorite ? AppColors.dangerRed : Colors.white,
                         ),
                       ),
-                    ),
+                    ] else if (effectiveFavorite) ...[
+                      const SizedBox(width: 6),
+                      const _GlassCircleBadge(
+                        tooltip: 'Favori',
+                        child: Icon(Icons.favorite_rounded, size: 16, color: AppColors.dangerRed),
+                      ),
+                    ],
+                    if (onQuickAddToPlan != null) ...[
+                      const SizedBox(width: 6),
+                      Semantics(
+                        button: true,
+                        label: 'Takvime Ekle',
+                        child: _GlassCircleButton(
+                          tooltip: 'Takvime Ekle',
+                          onTap: onQuickAddToPlan!,
+                          child: const Icon(Icons.add_rounded, size: 19, color: Colors.white),
+                        ),
+                      ),
+                    ],
                   ],
-                ],
-              ),
+                ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _TasteVoteBadge extends StatelessWidget {
+  final RecipeTasteVote vote;
+  const _TasteVoteBadge({required this.vote});
+
+  @override
+  Widget build(BuildContext context) {
+    final isLiked = vote == RecipeTasteVote.liked;
+    return _GlassCircleBadge(
+      tooltip: isLiked ? 'Sevilen tarif' : 'Sevilmeyen tarif',
+      child: Icon(
+        isLiked ? Icons.thumb_up_rounded : Icons.thumb_down_rounded,
+        size: 14,
+        color: isLiked ? AppColors.primaryEmerald : AppColors.dangerRed,
       ),
     );
   }

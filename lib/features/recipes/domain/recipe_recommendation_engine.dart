@@ -2,6 +2,7 @@ import '../../family_profiles/domain/family_profile_engine.dart';
 import '../../kiler/domain/kiler_models.dart';
 import '../data/kilerce_recipe_catalog.dart';
 import 'recipe_models.dart';
+import 'recipe_taste_profile.dart';
 
 export 'recipe_models.dart';
 
@@ -74,6 +75,7 @@ class RecipeRecommendationEngine {
     Map<String, int> cookCounts = const {},
     DateTime? now,
     bool prioritizeByTimeOfDay = true,
+    RecipeTasteProfile tasteProfile = RecipeTasteProfile.empty,
   }) {
     final Set<String> availableTags =
         pantryItems.map((e) => e.normalizedTag).toSet();
@@ -120,22 +122,27 @@ class RecipeRecommendationEngine {
       evaluated.add(match);
     }
 
-    final RecipeDaypart activeDaypart =
-        RecipeDaypart.fromDateTime(now ?? DateTime.now());
+    final RecipeDaypart activeDaypart = RecipeDaypart.fromDateTime(now ?? DateTime.now());
+    final RecipeTasteAffinityIndex? tasteIndex = tasteProfile.hasPreferences
+        ? RecipeTasteAffinityIndex.build(tasteProfile, allRecipes) : null;
     final bool applyPrimaryDaypart = prioritizeByTimeOfDay &&
-        queryTokens.isEmpty &&
-        (category == null || category.isEmpty) &&
-        filter != RecipeFilterTab.wasteSaver;
+        queryTokens.isEmpty && (category == null || category.isEmpty) && filter != RecipeFilterTab.wasteSaver;
 
-    // 3-Tier Smart Chef Sorting (contextually prioritized by time of day):
-    // 0. Daypart relevance when browsing without explicit search/category/wasteSaver
+    // 3-Tier Smart Chef Sorting (contextually prioritized by time of day & taste):
+    // 0a. Demote explicitly disliked recipes when browsing without search query
+    // 0b. Daypart relevance when browsing without explicit search/category/wasteSaver
     // 1. Ready-to-cook + Waste-saver recipes first
     // 2. Match ratio descending
     // 3. Expiring ingredients count descending
     // 4. Long-waiting pantry ingredients count descending
     // 5. Profile-safe recipes preferred over restricted ones
-    // 6. Combined health score descending (with daypart tie-breaker)
+    // 6. Swipe taste preference & inferred affinity
+    // 7. Combined health score descending (with daypart tie-breaker)
     evaluated.sort((a, b) {
+      if (tasteIndex != null && queryTokens.isEmpty) {
+        final dislikedCmp = tasteIndex.compareForRecommendation(a, b, demoteDisliked: true);
+        if (dislikedCmp != 0) return dislikedCmp;
+      }
       if (applyPrimaryDaypart) {
         final daypartCmp =
             RecipeDaypartRegistry.priorityForRecipe(b.recipe, activeDaypart)
@@ -166,6 +173,11 @@ class RecipeRecommendationEngine {
         return a.isProfileSafe ? -1 : 1;
       }
 
+      if (tasteIndex != null) {
+        final tasteCmp = tasteIndex.compareForRecommendation(a, b, demoteDisliked: false);
+        if (tasteCmp != 0) return tasteCmp;
+      }
+
       final scoreCmp = b.combinedHealthScore.compareTo(a.combinedHealthScore);
       if (scoreCmp != 0 || applyPrimaryDaypart) return scoreCmp;
 
@@ -186,6 +198,7 @@ class RecipeRecommendationEngine {
     List<KilerRecipe> customRecipes = const [],
     Map<String, String> builtinImageUrls = const {},
     int limit = 6,
+    RecipeTasteProfile tasteProfile = RecipeTasteProfile.empty,
   }) {
     if (pantryItems.isEmpty || limit <= 0) return const [];
     final rescueMatches = evaluateAll(
@@ -196,6 +209,7 @@ class RecipeRecommendationEngine {
       customRecipes: customRecipes,
       builtinImageUrls: builtinImageUrls,
       prioritizeByTimeOfDay: false,
+      tasteProfile: tasteProfile,
     );
     rescueMatches.sort((a, b) {
       if (a.isReadyToCook != b.isReadyToCook) {
@@ -221,7 +235,10 @@ class RecipeRecommendationEngine {
 
       return b.combinedHealthScore.compareTo(a.combinedHealthScore);
     });
-    return rescueMatches.take(limit).toList();
+    final preferred = tasteProfile.dislikedIds.isEmpty
+        ? rescueMatches
+        : rescueMatches.where((m) => !tasteProfile.isDisliked(m.recipe.id)).toList();
+    return (preferred.isNotEmpty ? preferred : rescueMatches).take(limit).toList();
   }
 
   /// Evaluates a single [KilerRecipe] against pre-indexed pantry data.

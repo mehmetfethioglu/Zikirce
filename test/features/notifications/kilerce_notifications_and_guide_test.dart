@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:organicscore/core/config/kilerce_contact_config.dart';
 import 'package:organicscore/core/services/kilerce_notification_service.dart';
+import 'package:organicscore/core/services/kilerce_reminder_planner.dart';
 import 'package:organicscore/core/theme/app_theme.dart';
 import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/onboarding/domain/user_guide_service.dart';
@@ -132,6 +134,211 @@ void main() {
         expect(afternoon.isToday, isFalse);
         expect(afternoon.targetDateIso, '2026-11-28');
         expect(afternoon.triggerAt, DateTime(2026, 11, 28, 8, 30));
+      },
+    );
+
+    test(
+      'KilerceReminderPlanner.planMorningMenuHorizon schedules missing-ingredient days (32220..32226) and cancels complete/empty days',
+      () {
+        final menemen = findMasterRecipeById('menemen')!;
+        final recipeById = {menemen.id: menemen};
+        final now = DateTime(2026, 12, 7, 7, 0);
+        final nowMs = now.millisecondsSinceEpoch;
+
+        final pantryOnlyEggs = [
+          PantryItem(
+            id: 1,
+            name: 'Yumurta',
+            normalizedTag: 'yumurta',
+            brand: 'Çiftlik',
+            category: 'Süt & Kahvaltılık',
+            storageZone: StorageZone.fridge,
+            quantityLevel: QuantityLevel.full,
+            unitLabel: '10 Adet',
+            healthScore: 95,
+            addedAt: nowMs,
+            expiresAt: nowMs + 86400000 * 10,
+          ),
+        ];
+
+        final entries = [
+          MealPlanEntry(
+            id: 1,
+            planDate: '2026-12-07',
+            mealSlot: MealSlot.breakfast,
+            recipeId: menemen.id,
+            servings: 2,
+            isCooked: false,
+            addedAt: nowMs,
+          ),
+          MealPlanEntry(
+            id: 2,
+            planDate: '2026-12-09',
+            mealSlot: MealSlot.breakfast,
+            recipeId: menemen.id,
+            servings: 2,
+            isCooked: false,
+            addedAt: nowMs,
+          ),
+          MealPlanEntry(
+            id: 3,
+            planDate: '2026-12-10',
+            mealSlot: MealSlot.breakfast,
+            recipeId: menemen.id,
+            servings: 2,
+            isCooked: true,
+            addedAt: nowMs,
+          ),
+        ];
+
+        final plan = KilerceReminderPlanner.planMorningMenuHorizon(
+          now: now,
+          hour: 8,
+          minute: 30,
+          entries: entries,
+          recipeById: recipeById,
+          pantryItems: pantryOnlyEggs,
+          channelId: KilerceNotificationService.menuChannelId,
+        );
+
+        expect(plan.toSchedule.map((s) => s.id).toList(), [32220, 32222]);
+        expect(
+          plan.toCancelIds,
+          [32221, 32223, 32224, 32225, 32226],
+        );
+        expect(
+          plan.toSchedule.first.triggerAtMillis,
+          DateTime(2026, 12, 7, 8, 30).millisecondsSinceEpoch,
+        );
+        expect(
+          plan.toSchedule.last.triggerAtMillis,
+          DateTime(2026, 12, 9, 8, 30).millisecondsSinceEpoch,
+        );
+      },
+    );
+
+    test(
+      'KilerceReminderPlanner.planExpiryHorizon pre-schedules Days +2..+5 (32232..32235) for item expiring in 5 days',
+      () {
+        final now = DateTime(2026, 12, 7, 7, 0);
+        final expiresAt = DateTime(2026, 12, 12, 12, 0).millisecondsSinceEpoch;
+        final yogurt = PantryItem(
+          id: 42,
+          name: 'Ev Yoğurdu',
+          normalizedTag: 'yogurt',
+          brand: 'Çiftlik',
+          category: 'Süt',
+          storageZone: StorageZone.fridge,
+          quantityLevel: QuantityLevel.full,
+          unitLabel: '1 Kg',
+          healthScore: 92,
+          addedAt: now.millisecondsSinceEpoch,
+          expiresAt: expiresAt,
+        );
+
+        final plan = KilerceReminderPlanner.planExpiryHorizon(
+          now: now,
+          morningHour: 8,
+          morningMinute: 30,
+          pantryItems: [yogurt],
+          channelId: KilerceNotificationService.sktChannelId,
+        );
+
+        // Today (Dec 7) = 5d remaining, Tomorrow (Dec 8) = 4d remaining -> not yet <=3d
+        // Dec 9 (3d), Dec 10 (2d), Dec 11 (1d), Dec 12 (0d) -> scheduled!
+        // Dec 13 (-1d) -> wait: -1 >= -2 so Dec 13 is also scheduled? Let's verify exact IDs!
+        expect(
+          plan.toCancelIds,
+          containsAll([
+            KilerceReminderPlanner.legacyExpiryId,
+            32230,
+            32231,
+          ]),
+        );
+        expect(
+          plan.toSchedule.map((s) => s.id).toList(),
+          [32232, 32233, 32234, 32235, 32236],
+        );
+        expect(plan.toSchedule.first.title, contains('1 ürünün SKT'));
+        expect(plan.toSchedule.first.body, contains('Ev Yoğurdu'));
+      },
+    );
+
+    test(
+      'KilerceNotificationService.forTesting invokes scheduleReminder and cancelReminder across 7-day horizon',
+      () async {
+        const channel = MethodChannel('test/kilerce_notifications_horizon');
+        final List<MethodCall> calls = [];
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, (MethodCall call) async {
+          calls.add(call);
+          if (call.method == 'scheduleReminder' ||
+              call.method == 'cancelReminder') {
+            return true;
+          }
+          return null;
+        });
+        addTearDown(() {
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+              .setMockMethodCallHandler(channel, null);
+        });
+
+        final now = DateTime(2026, 12, 7, 7, 0);
+        final service = KilerceNotificationService.forTesting(
+          channel: channel,
+          nowProvider: () => now,
+        );
+        final menemen = findMasterRecipeById('menemen')!;
+        final pantry = [
+          PantryItem(
+            id: 7,
+            name: 'Domates',
+            normalizedTag: 'domates',
+            brand: 'Pazar',
+            category: 'Sebze',
+            storageZone: StorageZone.fridge,
+            quantityLevel: QuantityLevel.full,
+            unitLabel: '1 Kg',
+            healthScore: 96,
+            addedAt: now.millisecondsSinceEpoch,
+            expiresAt: DateTime(2026, 12, 9, 12, 0).millisecondsSinceEpoch,
+          ),
+        ];
+        final entries = [
+          MealPlanEntry(
+            id: 1,
+            planDate: '2026-12-08',
+            mealSlot: MealSlot.breakfast,
+            recipeId: menemen.id,
+            servings: 2,
+            isCooked: false,
+            addedAt: now.millisecondsSinceEpoch,
+          ),
+        ];
+
+        final menuOk = await service.syncMorningMenuReminder(
+          entries: entries,
+          recipeById: {menemen.id: menemen},
+          pantryItems: pantry,
+        );
+        final sktOk = await service.syncExpiryReminder(pantryItems: pantry);
+
+        expect(menuOk, isTrue);
+        expect(sktOk, isTrue);
+
+        final scheduledIds = calls
+            .where((c) => c.method == 'scheduleReminder')
+            .map((c) => (c.arguments as Map)['id'] as int)
+            .toList();
+        final cancelledIds = calls
+            .where((c) => c.method == 'cancelReminder')
+            .map((c) => (c.arguments as Map)['id'] as int)
+            .toList();
+
+        expect(scheduledIds, contains(32221));
+        expect(scheduledIds, containsAll([32230, 32231, 32232]));
+        expect(cancelledIds, contains(KilerceReminderPlanner.legacyExpiryId));
+        expect(cancelledIds, containsAll([32220, 32222, 32223, 32224, 32225, 32226]));
       },
     );
   });

@@ -1,0 +1,1 @@
+Kilerce v3.5.0: Swipe recipes right or left to teach Kilerce your taste! Recipe recommendations and smart weekly meal plans now adapt automatically to your likes and dislikes, paired with smarter kitchen reminders and under-the-hood performance upgrades.
