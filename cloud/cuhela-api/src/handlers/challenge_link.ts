@@ -207,6 +207,12 @@ export function handleAssetLinks(): Response {
       target: {
         namespace: 'android_app',
         package_name: 'com.akarworks.cuhela',
+        sha256_cert_fingerprints: [
+          'FB:7E:E5:E8:8A:BB:EA:6B:62:E6:21:CE:CA:6C:F2:F6:C1:1A:D5:41:23:5C:5B:1D:0F:F2:62:19:5A:08:B6:AB',
+          '39:16:3F:FF:AE:14:4D:84:AF:5F:18:B9:11:43:34:2C:6F:06:0F:03:D7:2D:85:AA:30:E8:C5:75:F6:8C:2D:64',
+          '98:D8:4E:AB:0C:0C:55:B6:39:29:F3:CD:60:BC:54:A5:96:D9:F8:38:5F:4B:89:93:66:8A:C3:88:B3:CD:29:09',
+          '52:15:DC:17:FA:2D:C7:65:43:27:CF:2B:AB:63:FE:59:A7:52:08:8A:D5:53:03:DD:E2:22:7D:8C:07:34:45:EA',
+        ],
       },
     },
   ];

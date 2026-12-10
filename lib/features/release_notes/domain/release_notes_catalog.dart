@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.9.3';
-const int kCurrentBuildNumber = 23;
+const String kCurrentAppVersion = '4.9.4';
+const int kCurrentBuildNumber = 24;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,32 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.9.4',
+      dateLabel: 'Aralık 2026',
+      headline:
+          'Doğrulanmış Android Derin Bağlantılar & 18.544 Sesli Kelime Paketi',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.link_rounded,
+          title: 'Doğrulanmış Derin Bağlantılar (App Links)',
+          detail:
+              'Meydan okuma (/c/) ve canlı düello (/d/) web bağlantıları Play App Signing SHA-256 doğrulamasıyla doğrudan uygulamayı açacak şekilde güncellendi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.record_voice_over_rounded,
+          title: '18.544 Doğal Sesli Kelime & Baş Harf İpucu',
+          detail:
+              'Külliyat sıklık sırasına göre 18.544 kelime sesi ve oturumlarda anlamdan hemen sonra baş harf seslendirmesi aktif edildi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.wb_sunny_rounded,
+          title: 'Fırınlanmış Medrese Işıkları',
+          detail:
+              'Medrese Kütüphanesi ve Taçkapı sahneleri Cycles ışık haritalarıyla derinleştirildi.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.9.3',
       dateLabel: 'Aralık 2026',

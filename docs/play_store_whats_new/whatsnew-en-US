@@ -1,4 +1,4 @@
-• 18,544 Voiced Words: Expanded natural Turkish word and clue narration to 18,544 frequency-ranked dictionary entries.
-• Meaning + Initial Letter Clues: Word Hunt and 27-Question sessions now speak each target word's initial letter right after its clue.
-• Baked Medrese Lighting: Medrese Library and Taçkapı scenes enhanced with Cycles lightmaps for richer depth at smooth FPS.
-• Weekly Leaderboard & Stability: Improved weekly leaderboard reset and audio cache performance.
+• Verified Deep Links: Challenge (/c/) and duel (/d/) links now verify via Play App Signing SHA-256 to open the app directly.
+• 18,544 Voiced Words: Natural Turkish word and clue narration expanded to 18,544 frequency-ranked entries.
+• Meaning + Initial Letter Clues: Word Hunt and 27-Question sessions speak each word's initial letter after its clue.
+• Baked Medrese Lighting: Medrese Library and Taçkapı scenes enhanced with Cycles lightmaps.

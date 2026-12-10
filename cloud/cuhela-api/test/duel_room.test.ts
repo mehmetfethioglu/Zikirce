@@ -130,4 +130,19 @@ test('handleDuelLanding and well-known endpoints render direct app opening marku
 
   const assetLinks = handleAssetLinks();
   assert.equal(assetLinks.status, 200);
+  assert.equal(assetLinks.headers.get('Content-Type'), 'application/json; charset=utf-8');
+  const assetJson = (await assetLinks.json()) as Array<{
+    target: { package_name: string; sha256_cert_fingerprints?: string[] };
+  }>;
+  assert.equal(assetJson[0].target.package_name, 'com.akarworks.cuhela');
+  const fps = assetJson[0].target.sha256_cert_fingerprints ?? [];
+  assert.ok(
+    fps.includes('FB:7E:E5:E8:8A:BB:EA:6B:62:E6:21:CE:CA:6C:F2:F6:C1:1A:D5:41:23:5C:5B:1D:0F:F2:62:19:5A:08:B6:AB'),
+  );
+  assert.ok(
+    fps.includes('39:16:3F:FF:AE:14:4D:84:AF:5F:18:B9:11:43:34:2C:6F:06:0F:03:D7:2D:85:AA:30:E8:C5:75:F6:8C:2D:64'),
+  );
+  assert.ok(
+    fps.includes('98:D8:4E:AB:0C:0C:55:B6:39:29:F3:CD:60:BC:54:A5:96:D9:F8:38:5F:4B:89:93:66:8A:C3:88:B3:CD:29:09'),
+  );
 });

@@ -1,7 +1,7 @@
 name: lugat
 description: "Cühela — Karanlıktan Hikmete: Türkçe Kelime, Vecize ve Edebiyat Oyunu"
 publish_to: 'none'
-version: 4.9.3+23
+version: 4.9.4+24
 
 environment:
   sdk: ^3.12.2
