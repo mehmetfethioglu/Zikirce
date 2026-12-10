@@ -6,6 +6,7 @@ import '../../../../core/database/app_database.dart';
 import '../models/badge_models.dart';
 import '../models/user_rank.dart';
 import 'badge_catalog.dart';
+import 'hifz_badge_evaluator.dart';
 
 class _BadgeProgressContext {
   final int totalZikir;
@@ -46,6 +47,16 @@ class BadgeService {
       await _evaluateSurahStreakBadges(badges, prefs, sessionId, ctx);
       await _evaluateHatimBadges(badges, ctx);
       await _evaluateIrfanBadges(badges, prefs, sessionId, ctx);
+      await HifzBadgeEvaluator.evaluate(
+        db: _db,
+        badges: badges,
+        prefs: prefs,
+        sessionId: sessionId,
+        dbUnlockedSet: ctx.dbUnlockedSet,
+        dbUnlockedMap: ctx.dbUnlockedMap,
+        now: ctx.now,
+        markUnlocked: _markUnlocked,
+      );
     } catch (e) {
       debugPrint('[BadgeService] Error calculating badges: $e');
     }

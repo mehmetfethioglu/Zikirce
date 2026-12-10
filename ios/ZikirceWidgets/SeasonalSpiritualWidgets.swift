@@ -88,7 +88,11 @@ enum SeasonalWidgetLoader {
         let prayer = PrayerDataHelper.fetchPrayerTimes(for: date)
 
         let city = defaults?.string(forKey: "SelectedCity") ?? prayer.city
-        let hijriDisplay = defaults?.string(forKey: "HijriDisplayDate") ?? prayer.hijriDate
+        let hijriOffset = PrayerDataHelper.resolvedHijriOffset(prefs: defaults)
+        let useLiveOfficial = hijriOffset != 0 || PrayerDataHelper.isInOfficialDiyanetRange(for: date, offsetDays: hijriOffset)
+        let hijriDisplay = useLiveOfficial
+            ? prayer.hijriDate
+            : (defaults?.string(forKey: "HijriDisplayDate") ?? prayer.hijriDate)
         let gregDisplay = defaults?.string(forKey: "GregorianDisplayDate") ?? ""
         let daysLeft = defaults?.integer(forKey: "NextSpecialDayDaysLeft") ?? 0
         let stageIdx = defaults?.integer(forKey: "ThreeMonthsStageIndex") ?? 0

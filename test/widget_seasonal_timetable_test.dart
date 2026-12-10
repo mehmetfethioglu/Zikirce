@@ -224,5 +224,29 @@ void main() {
       expect(hijriDays.length, inInclusiveRange(29, 30));
       expect(hijriDays.where((d) => d['eyyam'] == true).length, 3);
     });
+
+    test('syncSeasonalData on 2026-12-10 exports 1 Recep 1448 for HijriDisplayDate and FullMonthImsakiye', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final dec10Timings = PrayerTimesService.calculateOfflinePrayerTimes(
+        'Şanlıurfa',
+        DateTime(2026, 12, 10),
+      );
+      await WidgetSeasonalSyncHelper.syncSeasonalData(
+        city: 'Şanlıurfa',
+        timings: dec10Timings,
+        isTurkish: true,
+        nowOverride: DateTime(2026, 12, 10, 13, 52),
+      );
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('HijriDisplayDate'), equals('1 Recep 1448'));
+
+      final fullMonth = jsonDecode(prefs.getString('FullMonthImsakiyeJson')!) as Map<String, dynamic>;
+      expect(fullMonth['monthName'], equals('Recep'));
+      expect(fullMonth['hijriYear'], equals(1448));
+      expect(fullMonth['currentDay'], equals(1));
+      expect(fullMonth['totalDays'], equals(30));
+      expect(fullMonth['startDate'], equals('10 Ara'));
+    });
   });
 }

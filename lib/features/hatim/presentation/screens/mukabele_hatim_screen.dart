@@ -8,14 +8,18 @@ import '../../../../core/layout/foldable_layout_info.dart';
 import '../../../../core/layout/foldable_two_pane.dart';
 import '../../../../core/providers/tv_mode_provider.dart';
 import '../../../../core/services/ios_now_playing_service.dart';
+import '../../../../core/session/session_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/quran_tracking_scroll_helper.dart';
 import '../../../../core/widgets/tv_focusable.dart';
 import '../../../kuran/data/tilavet_secdesi_data.dart';
+import '../../../kuran/data/tilavet_secdesi_pending_repository.dart';
 import '../../../kuran/presentation/widgets/besmele_playback_banner.dart';
 import '../../../kuran/presentation/widgets/desktop_mushaf_nav_button.dart';
 import '../../../kuran/presentation/widgets/synchronized_arabic_ayah_wrap.dart';
 import '../../../kuran/presentation/widgets/tilavet_secdesi_floating_banner.dart';
+import '../../../kuran/presentation/widgets/tilavet_secdesi_prompt_coordinator.dart';
+import '../../../kuran/providers/tilavet_secdesi_session_tracker.dart';
 import '../../domain/mukabele_playback_models.dart';
 import '../../providers/hatim_providers.dart';
 import '../../providers/mukabele_playback_controller.dart';
@@ -46,7 +50,8 @@ class MukabeleHatimScreen extends ConsumerStatefulWidget {
       _MukabeleHatimScreenState();
 }
 
-class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
+class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen>
+    with WidgetsBindingObserver {
   late PageController _pageController;
   late final FocusNode _focusNode;
   final ScrollController _scrollController = ScrollController();
@@ -55,7 +60,7 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
 
   bool _isMushafView = true;
   bool _isMealOnlyView = false;
-  final Set<int> _encounteredSecdePages = <int>{};
+  late final TilavetSecdesiSessionTracker _secdeTracker;
   bool _dismissedBannerForCurrentPage = false;
   int? _lastBannerPage;
 
@@ -64,6 +69,12 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _secdeTracker = TilavetSecdesiSessionTracker(
+      repository: ref.read(tilavetSecdesiPendingRepositoryProvider),
+      sessionId: ref.read(activeSessionProvider).id,
+      source: 'mukabele',
+    );
     _controller = MukabelePlaybackController(
       ref: ref,
       activeHatim: widget.activeHatim,
@@ -84,13 +95,38 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
     )..addListener(_onControllerChanged);
 
     final startPage = _controller.state.currentPage;
-    if (TilavetSecdesiData.isSecdePage(startPage)) {
-      _encounteredSecdePages.add(startPage);
-    }
     _pageController = PageController(initialPage: startPage - 1);
     _focusNode = FocusNode();
     IosNowPlayingService.setRemoteCommandCallback(_controller.handleRemoteCommand);
     unawaited(_controller.initialize());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_initializeMukabeleSecdeRecovery(startPage));
+    });
+  }
+
+  Future<void> _initializeMukabeleSecdeRecovery(int startPage) async {
+    if (!ref.read(isTvModeProvider) && mounted) {
+      await recoverPendingSecdeSession(
+        context: context,
+        ref: ref,
+        tracker: _secdeTracker,
+        currentVisiblePages: <int>[startPage],
+        isMounted: () => mounted,
+      );
+    }
+    if (mounted) {
+      _secdeTracker.onVisiblePagesChanged(<int>[_controller.state.currentPage]);
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      unawaited(_secdeTracker.persistNow());
+    }
   }
 
   void _onControllerChanged() {
@@ -118,12 +154,10 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
   void _handlePageLoadedForUi(int page) {
     if (!mounted) return;
     _verseKeys.clear();
-    if (TilavetSecdesiData.isSecdePage(page)) {
-      _encounteredSecdePages.add(page);
-      if (_lastBannerPage != page) {
-        _lastBannerPage = page;
-        _dismissedBannerForCurrentPage = false;
-      }
+    _secdeTracker.onVisiblePagesChanged(<int>[page]);
+    if (TilavetSecdesiData.isSecdePage(page) && _lastBannerPage != page) {
+      _lastBannerPage = page;
+      _dismissedBannerForCurrentPage = false;
     }
     if (_scrollController.hasClients) {
       _scrollController.jumpTo(0.0);
@@ -179,7 +213,7 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
     await handleMukabeleSecdeExitDialog(
       context: context,
       ref: ref,
-      encounteredSecdePages: _encounteredSecdePages,
+      secdeTracker: _secdeTracker,
     );
     _controller.resetExternalAudioOnExit();
     if (mounted) Navigator.of(context).pop();
@@ -187,6 +221,9 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    unawaited(_secdeTracker.persistNow());
+    _secdeTracker.dispose();
     _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _focusNode.dispose();

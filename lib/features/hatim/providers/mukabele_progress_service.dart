@@ -45,7 +45,9 @@ class MukabeleProgressService {
     int? wordDurationOverride,
     double? playbackSpeedOverride,
     double? progressOverride,
+    bool Function()? isDisposed,
   }) {
+    if (isDisposed?.call() == true) return;
     final verse = state.currentVerse;
     final surahId = surahIdOverride ?? verse?.sureId;
     final ayahId = ayahIdOverride ?? verse?.ayetId;
@@ -76,7 +78,9 @@ class MukabeleProgressService {
     required WidgetRef ref,
     required int completedPage,
     required String? activeHatimId,
+    bool Function()? isDisposed,
   }) async {
+    if (isDisposed?.call() == true) return;
     try {
       final targetId =
           activeHatimId ?? ref.read(activeMukabeleHatimProvider).valueOrNull?.id;
@@ -95,7 +99,9 @@ class MukabeleProgressService {
       debugPrint('[MukabeleProgressService] recordCompletedPage error: $e');
     }
 
-    CloudSyncEngine.instance.triggerDebouncedSync(ref);
+    CloudSyncEngine.instance.triggerDebouncedSync(
+      (isDisposed?.call() == true) ? null : ref,
+    );
     HapticService.selectionClick();
   }
 }

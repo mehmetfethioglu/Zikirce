@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../data/tilavet_secdesi_data.dart';
+import 'tilavet_secdesi_exit_dialog_parts.dart';
 
 enum TilavetExitChoice {
   edaEttim,
@@ -8,23 +9,90 @@ enum TilavetExitChoice {
   okumadanGectim,
 }
 
-class TilavetSecdesiExitDialog extends StatelessWidget {
+class TilavetSecdesiPromptResult {
+  final TilavetExitChoice choice;
+  final List<TilavetSecdeItem> selectedSecdes;
+
+  const TilavetSecdesiPromptResult({
+    required this.choice,
+    required this.selectedSecdes,
+  });
+
+  int get debtCountToAdd =>
+      choice == TilavetExitChoice.borcaEkle ? selectedSecdes.length : 0;
+}
+
+class TilavetSecdesiExitDialog extends StatefulWidget {
   final List<TilavetSecdeItem> encounteredSecdes;
+  final bool isPreviousSessionRecovery;
 
   const TilavetSecdesiExitDialog({
     super.key,
     required this.encounteredSecdes,
+    this.isPreviousSessionRecovery = false,
   });
 
-  static Future<TilavetExitChoice?> show(
+  static Future<TilavetSecdesiPromptResult?> showPrompt(
     BuildContext context, {
     required List<TilavetSecdeItem> encounteredSecdes,
+    bool isPreviousSessionRecovery = false,
   }) {
-    return showDialog<TilavetExitChoice>(
+    return showDialog<TilavetSecdesiPromptResult>(
       context: context,
       barrierDismissible: false,
       builder: (_) => TilavetSecdesiExitDialog(
         encounteredSecdes: encounteredSecdes,
+        isPreviousSessionRecovery: isPreviousSessionRecovery,
+      ),
+    );
+  }
+
+  static Future<TilavetExitChoice?> show(
+    BuildContext context, {
+    required List<TilavetSecdeItem> encounteredSecdes,
+    bool isPreviousSessionRecovery = false,
+  }) async {
+    final result = await showPrompt(
+      context,
+      encounteredSecdes: encounteredSecdes,
+      isPreviousSessionRecovery: isPreviousSessionRecovery,
+    );
+    return result?.choice;
+  }
+
+  @override
+  State<TilavetSecdesiExitDialog> createState() =>
+      _TilavetSecdesiExitDialogState();
+}
+
+class _TilavetSecdesiExitDialogState extends State<TilavetSecdesiExitDialog> {
+  late final Set<int> _selectedPages;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedPages = widget.encounteredSecdes.map((e) => e.page).toSet();
+  }
+
+  void _togglePage(int page) {
+    HapticService.selectionClick();
+    setState(() {
+      if (_selectedPages.contains(page)) {
+        _selectedPages.remove(page);
+      } else {
+        _selectedPages.add(page);
+      }
+    });
+  }
+
+  void _submit(TilavetExitChoice choice) {
+    final selected = widget.encounteredSecdes
+        .where((item) => _selectedPages.contains(item.page))
+        .toList(growable: false);
+    Navigator.of(context).pop(
+      TilavetSecdesiPromptResult(
+        choice: choice,
+        selectedSecdes: selected,
       ),
     );
   }
@@ -32,175 +100,171 @@ class TilavetSecdesiExitDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final cardBg = isDark ? const Color(0xFF22262E) : Colors.white;
-    final primaryTextColor =
-        isDark ? const Color(0xFFE8DDD0) : const Color(0xFF1E2B27);
-    final secondaryTextColor =
-        isDark ? const Color(0xFFA89888) : const Color(0xFF506861);
-    final count = encounteredSecdes.length;
+    final cardBg = isDark ? const Color(0xFF1A1E24) : const Color(0xFFFFFDF8);
+    final borderColor =
+        isDark ? const Color(0xFF3A3224) : const Color(0xFFE5DCC8);
+    final primaryText =
+        isDark ? const Color(0xFFF3EFE6) : const Color(0xFF1C2925);
+    final secondaryText =
+        isDark ? const Color(0xFFA7B0BA) : const Color(0xFF526660);
 
-    return AlertDialog(
-      backgroundColor: cardBg,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      contentPadding: const EdgeInsets.fromLTRB(22, 20, 22, 16),
-      title: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2D7D76).withValues(alpha: 0.15),
-              shape: BoxShape.circle,
-            ),
-            child: const Text('🕌', style: TextStyle(fontSize: 22)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              'Tilâvet Secdesi',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: primaryTextColor,
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Container(
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: borderColor, width: 1.3),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.16),
+                blurRadius: 24,
+                offset: const Offset(0, 10),
               ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SecdePromptHeader(
+                  isDark: isDark,
+                  isPreviousSessionRecovery: widget.isPreviousSessionRecovery,
+                  primaryText: primaryText,
+                  secondaryText: secondaryText,
+                ),
+                const SizedBox(height: 14),
+                SecdePromptVerseList(
+                  items: widget.encounteredSecdes,
+                  selectedPages: _selectedPages,
+                  isMultiSelect: widget.encounteredSecdes.length > 1,
+                  isDark: isDark,
+                  onTogglePage: _togglePage,
+                ),
+                const SizedBox(height: 16),
+                SecdePromptActionButtons(
+                  isDark: isDark,
+                  selectedCount: _selectedPages.length,
+                  secondaryText: secondaryText,
+                  onEdaEttim: () {
+                    HapticService.targetReached();
+                    _submit(TilavetExitChoice.edaEttim);
+                  },
+                  onBorcaEkle: () {
+                    HapticService.tapClick();
+                    _submit(TilavetExitChoice.borcaEkle);
+                  },
+                  onOkumadim: () {
+                    HapticService.selectionClick();
+                    _submit(TilavetExitChoice.okumadanGectim);
+                  },
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Bu okuma oturumunuzda $count adet secde âyetinden geçtiniz:',
-            style: TextStyle(
-              fontSize: 13.5,
-              color: secondaryTextColor,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 10),
+    );
+  }
+}
 
-          // List of verses
-          Container(
-            constraints: const BoxConstraints(maxHeight: 120),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? const Color(0xFF181B20) : const Color(0xFFF3F6F4),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: isDark
-                    ? Colors.white12
-                    : Colors.black.withValues(alpha: 0.06),
+class SecdePromptHeader extends StatelessWidget {
+  final bool isDark;
+  final bool isPreviousSessionRecovery;
+  final Color primaryText;
+  final Color secondaryText;
+
+  const SecdePromptHeader({
+    super.key,
+    required this.isDark,
+    required this.isPreviousSessionRecovery,
+    required this.primaryText,
+    required this.secondaryText,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final badgeColor = isPreviousSessionRecovery
+        ? const Color(0xFFD97706)
+        : const Color(0xFF0F766E);
+    final badgeLabel = isPreviousSessionRecovery
+        ? 'Önceki Oturum Hatırlatması'
+        : 'Okuma Oturumu Tamamlandı';
+    final title = isPreviousSessionRecovery
+        ? 'Son Oturumda Secde Âyeti Vardı'
+        : 'Secde Âyetini Okudunuz mu?';
+    final description = isPreviousSessionRecovery
+        ? 'Önceki okuma oturumunuz tamamlanmadan kapandı. Aşağıdaki secde âyet(ler)ini okuyup tilâvet secdesini yaptınız mı?'
+        : 'Bu okuma oturumunda aşağıdaki tilâvet secdesi âyet(ler)i yer alıyordu. Okuyup secde yaptınız mı?';
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: badgeColor.withValues(alpha: isDark ? 0.22 : 0.13),
+                border: Border.all(color: badgeColor.withValues(alpha: 0.45)),
+              ),
+              child: const Center(
+                child: Text('🕌', style: TextStyle(fontSize: 20)),
               ),
             ),
-            child: ListView(
-              shrinkWrap: true,
-              children: encounteredSecdes.map((item) {
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 3),
-                  child: Row(
-                    children: [
-                      const Text('✨ ', style: TextStyle(fontSize: 12)),
-                      Expanded(
-                        child: Text(
-                          '${item.sureName} Sûresi, ${item.ayetId}. Âyet (${item.page}. Sayfa)',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: isDark
-                                ? const Color(0xFFFFD56B)
-                                : const Color(0xFF1B5E20),
-                          ),
-                        ),
-                      ),
-                    ],
+            const SizedBox(width: 10),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: isDark ? 0.22 : 0.12),
+                    borderRadius: BorderRadius.circular(20),
                   ),
-                );
-              }).toList(),
-            ),
-          ),
-          const SizedBox(height: 14),
-
-          Text(
-            'Tilâvet secdesini eda ettiniz mi?',
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: primaryTextColor,
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Button 1: Evet, Eda Ettim
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF2D7D76),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.check_circle_rounded, size: 18),
-              label: const Text(
-                'Evet, Eda Ettim',
-                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () {
-                HapticService.targetReached();
-                Navigator.of(context).pop(TilavetExitChoice.edaEttim);
-              },
-            ),
-          ),
-          const SizedBox(height: 8),
-
-          // Button 2: Sonra Yapacağım (+Borca Ekle)
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFD97706),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
-                elevation: 0,
-              ),
-              icon: const Icon(Icons.schedule_rounded, size: 18),
-              label: Text(
-                'Sonra Yapacağım (+$count Borca Ekle)',
-                style:
-                    const TextStyle(fontSize: 13, fontWeight: FontWeight.bold),
-              ),
-              onPressed: () {
-                HapticService.tapClick();
-                Navigator.of(context).pop(TilavetExitChoice.borcaEkle);
-              },
-            ),
-          ),
-          const SizedBox(height: 6),
-
-          // Button 3: Okumadan Geçtim / Sayma
-          Center(
-            child: TextButton(
-              onPressed: () {
-                HapticService.selectionClick();
-                Navigator.of(context).pop(TilavetExitChoice.okumadanGectim);
-              },
-              child: Text(
-                'Bu Âyetleri Okumadan Geçtim (Sayma)',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: secondaryTextColor,
-                  decoration: TextDecoration.underline,
+                  child: Text(
+                    badgeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: isDark ? const Color(0xFFFFD56B) : badgeColor,
+                    ),
+                  ),
                 ),
               ),
             ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Text(
+          title,
+          style: TextStyle(
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: primaryText,
+            height: 1.2,
           ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          description,
+          style: TextStyle(
+            fontSize: 13,
+            color: secondaryText,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -153,7 +153,7 @@ class IslamicShelfBook {
     required this.category,
     this.shelfNumber = 2,
     required this.sortOrder,
-    this.isVisible = true,
+    this.isVisible = false,
     this.currentPage = 1,
     required this.totalPages,
     this.hasStartedReading = false,

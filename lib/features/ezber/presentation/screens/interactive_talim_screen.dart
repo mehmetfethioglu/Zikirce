@@ -1,17 +1,20 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:share_plus/share_plus.dart';
 import '../../../../core/constants/surah_data_provider.dart';
-import '../../../../core/providers/database_provider.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/quran_page_repository.dart';
 import '../../../kuran/providers/kuran_providers.dart';
-import '../../data/talim_progress_repository.dart';
+import '../../data/talim_page_context_loader.dart';
+import '../../domain/hifz_fsrs_models.dart';
 import '../../domain/interactive_talim_models.dart';
 import '../../domain/talim_audio_controller.dart';
 import '../../domain/verse_chunker_service.dart';
+import '../../providers/ezber_providers.dart';
+import '../widgets/talim_fsrs_rating_overlay.dart';
 import '../widgets/talim_scaffold_widgets.dart';
-import '../widgets/talim_sesli_and_resital_views.dart';
 
 class InteractiveTalimScreen extends ConsumerStatefulWidget {
   final String modeKey; // 'Yazarak' | 'Bulmaca' | 'Bosluk' | 'Baglama' | 'Talim'
@@ -34,10 +37,11 @@ class _InteractiveTalimScreenState
     extends ConsumerState<InteractiveTalimScreen> {
   late final TalimAudioController _audioController;
   final VerseChunkerService _chunkerService = VerseChunkerService();
-  final TalimProgressRepository _progressRepo = const TalimProgressRepository();
 
   bool _isLoading = true;
   List<QuranAyatModel> _verses = [];
+  QuranAyatModel? _nextPageFirstVerse;
+  List<QuranAyatModel> _distractorPool = [];
   int _currentVerseIndex = 0;
 
   List<VerseChunk> _chunks = [];
@@ -45,20 +49,26 @@ class _InteractiveTalimScreenState
 
   int _totalQuestions = 0;
   int _correctAnswers = 0;
+  final Set<int> _mistakeAyahs = {};
 
   Color? _flashColor;
   double _flashOpacity = 0.0;
 
   List<String> _constructedWords = [];
   List<String> _wordPool = [];
+  BoslukDifficulty _boslukDifficulty = BoslukDifficulty.easy;
+  TalimBlankQuestion? _blankQuestion;
+  int _activeBlankStep = 0;
+  final Map<int, String> _filledBlanks = {};
   String _maskedVerseText = '';
   List<TalimBlankOption> _blankOptions = [];
   List<TalimVerseOption> _nextVerseOptions = [];
+  bool _isPageTransitionBaglama = false;
   bool _lastBaglamaWasCorrect = false;
 
   bool _isResitalActive = false;
   int _resitalScore = 0;
-  bool _isPromotionAchieved = false;
+  bool _hasObjectiveScore = false;
 
   TalimModeMeta get _modeMeta => TalimModeMeta.fromKey(widget.modeKey);
 
@@ -79,10 +89,12 @@ class _InteractiveTalimScreenState
   Future<void> _loadPageData() async {
     setState(() => _isLoading = true);
     try {
-      final pageData = await QuranPageRepository.getPage(widget.pageNumber);
+      final ctx = await TalimPageContextLoader.load(widget.pageNumber);
       if (!mounted) return;
       setState(() {
-        _verses = pageData.quranAyats;
+        _verses = ctx.verses;
+        _nextPageFirstVerse = ctx.nextPageFirstVerse;
+        _distractorPool = ctx.distractorPool;
         if (_currentVerseIndex >= _verses.length) _currentVerseIndex = 0;
         _isLoading = false;
       });
@@ -116,7 +128,11 @@ class _InteractiveTalimScreenState
       _constructedWords = [];
       _wordPool = [];
       _blankOptions = [];
+      _blankQuestion = null;
+      _activeBlankStep = 0;
+      _filledBlanks.clear();
       _nextVerseOptions = [];
+      _isPageTransitionBaglama = false;
     });
 
     switch (_modeMeta.normalizedMode) {
@@ -125,16 +141,7 @@ class _InteractiveTalimScreenState
         setState(() => _wordPool = shuffled);
         break;
       case 'Bosluk':
-        final q = TalimQuestionGenerator.buildBlankQuestion(
-          chunk: currentChunk,
-          allVerses: _verses,
-        );
-        if (q != null) {
-          setState(() {
-            _maskedVerseText = q.maskedText;
-            _blankOptions = q.options;
-          });
-        }
+        _setupBoslukQuestion(currentChunk);
         break;
       case 'Baglama':
         _setupBaglamaMode(currentVerse);
@@ -144,17 +151,40 @@ class _InteractiveTalimScreenState
     }
   }
 
+  void _setupBoslukQuestion(VerseChunk chunk) {
+    final pool = _distractorPool.isNotEmpty ? _distractorPool : _verses;
+    final q = TalimQuestionGenerator.buildBlankQuestion(
+      chunk: chunk,
+      allVerses: pool,
+      difficulty: _boslukDifficulty,
+    );
+    if (q == null) return;
+    setState(() {
+      _blankQuestion = q;
+      _activeBlankStep = 0;
+      _filledBlanks.clear();
+      _maskedVerseText = q.maskedText;
+      _blankOptions = q.options;
+    });
+  }
+
   void _setupBaglamaMode(QuranAyatModel currentVerse) {
     final nextIdx = _currentVerseIndex + 1;
-    if (nextIdx >= _verses.length) {
-      _advanceToNext();
+    final isTransition = nextIdx >= _verses.length;
+    final target = isTransition ? _nextPageFirstVerse : _verses[nextIdx];
+    if (target == null) {
+      _showResitalSummary();
       return;
     }
+    final pool = _distractorPool.isNotEmpty ? _distractorPool : _verses;
     final options = TalimQuestionGenerator.buildBaglamaOptions(
-      targetVerse: _verses[nextIdx],
-      allVerses: _verses,
+      targetVerse: target,
+      allVerses: pool,
     );
-    setState(() => _nextVerseOptions = options);
+    setState(() {
+      _nextVerseOptions = options;
+      _isPageTransitionBaglama = isTransition;
+    });
 
     if (!_lastBaglamaWasCorrect || _currentVerseIndex == 0) {
       _audioController.playVerseAudio(
@@ -180,6 +210,7 @@ class _InteractiveTalimScreenState
     if (!mounted) return;
     final currentChunk = _chunks[_currentChunkIndex];
     final nextExpectedIdx = _constructedWords.length;
+    final currentVerse = _verses[_currentVerseIndex];
 
     if (nextExpectedIdx < currentChunk.words.length &&
         currentChunk.words[nextExpectedIdx] == word) {
@@ -191,11 +222,13 @@ class _InteractiveTalimScreenState
         _correctAnswers++;
       });
 
-      final currentVerse = _verses[_currentVerseIndex];
+      final wordOffset = _chunks
+          .take(_currentChunkIndex)
+          .fold<int>(0, (sum, c) => sum + c.words.length);
       _audioController.playWordSlice(
         currentVerse.sureId,
         currentVerse.ayetId,
-        nextExpectedIdx + 1,
+        wordOffset + nextExpectedIdx + 1,
       );
 
       if (_constructedWords.length == currentChunk.words.length) {
@@ -213,7 +246,10 @@ class _InteractiveTalimScreenState
     } else {
       HapticService.selectionClick();
       _triggerFlash(const Color(0xFFEF4444));
-      setState(() => _totalQuestions++);
+      setState(() {
+        _totalQuestions++;
+        _mistakeAyahs.add(currentVerse.ayetId);
+      });
     }
   }
 
@@ -224,40 +260,61 @@ class _InteractiveTalimScreenState
     });
   }
 
-  Future<void> _onBlankOptionSelected(TalimBlankOption option) async {
-    if (option.isSelected || !mounted) return;
-    setState(() {
-      option.isSelected = true;
-      _totalQuestions++;
-    });
+  String _renderBoslukProgressText(TalimBlankQuestion q) {
+    final rendered = List<String>.from(q.words);
+    for (int b = 0; b < q.blankIndices.length; b++) {
+      final wordIdx = q.blankIndices[b];
+      rendered[wordIdx] = _filledBlanks[b] ?? '(${b + 1}) ____';
+    }
+    return rendered.join(' ');
+  }
 
-    if (option.isCorrectTarget) {
+  Future<void> _onBlankOptionSelected(TalimBlankOption option) async {
+    final q = _blankQuestion;
+    if (q == null || !mounted || _activeBlankStep >= q.blankIndices.length) return;
+    final currentVerse = _verses[_currentVerseIndex];
+    final expectedWord = q.words[q.blankIndices[_activeBlankStep]];
+    setState(() => _totalQuestions++);
+
+    if (option.text == expectedWord) {
       HapticService.roundCompleted();
       _triggerFlash(const Color(0xFF10B981));
-      setState(() => _correctAnswers++);
-      final currentVerse = _verses[_currentVerseIndex];
-      await Future.delayed(const Duration(milliseconds: 600));
-      if (!mounted) return;
-      await _audioController.playVerseAudioAndWait(
-        currentVerse.sureId,
-        currentVerse.ayetId,
-        pageNumber: widget.pageNumber,
-      );
-      if (mounted) _advanceToNext();
-    } else {
-      HapticService.selectionClick();
-      _triggerFlash(const Color(0xFFEF4444));
-      for (final opt in _blankOptions) {
-        if (opt.isCorrectTarget) opt.isRevealed = true;
+      setState(() {
+        option.isSelected = true;
+        _correctAnswers++;
+        _filledBlanks[_activeBlankStep] = expectedWord;
+        _activeBlankStep++;
+        _maskedVerseText = _renderBoslukProgressText(q);
+      });
+      if (_activeBlankStep >= q.blankIndices.length) {
+        await Future.delayed(const Duration(milliseconds: 500));
+        if (!mounted) return;
+        await _audioController.playVerseAudioAndWait(currentVerse.sureId, currentVerse.ayetId, pageNumber: widget.pageNumber);
+        if (mounted) _advanceToNext();
       }
-      setState(() {});
-      await Future.delayed(const Duration(milliseconds: 1200));
+      return;
+    }
+
+    HapticService.selectionClick();
+    _triggerFlash(const Color(0xFFEF4444));
+    setState(() {
+      _mistakeAyahs.add(currentVerse.ayetId);
+      for (final opt in _blankOptions) {
+        if (opt.text == expectedWord) opt.isRevealed = true;
+      }
+      _filledBlanks[_activeBlankStep] = expectedWord;
+      _activeBlankStep++;
+      _maskedVerseText = _renderBoslukProgressText(q);
+    });
+    if (_activeBlankStep >= q.blankIndices.length) {
+      await Future.delayed(const Duration(milliseconds: 1100));
       if (mounted) _advanceToNext();
     }
   }
 
   Future<void> _onNextVerseOptionSelected(TalimVerseOption option) async {
     if (option.isSelected || !mounted) return;
+    final currentVerse = _verses[_currentVerseIndex];
     setState(() {
       option.isSelected = true;
       _totalQuestions++;
@@ -268,22 +325,24 @@ class _InteractiveTalimScreenState
       HapticService.roundCompleted();
       _triggerFlash(const Color(0xFF10B981));
       setState(() => _correctAnswers++);
-      await _audioController.playVerseAudioAndWait(
-        option.verse.sureId,
-        option.verse.ayetId,
-        pageNumber: widget.pageNumber,
-      );
-      if (mounted) _advanceToNext();
+      final targetPage = _isPageTransitionBaglama ? widget.pageNumber + 1 : widget.pageNumber;
+      await _audioController.playVerseAudioAndWait(option.verse.sureId, option.verse.ayetId, pageNumber: targetPage);
     } else {
       _lastBaglamaWasCorrect = false;
       HapticService.selectionClick();
       _triggerFlash(const Color(0xFFEF4444));
+      setState(() => _mistakeAyahs.add(currentVerse.ayetId));
       for (final opt in _nextVerseOptions) {
         if (opt.isTarget) opt.isRevealed = true;
       }
       setState(() {});
-      await Future.delayed(const Duration(milliseconds: 1200));
-      if (mounted) _advanceToNext();
+      await Future.delayed(const Duration(milliseconds: 1100));
+    }
+    if (!mounted) return;
+    if (_isPageTransitionBaglama) {
+      _showResitalSummary();
+    } else {
+      _advanceToNext();
     }
   }
 
@@ -304,31 +363,32 @@ class _InteractiveTalimScreenState
     }
   }
 
-  Future<void> _showResitalSummary() async {
+  void _showResitalSummary() {
     if (!mounted) return;
-    final score = _totalQuestions > 0
+    final hasScore = _totalQuestions > 0;
+    final score = hasScore
         ? ((_correctAnswers / _totalQuestions) * 100).round()
-        : 100;
-    final isPromotion = score >= 70;
-
+        : 0;
     setState(() {
       _isResitalActive = true;
       _resitalScore = score;
-      _isPromotionAchieved = isPromotion;
+      _hasObjectiveScore = hasScore;
     });
+  }
 
-    if (!isPromotion) return;
+  Future<void> _submitFsrsAndExit(HifzReviewGrade grade) async {
     try {
-      final db = ref.read(databaseProvider);
-      final currentVerse = _verses.isNotEmpty ? _verses[0] : null;
-      await _progressRepo.promotePageToHas(
-        db: db,
-        pageNumber: widget.pageNumber,
-        surahId: currentVerse?.sureId ?? 1,
-      );
+      final currentVerse = _verses.isNotEmpty ? _verses.first : null;
+      await ref.read(ezberNotifierProvider).submitFsrsReview(
+            pageId: widget.pageNumber,
+            surahId: currentVerse?.sureId,
+            grade: grade,
+            mistakeAyahs: _mistakeAyahs.toList(),
+          );
     } catch (e) {
-      debugPrint('[InteractiveTalimScreen] DB update error: $e');
+      debugPrint('[InteractiveTalimScreen] FSRS update error: $e');
     }
+    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _toggleUserRecording() async {
@@ -354,6 +414,15 @@ class _InteractiveTalimScreenState
     if (mounted) setState(() {});
   }
 
+  Future<void> _shareUserRecording() async {
+    final path = _audioController.userRecordingPath;
+    if (path == null || !File(path).existsSync()) return;
+    await Share.shareXFiles(
+      [XFile(path)],
+      text: 'Zikirce Tilavet / Arz Kaydım · Sayfa ${widget.pageNumber}',
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -361,10 +430,8 @@ class _InteractiveTalimScreenState
     final meta = _modeMeta;
     final bg = isDark ? const Color(0xFF0F1714) : const Color(0xFFF7FAF8);
     final cardBg = isDark ? const Color(0xFF1A2621) : Colors.white;
-    final primaryText =
-        isDark ? const Color(0xFFE8F0EC) : const Color(0xFF1E2B27);
-    final secondaryText =
-        isDark ? const Color(0xFFA2B5AD) : const Color(0xFF5E756C);
+    final primaryText = isDark ? const Color(0xFFE8F0EC) : const Color(0xFF1E2B27);
+    final secondaryText = isDark ? const Color(0xFFA2B5AD) : const Color(0xFF5E756C);
 
     if (_isLoading) {
       return Scaffold(
@@ -373,14 +440,8 @@ class _InteractiveTalimScreenState
       );
     }
 
-    final currentVerse =
-        _verses.isNotEmpty && _currentVerseIndex < _verses.length
-            ? _verses[_currentVerseIndex]
-            : null;
-    final currentChunk =
-        _chunks.isNotEmpty && _currentChunkIndex < _chunks.length
-            ? _chunks[_currentChunkIndex]
-            : null;
+    final currentVerse = _verses.isNotEmpty && _currentVerseIndex < _verses.length ? _verses[_currentVerseIndex] : null;
+    final currentChunk = _chunks.isNotEmpty && _currentChunkIndex < _chunks.length ? _chunks[_currentChunkIndex] : null;
     final totalChunks = _chunks.isNotEmpty ? _chunks.length : 1;
 
     return Scaffold(
@@ -392,10 +453,8 @@ class _InteractiveTalimScreenState
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TalimTopHeaderBar(
-                  surahName: currentVerse?.sure?.sureNameTurkish ??
-                      SurahDataProvider.getSurahNameForPage(widget.pageNumber),
-                  juzNo: currentVerse?.sure?.cuz ??
-                      SurahDataProvider.getJuzForPage(widget.pageNumber),
+                  surahName: currentVerse?.sure?.sureNameTurkish ?? SurahDataProvider.getSurahNameForPage(widget.pageNumber),
+                  juzNo: currentVerse?.sure?.cuz ?? SurahDataProvider.getJuzForPage(widget.pageNumber),
                   pageNumber: widget.pageNumber,
                   currentChunkNo: (_currentChunkIndex + 1).clamp(1, totalChunks),
                   totalChunks: totalChunks,
@@ -411,9 +470,7 @@ class _InteractiveTalimScreenState
                     child: TalimModeSwitcher(
                       normalizedMode: meta.normalizedMode,
                       cardBg: cardBg,
-                      borderStroke: isDark
-                          ? const Color(0xFF2C3E37)
-                          : const Color(0xFFDCE8E3),
+                      borderStroke: isDark ? const Color(0xFF2C3E37) : const Color(0xFFDCE8E3),
                       primaryTextColor: primaryText,
                       secondaryTextColor: secondaryText,
                       arabicFont: arabicFont,
@@ -421,21 +478,29 @@ class _InteractiveTalimScreenState
                       wordPool: _wordPool,
                       maskedVerseText: _maskedVerseText,
                       blankOptions: _blankOptions,
+                      boslukDifficulty: _boslukDifficulty,
+                      activeBlankStep: _activeBlankStep,
+                      totalBlanks: _blankQuestion?.blankIndices.length ?? 1,
                       currentVerse: currentVerse,
                       nextVerseOptions: _nextVerseOptions,
-                      sesliDisplayText:
-                          currentChunk?.text ?? currentVerse?.ayetText ?? '',
+                      isPageTransitionBaglama: _isPageTransitionBaglama,
+                      pageNumber: widget.pageNumber,
+                      sesliDisplayText: currentChunk?.text ?? currentVerse?.ayetText ?? '',
                       isRecording: _audioController.isRecording,
                       hasUserRecording: _audioController.hasUserRecording,
-                      isPlayingUserRecording:
-                          _audioController.isPlayingUserRecording,
+                      isPlayingUserRecording: _audioController.isPlayingUserRecording,
                       onConstructedWordTapped: _onConstructedWordTapped,
                       onWordPoolTapped: _onWordPoolTapped,
+                      onBoslukDifficultyChanged: (d) {
+                        setState(() => _boslukDifficulty = d);
+                        if (currentChunk != null) _setupBoslukQuestion(currentChunk);
+                      },
                       onBlankOptionSelected: _onBlankOptionSelected,
                       onNextVerseOptionSelected: _onNextVerseOptionSelected,
                       onTogglePlayRecording: _toggleUserRecording,
                       onPlayHafizAudio: () => _playCurrentVerseAudio(currentVerse),
                       onToggleRecord: _toggleRecording,
+                      onShareRecording: _shareUserRecording,
                     ),
                   ),
                 ),
@@ -446,18 +511,21 @@ class _InteractiveTalimScreenState
           IgnorePointer(
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 250),
-              color: (_flashColor ?? Colors.transparent)
-                  .withValues(alpha: _flashOpacity),
+              color: (_flashColor ?? Colors.transparent).withValues(alpha: _flashOpacity),
             ),
           ),
           if (_isResitalActive)
-            TalimResitalOverlay(
-              isPromotionAchieved: _isPromotionAchieved,
-              resitalScore: _resitalScore,
+            TalimFsrsRatingOverlay(
+              pageNumber: widget.pageNumber,
+              hasObjectiveScore: _hasObjectiveScore,
+              objectiveScore: _resitalScore,
+              currentStage: ref.read(hifzDailyQueueProvider).valueOrNull?.statusesByPage[widget.pageNumber]?.stage ?? HifzStage.ham,
+              currentFsrs: ref.read(hifzDailyQueueProvider).valueOrNull?.statusesByPage[widget.pageNumber]?.fsrs ?? HifzFsrsState(pageId: widget.pageNumber),
               cardBg: cardBg,
               primaryTextColor: primaryText,
               secondaryTextColor: secondaryText,
-              onComplete: () => Navigator.of(context).pop(),
+              onSelectGrade: _submitFsrsAndExit,
+              onExitWithoutSaving: () => Navigator.of(context).pop(),
             ),
         ],
       ),

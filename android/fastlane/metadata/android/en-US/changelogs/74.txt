@@ -1,0 +1,3 @@
+• Ottoman Hifz & Digital Teacher: Added curriculum wizard, FSRS study planner, Arabic voice recitation check, Mistake Notebook, and Hifz widgets.
+• Smart Sajdah & Mushaf Audio Sync: Added exit/recovery Sajdah al-Tilawah confirmation prompts and automatic Mushaf page turns while listening.
+• Diyanet 2025–2030 Hijri & Sync: Unified Imsakiye, home views, and all Android/iOS widgets on official Diyanet Hijri dates, plus Drive backup hardening.

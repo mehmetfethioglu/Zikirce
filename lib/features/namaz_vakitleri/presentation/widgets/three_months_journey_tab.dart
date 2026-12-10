@@ -123,16 +123,19 @@ class _ThreeMonthsChecklistSection extends StatelessWidget {
           Builder(
             builder: (_) {
               final scopedId = '${todayKey}_${item.id}';
-              return CheckboxListTile(
-                value: checkedIds.contains(scopedId),
-                onChanged: (_) => onToggle(scopedId),
-                contentPadding: EdgeInsets.zero,
-                dense: true,
-                controlAffinity: ListTileControlAffinity.leading,
-                activeColor: colors.accent,
-                title: Text(
-                  item.label,
-                  style: TextStyle(fontSize: 12.5, color: colors.primaryText),
+              return Material(
+                type: MaterialType.transparency,
+                child: CheckboxListTile(
+                  value: checkedIds.contains(scopedId),
+                  onChanged: (_) => onToggle(scopedId),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  controlAffinity: ListTileControlAffinity.leading,
+                  activeColor: colors.accent,
+                  title: Text(
+                    item.label,
+                    style: TextStyle(fontSize: 12.5, color: colors.primaryText),
+                  ),
                 ),
               );
             },

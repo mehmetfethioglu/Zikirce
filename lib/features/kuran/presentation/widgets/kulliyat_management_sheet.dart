@@ -11,12 +11,14 @@ class KulliyatManagementAndSettingsSheet extends ConsumerStatefulWidget {
   final bool isDark;
   final int initialSection;
   final String? initialCustomizeBookId;
+  final ValueChanged<IslamicShelfBook>? onOpenBook;
 
   const KulliyatManagementAndSettingsSheet({
     super.key,
     required this.isDark,
     this.initialSection = 0,
     this.initialCustomizeBookId,
+    this.onOpenBook,
   });
 
   @override
@@ -70,6 +72,12 @@ class _KulliyatManagementAndSettingsSheetState
             _section = 1;
           }),
           onSelectBook: (bookId) => setState(() => _selectedBookId = bookId),
+          onOpenBook: widget.onOpenBook == null
+              ? null
+              : (book) {
+                  Navigator.of(context).pop();
+                  widget.onOpenBook?.call(book);
+                },
         );
       },
     );
@@ -88,6 +96,7 @@ class _KulliyatSheetContainer extends StatelessWidget {
   final ValueChanged<int> onSelectSection;
   final ValueChanged<String> onOpenCoverCustomizer;
   final ValueChanged<String> onSelectBook;
+  final ValueChanged<IslamicShelfBook>? onOpenBook;
 
   const _KulliyatSheetContainer({
     required this.isDark,
@@ -101,6 +110,7 @@ class _KulliyatSheetContainer extends StatelessWidget {
     required this.onSelectSection,
     required this.onOpenCoverCustomizer,
     required this.onSelectBook,
+    this.onOpenBook,
   });
 
   @override
@@ -151,6 +161,7 @@ class _KulliyatSheetContainer extends StatelessWidget {
               goldColor: gold,
               onOpenCoverCustomizer: onOpenCoverCustomizer,
               onSelectBook: onSelectBook,
+              onOpenBook: onOpenBook,
             ),
           ),
         ],
@@ -173,6 +184,7 @@ class _KulliyatSectionBody extends StatelessWidget {
   final Color goldColor;
   final ValueChanged<String> onOpenCoverCustomizer;
   final ValueChanged<String> onSelectBook;
+  final ValueChanged<IslamicShelfBook>? onOpenBook;
 
   const _KulliyatSectionBody({
     required this.section,
@@ -188,6 +200,7 @@ class _KulliyatSectionBody extends StatelessWidget {
     required this.goldColor,
     required this.onOpenCoverCustomizer,
     required this.onSelectBook,
+    this.onOpenBook,
   });
 
   @override
@@ -202,6 +215,7 @@ class _KulliyatSectionBody extends StatelessWidget {
         subColor: subColor,
         goldColor: goldColor,
         onOpenCoverCustomizer: onOpenCoverCustomizer,
+        onOpenBook: onOpenBook,
       );
     }
     if (section == 1) {

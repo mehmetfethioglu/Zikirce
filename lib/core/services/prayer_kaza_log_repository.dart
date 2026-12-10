@@ -241,10 +241,11 @@ abstract final class PrayerKazaLogRepository {
 
   static Future<bool> toggleTodayPrayer(
     AppDatabase db,
-    String prayerName,
-  ) async {
+    String prayerName, [
+    DateTime? date,
+  ]) async {
     try {
-      final now = DateTime.now();
+      final now = date ?? DateTime.now();
       final todayStr =
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final city = await getSavedCity();
@@ -290,9 +291,9 @@ abstract final class PrayerKazaLogRepository {
         }
       }
 
-      await syncHomeWidgets(db);
+      await syncHomeWidgets(db, now);
 
-      final statuses = await getTodayPrayerStatuses(db, todayStr);
+      final statuses = await getTodayPrayerStatuses(db, todayStr, now);
       final completedCount = statuses.where((s) => s.isCompleted).length;
 
       if (completedCount == 5) {
@@ -315,9 +316,10 @@ abstract final class PrayerKazaLogRepository {
   static Future<List<TodayPrayerStatusItem>> getTodayPrayerStatuses(
     AppDatabase db, [
     String? dateStr,
+    DateTime? nowOverride,
   ]) async {
     try {
-      final now = DateTime.now();
+      final now = nowOverride ?? DateTime.now();
       final actualTodayStr =
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
       final today = dateStr ?? actualTodayStr;
@@ -375,12 +377,15 @@ abstract final class PrayerKazaLogRepository {
     }
   }
 
-  static Future<void> syncHomeWidgets(AppDatabase db) async {
+  static Future<void> syncHomeWidgets(
+    AppDatabase db, [
+    DateTime? nowOverride,
+  ]) async {
     try {
-      final now = DateTime.now();
+      final now = nowOverride ?? DateTime.now();
       final todayStr =
           '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-      final statuses = await getTodayPrayerStatuses(db, todayStr);
+      final statuses = await getTodayPrayerStatuses(db, todayStr, now);
       final fardTicks = {for (final s in statuses) s.prayerName: s.isCompleted};
       final kazaCounts = {for (final s in statuses) s.prayerName: s.kazaCount};
 

@@ -1,7 +1,20 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../core/services/quran_page_repository.dart';
 import 'smart_distractors_service.dart';
 import 'verse_chunker_service.dart';
+
+/// Difficulty levels controlling how many words are masked in Bosluk mode.
+enum BoslukDifficulty {
+  easy(1, 'Kolay · 1'),
+  medium(2, 'Orta · 2'),
+  hard(3, 'Zor · 3');
+
+  final int blankCount;
+  final String label;
+
+  const BoslukDifficulty(this.blankCount, this.label);
+}
 
 /// Visual and behavioral metadata for an interactive talim mode.
 class TalimModeMeta {
@@ -77,13 +90,17 @@ class TalimVerseOption {
   });
 }
 
-/// Prepared blank-fill question payload for a verse chunk.
+/// Prepared single or multi-blank question payload for a verse chunk.
 class TalimBlankQuestion {
+  final List<String> words;
+  final List<int> blankIndices;
   final String targetWord;
   final String maskedText;
   final List<TalimBlankOption> options;
 
   const TalimBlankQuestion({
+    required this.words,
+    required this.blankIndices,
     required this.targetWord,
     required this.maskedText,
     required this.options,
@@ -95,34 +112,69 @@ class TalimQuestionGenerator {
   static TalimBlankQuestion? buildBlankQuestion({
     required VerseChunk chunk,
     required List<QuranAyatModel> allVerses,
+    BoslukDifficulty difficulty = BoslukDifficulty.easy,
   }) {
     if (chunk.words.isEmpty) return null;
 
-    final blankIdx = chunk.words.length ~/ 2;
-    final targetWord = chunk.words[blankIdx];
-    final maskedText = chunk.text.replaceAll(targetWord, '_____');
+    final words = List<String>.from(chunk.words);
+    final desiredCount = difficulty.blankCount.clamp(1, math.max(1, words.length - 1)).toInt();
+    final blankIndices = _pickBalancedBlankIndices(words.length, desiredCount);
+    final targetWords = [for (final idx in blankIndices) words[idx]];
+    final targetWord = targetWords.first;
 
-    final choices = <String>{targetWord};
+    final maskedWords = List<String>.from(words);
+    for (int b = 0; b < blankIndices.length; b++) {
+      maskedWords[blankIndices[b]] = '(${b + 1}) ____';
+    }
+    final maskedText = maskedWords.join(' ');
+
+    final choices = <String>{...targetWords};
+    final poolWords = <String>[];
     for (final v in allVerses) {
-      final wList = v.ayetText.split(RegExp(r'\s+'));
-      for (final w in wList) {
-        if (w.isNotEmpty && w != targetWord && choices.length < 3) {
-          choices.add(w);
+      for (final w in v.ayetText.split(RegExp(r'\s+'))) {
+        final clean = w.trim();
+        if (clean.length >= 2 && !choices.contains(clean)) {
+          poolWords.add(clean);
         }
       }
-      if (choices.length >= 3) break;
+    }
+    poolWords.shuffle();
+    final avgLen = targetWords.fold<int>(0, (s, w) => s + w.length) / targetWords.length;
+    poolWords.sort((a, b) => (a.length - avgLen).abs().compareTo((b.length - avgLen).abs()));
+
+    final targetChoiceTotal = math.max(4, desiredCount + 3);
+    for (final w in poolWords) {
+      if (choices.length >= targetChoiceTotal) break;
+      choices.add(w);
     }
 
+    final targetSet = targetWords.toSet();
     final options = choices
-        .map((c) => TalimBlankOption(text: c, isCorrectTarget: c == targetWord))
+        .map((c) => TalimBlankOption(text: c, isCorrectTarget: targetSet.contains(c)))
         .toList()
       ..shuffle();
 
     return TalimBlankQuestion(
+      words: words,
+      blankIndices: blankIndices,
       targetWord: targetWord,
       maskedText: maskedText,
       options: options,
     );
+  }
+
+  static List<int> _pickBalancedBlankIndices(int wordCount, int desiredCount) {
+    if (wordCount <= 1 || desiredCount <= 1) return [wordCount ~/ 2];
+    final step = wordCount / (desiredCount + 1);
+    final chosen = <int>{};
+    for (int i = 1; i <= desiredCount; i++) {
+      var idx = (step * i).round().clamp(0, wordCount - 1);
+      while (chosen.contains(idx) && chosen.length < wordCount) {
+        idx = (idx + 1) % wordCount;
+      }
+      chosen.add(idx);
+    }
+    return chosen.toList()..sort();
   }
 
   static List<TalimVerseOption> buildBaglamaOptions({
@@ -141,8 +193,7 @@ class TalimQuestionGenerator {
           (v) => TalimVerseOption(
             verse: v,
             isTarget: v.id == targetVerse.id ||
-                (v.sureId == targetVerse.sureId &&
-                    v.ayetId == targetVerse.ayetId),
+                (v.sureId == targetVerse.sureId && v.ayetId == targetVerse.ayetId),
           ),
         )
         .toList();

@@ -18,6 +18,7 @@ import 'settings_about_support_page.dart';
 import 'settings_appearance_page.dart';
 import 'settings_cloud_backup_page.dart';
 import 'settings_daily_goals_page.dart';
+import 'settings_hifz_page.dart';
 import 'settings_notifications_page.dart';
 import 'settings_profile_page.dart';
 import 'settings_quran_page.dart';
@@ -178,6 +179,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           trailingText: '$quranFont • ${settings.downloadedAudioCount}',
           keywords: 'kuran hat yazı boyut cüz ses ezber lafzatullah',
           onTap: () => _openDetailPage(const SettingsQuranPage()),
+        ),
+        SettingsMenuEntry(
+          icon: Icons.school_rounded,
+          iconBgColor: const Color(0xFF0D9488),
+          title: isTr ? 'Hafızlık Ayarları' : 'Hifz Settings',
+          keywords: 'hafızlık ezber fsrs refik hatim defter program talim',
+          onTap: () => _openDetailPage(const SettingsHifzPage()),
         ),
       ],
     );

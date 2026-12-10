@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../../core/constants/surah_data_provider.dart';
 import '../../../../core/services/audio_download_service.dart';
@@ -69,6 +70,26 @@ class KuranAudioPlaybackHelper {
         );
       }
     }
+  }
+
+  /// Sayfanın son âyeti çalarken bir sonraki sayfanın ilk âyetini önceden indirir.
+  static void prefetchNextPageFirstVerse(int currentPageId) {
+    if (currentPageId >= 605) return;
+    final nextPageId = currentPageId + 1;
+    unawaited(() async {
+      try {
+        final pageData = await QuranPageRepository.getPage(nextPageId);
+        if (pageData.quranAyats.isEmpty) return;
+        final first = pageData.quranAyats.first;
+        await AudioDownloadService.ensureVerseDownloaded(
+          first.sureId,
+          first.ayetId,
+          pageId: nextPageId,
+        );
+      } catch (e) {
+        debugPrint('[KuranAudioPlaybackHelper] prefetchNextPageFirstVerse: $e');
+      }
+    }());
   }
 
   static Future<(List<QueueVerseItem>, int)> buildPageQueue({

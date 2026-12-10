@@ -37,6 +37,11 @@ class MukabeleQueueRunner {
   int queueGeneration = 0;
   bool isAdvancingWindowsItem = false;
 
+  void cancelPending() {
+    queueGeneration++;
+    isAdvancingWindowsItem = false;
+  }
+
   MukabeleQueueRunner({
     required this.ref,
     required this.player,
@@ -150,12 +155,15 @@ class MukabeleQueueRunner {
     int seekMs = 0,
     bool useFallbackCdn = false,
   }) async {
+    if (isDisposed()) return;
     final state = getState();
     final verses = state.pageVerses;
     if (verses.isEmpty || startVerseIndex < 0 || startVerseIndex >= verses.length) {
       return;
     }
 
+    final isBesmeleEnabled =
+        ref.read(settingsProvider).isPlayBesmeleOnStartEnabled;
     final myQueueGen = ++queueGeneration;
     emitState(state.copyWith(isBuffering: true, activeWordOrder: 0));
     try {
@@ -165,16 +173,18 @@ class MukabeleQueueRunner {
     } catch (e) {
       debugPrint('[MukabeleQueueRunner] stop active audio warning: $e');
     }
+    if (isDisposed() || myQueueGen != queueGeneration) return;
 
     await AudioSyncService.configureAudioSession();
     await IosNowPlayingService.beginTransitionTask();
+    if (isDisposed() || myQueueGen != queueGeneration) return;
+
     final planned = MukabeleQueuePlanner.buildPageQueue(
       verses,
       startVerseIndex: startVerseIndex,
       includeInitialBesmele: includeInitialBesmele,
       seekMs: seekMs,
-      isBesmeleSettingEnabled:
-          ref.read(settingsProvider).isPlayBesmeleOnStartEnabled,
+      isBesmeleSettingEnabled: isBesmeleEnabled,
     );
     if (planned.needsBesmeleDownload) repo.prefetchBesmele();
     if (isDisposed() || myQueueGen != queueGeneration) return;
@@ -193,6 +203,10 @@ class MukabeleQueueRunner {
     int seekMs = 0,
     bool useFallbackCdn = false,
   }) async {
+    if (isDisposed()) {
+      isAdvancingWindowsItem = false;
+      return;
+    }
     final state = getState();
     if (qIdx < 0 || qIdx >= playlistItems.length || state.pageVerses.isEmpty) {
       isAdvancingWindowsItem = false;
@@ -243,6 +257,7 @@ class MukabeleQueueRunner {
       if (isDisposed() || myGen != queueGeneration) return;
       if (player.playing) await player.pause();
       await player.setLoopMode(LoopMode.off);
+      if (isDisposed() || myGen != queueGeneration) return;
       await player.setAudioSource(
         source,
         initialPosition:
@@ -251,6 +266,7 @@ class MukabeleQueueRunner {
       if (isDisposed() || myGen != queueGeneration) return;
 
       await player.setSpeed(updated.playbackSpeed);
+      if (isDisposed() || myGen != queueGeneration) return;
       clock.reset(
         seekMs: seekMs,
         isPlaying: false,
@@ -270,7 +286,7 @@ class MukabeleQueueRunner {
     } catch (e) {
       isAdvancingWindowsItem = false;
       debugPrint('[MukabeleQueueRunner] Single item playback error: $e');
-      if (!useFallbackCdn && myGen == queueGeneration) {
+      if (!isDisposed() && !useFallbackCdn && myGen == queueGeneration) {
         await playQueueItem(qIdx, seekMs: seekMs, useFallbackCdn: true);
       }
     }
@@ -283,6 +299,7 @@ class MukabeleQueueRunner {
     required bool scrollVerse,
     required bool shouldPrefetch,
   }) {
+    if (isDisposed()) return;
     final state = getState();
     if (isBesmele) {
       MukabeleProgressService.syncExternalAudio(

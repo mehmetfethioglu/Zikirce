@@ -7,6 +7,8 @@ class MemorizationTalimGridSection extends StatelessWidget {
   final Color secondaryText;
   final VoidCallback onOpenAudioListening;
   final ValueChanged<String> onOpenMode;
+  final VoidCallback? onOpenWorkshop;
+  final VoidCallback? onOpenDigitalHoca;
 
   const MemorizationTalimGridSection({
     super.key,
@@ -16,6 +18,8 @@ class MemorizationTalimGridSection extends StatelessWidget {
     required this.secondaryText,
     required this.onOpenAudioListening,
     required this.onOpenMode,
+    this.onOpenWorkshop,
+    this.onOpenDigitalHoca,
   });
 
   @override
@@ -31,6 +35,16 @@ class MemorizationTalimGridSection extends StatelessWidget {
             color: primaryText,
           ),
         ),
+        if (onOpenWorkshop != null) ...[
+          const SizedBox(height: 10),
+          _WorkshopHeroCard(
+            cardBg: cardBg,
+            borderStroke: borderStroke,
+            primaryText: primaryText,
+            secondaryText: secondaryText,
+            onTap: onOpenWorkshop!,
+          ),
+        ],
         const SizedBox(height: 12),
         GridView.count(
           crossAxisCount: 2,
@@ -95,9 +109,88 @@ class MemorizationTalimGridSection extends StatelessWidget {
               secondaryText: secondaryText,
               onTap: () => onOpenMode('Talim'),
             ),
+            MemorizationTalimGridCard(
+              iconEmoji: '🧑‍🏫',
+              title: 'Dijital Hoca (STT)',
+              desc: 'Sesli Ezber Dinlet',
+              color: const Color(0xFF059669),
+              cardBg: cardBg,
+              borderStroke: borderStroke,
+              primaryText: primaryText,
+              secondaryText: secondaryText,
+              onTap: onOpenDigitalHoca ?? () => onOpenMode('Talim'),
+            ),
           ],
         ),
       ],
+    );
+  }
+}
+
+class _WorkshopHeroCard extends StatelessWidget {
+  final Color cardBg;
+  final Color borderStroke;
+  final Color primaryText;
+  final Color secondaryText;
+  final VoidCallback onTap;
+
+  const _WorkshopHeroCard({
+    required this.cardBg,
+    required this.borderStroke,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const teal = Color(0xFF0D9488);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: cardBg,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: teal.withValues(alpha: 0.45), width: 1.5),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: teal.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                alignment: Alignment.center,
+                child: const Text('🧠', style: TextStyle(fontSize: 21)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '4 Aşamalı Ezber Atölyesi',
+                      style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: primaryText),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Meal · Echo · Kümülatif Zincir · Kademeli Perde',
+                      style: TextStyle(fontSize: 11, color: secondaryText),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 15, color: teal),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

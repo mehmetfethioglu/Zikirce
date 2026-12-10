@@ -7,6 +7,8 @@ import '../../domain/interactive_talim_models.dart';
 class TalimBaglamaModeView extends StatelessWidget {
   final QuranAyatModel? currentVerse;
   final List<TalimVerseOption> options;
+  final bool isPageTransition;
+  final int pageNumber;
   final Color cardBg;
   final Color borderStroke;
   final Color primaryTextColor;
@@ -18,6 +20,8 @@ class TalimBaglamaModeView extends StatelessWidget {
     super.key,
     required this.currentVerse,
     required this.options,
+    this.isPageTransition = false,
+    this.pageNumber = 1,
     required this.cardBg,
     required this.borderStroke,
     required this.primaryTextColor,
@@ -29,6 +33,7 @@ class TalimBaglamaModeView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final badgeColor = isPageTransition ? const Color(0xFFD97706) : const Color(0xFF0284C7);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -37,23 +42,31 @@ class TalimBaglamaModeView extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
             decoration: BoxDecoration(
-              color: const Color(0xFF0284C7).withValues(alpha: 0.12),
+              color: badgeColor.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: const Color(0xFF0284C7).withValues(alpha: 0.3),
+                color: badgeColor.withValues(alpha: 0.35),
               ),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.link_rounded, color: Color(0xFF0284C7), size: 16),
-                SizedBox(width: 6),
-                Text(
-                  'Sonraki Ayeti Bulup Bağlayınız',
-                  style: TextStyle(
-                    color: Color(0xFF0284C7),
-                    fontWeight: FontWeight.bold,
-                    fontSize: 12.5,
+                Icon(
+                  isPageTransition ? Icons.auto_stories_rounded : Icons.link_rounded,
+                  color: badgeColor,
+                  size: 16,
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    isPageTransition
+                        ? '📄 Sayfa Sonu → Sayfa ${pageNumber + 1} Başı (Ulama)'
+                        : 'Sonraki Ayeti Bulup Bağlayınız',
+                    style: TextStyle(
+                      color: badgeColor,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 12.5,
+                    ),
                   ),
                 ),
               ],

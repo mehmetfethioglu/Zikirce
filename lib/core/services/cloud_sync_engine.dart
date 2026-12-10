@@ -48,7 +48,14 @@ class CloudSyncEngine {
   bool _useDriveRootFallback = false;
   final CloudSyncAuthBackoff _authBackoff = CloudSyncAuthBackoff();
 
-  void resetAuthBackoff() => _authBackoff.reset();
+  bool get isAuthDeniedBlocked =>
+      _authBackoff.isBlocked && _authBackoff.blockReason == 'forbidden';
+
+  void resetAuthBackoff() {
+    _authBackoff.reset();
+    _useDriveRootFallback = false;
+    _cachedSyncFileId = null;
+  }
 
   void setContainer(ProviderContainer container) =>
       CloudSyncRefStore.setContainer(container);

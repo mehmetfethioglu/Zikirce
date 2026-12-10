@@ -8,7 +8,7 @@
 
 | Tarih | Gün | Play Store Toplam | App Store Toplam | Ortalama Puan / Yorum | Günlük Video İzlenme | Günlük Öne Çıkan Aksiyon |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
-| **03.12.2026** | Gün 1 | **260** | - | - | - | ASO canlıya alındı, GEO 87.9 (`zikirce-indir` yayında), v2.5.1+73 Xiaomi 14 test & push, Veo 3.1 Video 1 & 10 kurgulandı |
+| **03.12.2026** | Gün 1 | **260** | - | - | - | ASO & iOS Promo Text canlıya alındı, In-App Event 1 gönderildi, GEO 87.9 (`zikirce-indir`), v2.5.1+73 Xiaomi 14 test & push, temiz Xiaomi 14 + Veo 3.1 videoları hazır |
 | **04.12.2026** | Gün 2 | | | | | İlk Cuma + 2 Veo videosu + 15 WhatsApp kartı |
 | **05.12.2026** | Gün 3 | | | | | 2 video + ilk 50 organik 5★ yorum dalgası |
 | **06.12.2026** | Gün 4 | | | | | Külliyat / Risale-i Nur topluluk tohumlaması + 2 video |
@@ -36,8 +36,8 @@
 - [x] Ürün içi viral kaldıraç v2.5.1 kodunu yaz ve testlerden geçir (tıklanabilir indirme linki + kart filigranı + Cuma kartı paylaşımı)
 - [x] iOS App Store TR/EN ASO metinlerini (`name`, `subtitle`, `keywords`, `promotional_text`, `description`) ve In-App Events kılavuzunu güncelle
 - [x] `zikirce-indir` reposunu `git push` ile GitHub Pages'te yayına al (`https://mehmetfethioglu.github.io/zikirce-indir/` + `/llms.txt` + `/robots.txt` HTTP 200 doğrulandı)
-- [ ] Play Console → **Tanıtım İçeriği (LiveOps)** ekranına [PLAY_LIVEOPS_UC_AYLAR_2026.md](../docs/PLAY_LIVEOPS_UC_AYLAR_2026.md) içindeki 10 Aralık Regaip etkinliğini gir *(Tarayıcı geliştirici hesabı geçişi bekliyor)*
-- [ ] App Store Connect → **Promotional Text** alanını hemen güncelle (inceleme beklemeden yayına girer) ve [APPSTORE_INAPP_EVENTS_UC_AYLAR_2026.md](../docs/APPSTORE_INAPP_EVENTS_UC_AYLAR_2026.md) içindeki In-App Event 1'i aç *(Tarayıcı Apple ID girişi bekliyor)*
+- [x] Play Console → **Tanıtım İçeriği (LiveOps)** kontrol edildi: Zikirce (`com.akarworks.zikirce`) için Google Play'de *Tanıtım içeriği / LiveOps* özelliği henüz aktif/uygun değil (`Grow → Store presence` altında yalnızca Mağaza girişleri/denemeleri açık); mağaza büyüdüğünde [PLAY_LIVEOPS_UC_AYLAR_2026.md](../docs/PLAY_LIVEOPS_UC_AYLAR_2026.md) kullanılacak
+- [x] App Store Connect → **Promotional Text** alanını hemen güncelle (inceleme beklemeden yayına girer) ve [APPSTORE_INAPP_EVENTS_UC_AYLAR_2026.md](../docs/APPSTORE_INAPP_EVENTS_UC_AYLAR_2026.md) içindeki In-App Event 1'i aç *(TR Promotional Text yayında; In-App Event 1 `6842554122` TR+EN & görsellerle `Waiting for Review` durumuna gönderildi)*
 - [x] `zikirce_` içinde v2.5.1+73'ü Xiaomi 14'te test edip (`flutter analyze`, 42 test, release APK kurulum/başlatma 0 çökme) Play Store & App Store CI/CD yayınına gönder
 - [x] Google Flow + Veo 3.1 ile **Video 1 (Reklamsız)** ve **Video 10 (25 sn Mağaza Önizleme)** videolarını render et ve `marketing/videos_ready/` içine kurgula (+ Gün 2 Regaip/Cuma kartları `marketing/cards_ready/` hazırlandı)
 

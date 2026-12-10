@@ -221,6 +221,39 @@ class LocalNotificationService {
         isEnabled: isEnabled,
       );
 
+  static Future<void> scheduleCustomDailyReminder({
+    required int id,
+    required String timeHhmm,
+    required bool isEnabled,
+    required int defaultHour,
+    required int defaultMinute,
+    required String title,
+    required String body,
+    required String payload,
+    required String logLabel,
+  }) =>
+      LocalNotificationDailyAndDownload.scheduleDailyReminder(
+        plugin: _notificationsPlugin,
+        id: id,
+        timeHhmm: timeHhmm,
+        isEnabled: isEnabled,
+        defaultHour: defaultHour,
+        defaultMinute: defaultMinute,
+        title: title,
+        body: body,
+        payload: payload,
+        logLabel: logLabel,
+      );
+
+  static Future<void> cancelNotificationById(int id) async {
+    if (Platform.isWindows) return;
+    try {
+      await _notificationsPlugin.cancel(id);
+    } catch (e) {
+      debugPrint('[LocalNotificationService] cancel($id) error: $e');
+    }
+  }
+
   static Future<void> showTestNotification({String? sound}) =>
       LocalNotificationDailyAndDownload.showTestNotification(
         _notificationsPlugin,

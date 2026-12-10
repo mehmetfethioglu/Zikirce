@@ -8,6 +8,7 @@ import '../../../../core/providers/database_provider.dart';
 import '../../../../core/providers/google_drive_backup_provider.dart';
 import '../../../../core/services/cloud_sync_engine.dart';
 import '../../../../core/services/google_drive_backup_service.dart';
+import '../../../../core/services/google_drive_error_mapper.dart';
 import '../../../../core/services/google_oauth_sheet.dart';
 import '../../../../core/session/session_providers.dart';
 import '../../../../core/session/user_session.dart';
@@ -76,6 +77,8 @@ class SettingsCloudBackupActions {
     final success =
         await GoogleOAuthSheet.startOAuth(context, sessionId: activeSession.id);
     if (!success) return false;
+    GoogleDriveBackupService.resetAutoBackupBackoff();
+    CloudSyncEngine.instance.resetAuthBackoff();
     final sp = await SharedPreferences.getInstance();
     final isDefault = activeSession.id == UserSession.defaultSessionId;
     final email = sp.getString('GoogleDrive_UserEmail_${activeSession.id}') ??
@@ -90,6 +93,7 @@ class SettingsCloudBackupActions {
 
   static Future<void> signOut(WidgetRef ref) async {
     await ref.read(googleDriveBackupServiceProvider).signOut();
+    CloudSyncEngine.instance.resetAuthBackoff();
     final active = ref.read(activeSessionProvider);
     await ref
         .read(sessionProvider.notifier)
@@ -119,6 +123,12 @@ class SettingsCloudBackupActions {
       return false;
     }
     final success = await CloudSyncEngine.instance.pullAndMerge(ref, force: true);
+    if (!success && CloudSyncEngine.instance.isAuthDeniedBlocked) {
+      throw const GoogleDriveApiException(
+        kind: GoogleDriveErrorKind.insufficientScope,
+        statusCode: 403,
+      );
+    }
     ref.invalidate(hatimStatsProvider);
     ref.invalidate(hatimListStreamProvider);
     ref.invalidate(activeMukabeleHatimProvider);
@@ -176,7 +186,13 @@ class SettingsCloudBackupActions {
       }
     } catch (e) {
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Geri yükleme hatası: $e')));
+        final msg = GoogleDriveErrorMapper.formatUserError(
+          e,
+          isTurkish: context.l10n.isTurkish,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Geri yükleme hatası: $msg')),
+        );
       }
     } finally {
       setProcessing(false);

@@ -10,6 +10,8 @@ import 'islamic_bookshelf_entities.dart';
 /// Külliyat Rafı State Notifier (Raf sıralama, cilt özelleştirme ve % ilerleme kaydı)
 class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
   static const String _prefsKey = 'zikirce_tahrir_bookshelf_v2';
+  static const String _optInMigrationKey =
+      'zikirce_tahrir_bookshelf_optin_migrated_v3';
 
   IslamicBookshelfNotifier() : super(IslamicBookshelfCatalog.defaultBooks()) {
     _loadFromPrefs();
@@ -30,11 +32,13 @@ class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
               return b.copyWith(
                 currentPage: lastMushafPage.clamp(1, 604),
                 hasStartedReading: true,
+                isVisible: true,
               );
             }
             return b;
           }).toList();
         }
+        await prefs.setBool(_optInMigrationKey, true);
         return;
       }
 
@@ -45,20 +49,22 @@ class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
             item['id'] as String: item,
       };
 
-      state = defaults.map((def) {
+      var loaded = defaults.map((def) {
         final s = savedMap[def.id];
         if (s == null) return def;
         int curPage = (s['currentPage'] as num?)?.toInt() ?? def.currentPage;
         bool started =
             (s['hasStartedReading'] as bool?) ?? def.hasStartedReading;
+        bool visible = (s['isVisible'] as bool?) ?? def.isVisible;
         if (def.id == 'book_mushaf' && lastMushafPage > curPage) {
           curPage = lastMushafPage.clamp(1, 604);
           started = true;
+          visible = true;
         }
         return def.copyWith(
           shelfNumber: 2,
           sortOrder: (s['sortOrder'] as num?)?.toInt() ?? def.sortOrder,
-          isVisible: (s['isVisible'] as bool?) ?? def.isVisible,
+          isVisible: visible,
           currentPage: curPage.clamp(1, def.totalPages),
           totalPages: def.totalPages,
           hasStartedReading: started,
@@ -71,7 +77,24 @@ class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
       }).toList()
         ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
 
-      if (savedMap.length < defaults.length) {
+      final optInMigrated = prefs.getBool(_optInMigrationKey) == true;
+      var migratedDirty = false;
+      if (!optInMigrated) {
+        final allLegacyVisible = savedMap.values.every(
+          (entry) => entry['isVisible'] != false,
+        );
+        if (allLegacyVisible) {
+          loaded = [
+            for (final b in loaded) b.copyWith(isVisible: b.hasStartedReading),
+          ];
+          migratedDirty = true;
+        }
+        await prefs.setBool(_optInMigrationKey, true);
+      }
+
+      state = loaded;
+
+      if (migratedDirty || savedMap.length < defaults.length) {
         await _saveToPrefs(triggerCloudSync: false);
       }
     } catch (e) {
@@ -123,6 +146,7 @@ class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
             currentPage: pageNumber.clamp(1, totalPages ?? b.totalPages),
             totalPages: totalPages ?? b.totalPages,
             hasStartedReading: true,
+            isVisible: true,
             lastReadAtMs: nowMs,
           )
         else
@@ -175,6 +199,40 @@ class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
     await _saveToPrefs();
   }
 
+  Future<void> setBookVisibility(String bookId, bool visible) async {
+    state = [
+      for (final b in state)
+        if (b.id == bookId) b.copyWith(isVisible: visible) else b,
+    ];
+    await _saveToPrefs();
+  }
+
+  Future<void> moveVisibleBookOrder(String bookId, int delta) async {
+    final visibleIndices = <int>[
+      for (int i = 0; i < state.length; i++)
+        if (state[i].isVisible) i,
+    ];
+    final targetIdx = state.indexWhere((b) => b.id == bookId && b.isVisible);
+    if (targetIdx == -1) return;
+    final visiblePos = visibleIndices.indexOf(targetIdx);
+    final nextVisiblePos = visiblePos + delta;
+    if (visiblePos == -1 ||
+        nextVisiblePos < 0 ||
+        nextVisiblePos >= visibleIndices.length) {
+      return;
+    }
+
+    final swapIdx = visibleIndices[nextVisiblePos];
+    final updated = List<IslamicShelfBook>.from(state);
+    final item = updated.removeAt(targetIdx);
+    updated.insert(swapIdx, item);
+    for (int i = 0; i < updated.length; i++) {
+      updated[i] = updated[i].copyWith(sortOrder: i);
+    }
+    state = updated;
+    await _saveToPrefs();
+  }
+
   Future<void> moveBookOrder(String bookId, int delta) async {
     final idx = state.indexWhere((b) => b.id == bookId);
     if (idx == -1) return;
@@ -201,6 +259,7 @@ class IslamicBookshelfNotifier extends StateNotifier<List<IslamicShelfBook>> {
         return def.copyWith(
           currentPage: saved.$1.clamp(1, def.totalPages),
           hasStartedReading: saved.$2,
+          isVisible: saved.$2,
         );
       }
       return def;

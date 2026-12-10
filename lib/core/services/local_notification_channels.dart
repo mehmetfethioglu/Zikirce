@@ -23,6 +23,9 @@ abstract final class NotificationIds {
   static const int baseSeasonalReligiousDayNotificationId = 8400;
   static const int ramadanSahurNotificationId = 8500;
   static const int ramadanIftarNotificationId = 8501;
+  static const int hifzMorningReminderNotificationId = 8600;
+  static const int hifzEveningReminderNotificationId = 8601;
+  static const int hifzFadingAlertNotificationId = 8602;
   static const int audioDownloadNotificationId = 9000;
   static const String darwinLongAudioCategory = 'zikirce_long_spiritual_audio';
 }

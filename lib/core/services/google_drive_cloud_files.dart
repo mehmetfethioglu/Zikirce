@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 import 'cloud_sync_payload_codec.dart';
 import 'google_drive_auth_helper.dart';
+import 'google_drive_error_mapper.dart';
 
 class GoogleDriveCloudFiles {
   static const String driveFilesEndpoint =
@@ -47,18 +48,22 @@ class GoogleDriveCloudFiles {
   }
 
   Future<String?> downloadFileContent(String token, String fileId) async {
-    final res = await dio.get(
-      '$driveFilesEndpoint/$fileId?alt=media',
-      options: Options(
-        headers: {'Authorization': 'Bearer $token'},
-        responseType: ResponseType.plain,
-        followRedirects: true,
-      ),
-    );
-    if (res.statusCode == 200 && res.data != null) {
-      return res.data.toString();
+    try {
+      final res = await dio.get(
+        '$driveFilesEndpoint/$fileId?alt=media',
+        options: Options(
+          headers: {'Authorization': 'Bearer $token'},
+          responseType: ResponseType.plain,
+          followRedirects: true,
+        ),
+      );
+      if (res.statusCode == 200 && res.data != null) {
+        return res.data.toString();
+      }
+      throw Exception('Drive indirme başarısız: HTTP ${res.statusCode}');
+    } on DioException catch (e) {
+      throw GoogleDriveErrorMapper.fromDioException(e);
     }
-    throw Exception('Drive indirme başarısız: HTTP ${res.statusCode}');
   }
 
   Future<List<CloudBackupInfo>> listCloudBackups(String? token) async {
@@ -241,19 +246,27 @@ class GoogleDriveCloudFiles {
         useAppData: true,
       );
     } on DioException catch (e) {
-      if (e.response?.statusCode == 403) {
+      final mapped = GoogleDriveErrorMapper.fromDioException(e);
+      if (e.response?.statusCode == 403 &&
+          mapped.kind != GoogleDriveErrorKind.storageQuotaExceeded &&
+          mapped.kind != GoogleDriveErrorKind.apiNotEnabled &&
+          mapped.kind != GoogleDriveErrorKind.rateLimited) {
         debugPrint(
-          '[GoogleDrive] appDataFolder 403 döndü; drive.file kök dizinine yükleniyor.',
+          '[GoogleDrive] appDataFolder 403 (${mapped.apiReason ?? 'unknown'}); drive.file kök dizinine yükleniyor.',
         );
-        await _uploadToSpace(
-          token: token,
-          jsonContent: jsonContent,
-          streak: streak,
-          useAppData: false,
-        );
-      } else {
-        rethrow;
+        try {
+          await _uploadToSpace(
+            token: token,
+            jsonContent: jsonContent,
+            streak: streak,
+            useAppData: false,
+          );
+          return;
+        } on DioException catch (fallbackErr) {
+          throw GoogleDriveErrorMapper.fromDioException(fallbackErr);
+        }
       }
+      throw mapped;
     }
   }
 
@@ -281,16 +294,32 @@ class GoogleDriveCloudFiles {
       }
     }
     if (existingFileId != null && existingFileId.isNotEmpty) {
-      await dio.patch(
-        '$driveUploadEndpoint/$existingFileId?uploadType=media',
-        data: jsonContent,
-        options: Options(
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json; charset=UTF-8',
-          },
-        ),
-      );
+      final contentBytes = utf8.encode(jsonContent);
+      try {
+        await dio.patch(
+          '$driveUploadEndpoint/$existingFileId?uploadType=media',
+          data: contentBytes,
+          options: Options(
+            headers: {
+              'Authorization': 'Bearer $token',
+              'Content-Type': 'application/json; charset=UTF-8',
+              Headers.contentLengthHeader: contentBytes.length,
+            },
+          ),
+        );
+      } on DioException catch (patchErr) {
+        if (patchErr.response?.statusCode == 404 ||
+            GoogleDriveErrorMapper.isFilePermissionError(patchErr)) {
+          await _uploadMultipart(
+            token,
+            backupFileName,
+            jsonContent,
+            useAppData: useAppData,
+          );
+        } else {
+          rethrow;
+        }
+      }
     } else {
       await _uploadMultipart(
         token,

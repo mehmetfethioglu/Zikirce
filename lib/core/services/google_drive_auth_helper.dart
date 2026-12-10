@@ -120,6 +120,7 @@ class GoogleDriveAuthHelper {
   static const String accessTokenKey = 'GoogleDrive_AccessToken';
   static const String refreshTokenKey = 'GoogleDrive_RefreshToken';
   static const String tokenExpiryKey = 'GoogleDrive_TokenExpiry';
+  static const String grantedScopesKey = GoogleOAuthConstants.grantedScopesKey;
   static const String userEmailKey = 'GoogleDrive_UserEmail';
   static const String userNameKey = 'GoogleDrive_UserName';
   static const String lastBackupTicksKey = 'LastGoogleDriveBackupTicks';
@@ -193,15 +194,18 @@ class GoogleDriveAuthHelper {
         await SecureStorageHelper.delete('${accessTokenKey}_default_user');
         await SecureStorageHelper.delete('${refreshTokenKey}_default_user');
         await prefs.remove(tokenExpiryKey);
+        await prefs.remove(grantedScopesKey);
         await prefs.remove(userEmailKey);
         await prefs.remove(userNameKey);
         await prefs.remove('${tokenExpiryKey}_default_user');
+        await prefs.remove('${grantedScopesKey}_default_user');
         await prefs.remove('${userEmailKey}_default_user');
         await prefs.remove('${userNameKey}_default_user');
       } else {
         await SecureStorageHelper.delete(sp.sKey(accessTokenKey));
         await SecureStorageHelper.delete(sp.sKey(refreshTokenKey));
         await prefs.remove(sp.sKey(tokenExpiryKey));
+        await prefs.remove(sp.sKey(grantedScopesKey));
         await prefs.remove(sp.sKey(userEmailKey));
         await prefs.remove(sp.sKey(userNameKey));
       }
@@ -210,7 +214,7 @@ class GoogleDriveAuthHelper {
     }
   }
 
-  Future<String?> getValidAccessToken() async {
+  Future<String?> getValidAccessToken({bool forceRefresh = false}) async {
     try {
       var token = await SecureStorageHelper.read(sp.sKey(accessTokenKey));
       if (sp.isDefaultSession && (token == null || token.isEmpty)) {
@@ -219,12 +223,14 @@ class GoogleDriveAuthHelper {
       if (token == null || token.isEmpty) return null;
 
       final prefs = await SharedPreferences.getInstance();
-      var expiryMs = PrefUtils.getInt(prefs, sp.sKey(tokenExpiryKey), 0);
-      if (sp.isDefaultSession && expiryMs == 0) {
-        expiryMs = PrefUtils.getInt(prefs, tokenExpiryKey, 0);
-      }
-      if (DateTime.now().millisecondsSinceEpoch < (expiryMs - 300000)) {
-        return token;
+      if (!forceRefresh) {
+        var expiryMs = PrefUtils.getInt(prefs, sp.sKey(tokenExpiryKey), 0);
+        if (sp.isDefaultSession && expiryMs == 0) {
+          expiryMs = PrefUtils.getInt(prefs, tokenExpiryKey, 0);
+        }
+        if (DateTime.now().millisecondsSinceEpoch < (expiryMs - 300000)) {
+          return token;
+        }
       }
 
       var refreshToken = await SecureStorageHelper.read(sp.sKey(refreshTokenKey));
@@ -259,6 +265,7 @@ class GoogleDriveAuthHelper {
       final newAccessToken = data['access_token']?.toString() ?? '';
       final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
       final newRefreshToken = data['refresh_token']?.toString();
+      final refreshedScope = data['scope']?.toString().trim() ?? '';
 
       if (sp.isDefaultSession) {
         await SecureStorageHelper.write(accessTokenKey, newAccessToken);
@@ -281,6 +288,9 @@ class GoogleDriveAuthHelper {
         tokenExpiryKey,
         DateTime.now().millisecondsSinceEpoch + (expiresIn * 1000),
       );
+      if (refreshedScope.isNotEmpty) {
+        await sp.setString(prefs, grantedScopesKey, refreshedScope);
+      }
       return newAccessToken;
     } catch (e) {
       debugPrint('[GoogleDrive] Token refresh error: $e');

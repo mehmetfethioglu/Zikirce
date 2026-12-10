@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'google_drive_error_mapper.dart';
 
 String _encodeCompactJsonIsolate(Map<String, dynamic> data) => jsonEncode(data);
 
@@ -125,7 +126,13 @@ class CloudSyncAuthBackoff {
     _blockReason = null;
   }
 
-  static bool isAuthDeniedException(Object error) =>
-      error is DioException &&
-      (error.response?.statusCode == 401 || error.response?.statusCode == 403);
+  static bool isAuthDeniedException(Object error) {
+    if (error is GoogleDriveApiException) {
+      return error.needsReauth ||
+          error.statusCode == 401 ||
+          error.statusCode == 403;
+    }
+    return error is DioException &&
+        (error.response?.statusCode == 401 || error.response?.statusCode == 403);
+  }
 }

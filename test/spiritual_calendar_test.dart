@@ -121,6 +121,8 @@ void main() {
       final dec10 = ReligiousCalendarService.getOverview(
         DateTime(2026, 12, 10, 10, 0),
       );
+      expect(dec10.hijriDate.format(), equals('1 Recep 1448'));
+      expect(dec10.nextReligiousDay.hijriLabelTr, equals('1 Recep 1448'));
       expect(dec10.coincidingNextDays.length, 2);
       final combined = dec10.combinedNextTitle(true);
       expect(combined, contains('Üç Ayların Başlangıcı'));
@@ -152,6 +154,9 @@ void main() {
         overrides: [
           databaseProvider.overrideWithValue(db),
           activeSessionProvider.overrideWithValue(UserSession.defaultSession()),
+          spiritualCalendarOverviewProvider.overrideWithValue(
+            ReligiousCalendarService.getOverview(DateTime(2026, 12, 1, 10, 0)),
+          ),
           timeTickerStreamProvider.overrideWith(
             (ref) => Stream.value(DateTime(2026, 12, 1, 10, 0)),
           ),

@@ -15,6 +15,7 @@ import 'data_reconciliation_service.dart';
 import 'google_drive_auth_helper.dart';
 import 'google_drive_backup_exporter.dart';
 import 'google_drive_cloud_files.dart';
+import 'google_drive_error_mapper.dart';
 import 'google_drive_restore_profile_streak.dart';
 import 'google_drive_restore_settings.dart';
 import 'google_drive_restore_tables.dart';
@@ -81,7 +82,8 @@ class GoogleDriveBackupService {
     resetAutoBackupBackoff();
     await _auth.signOut();
   }
-  Future<String?> getValidAccessToken() => _auth.getValidAccessToken();
+  Future<String?> getValidAccessToken({bool forceRefresh = false}) =>
+      _auth.getValidAccessToken(forceRefresh: forceRefresh);
 
   Future<Map<String, dynamic>> createBackupPayload({
     bool includeAvatarBase64 = true,
@@ -198,11 +200,24 @@ class GoogleDriveBackupService {
 
     final prefs = await SharedPreferences.getInstance();
     if (token != null && token.isNotEmpty) {
+      final streak = PrefUtils.getIntFromKeys(
+          prefs, ['current_streak', 'CurrentStreak'], 0);
       try {
-        final streak = PrefUtils.getIntFromKeys(
-            prefs, ['current_streak', 'CurrentStreak'], 0);
         await _cloudFiles.uploadBackupContent(
             token: token, jsonContent: jsonContent, streak: streak);
+      } on GoogleDriveApiException catch (e) {
+        if (e.kind == GoogleDriveErrorKind.unauthenticated) {
+          final refreshedToken = await getValidAccessToken(forceRefresh: true);
+          if (refreshedToken != null && refreshedToken.isNotEmpty) {
+            await _cloudFiles.uploadBackupContent(
+                token: refreshedToken, jsonContent: jsonContent, streak: streak);
+          } else {
+            rethrow;
+          }
+        } else {
+          debugPrint('[GoogleDrive] Upload to Drive error: $e');
+          rethrow;
+        }
       } catch (e) {
         debugPrint('[GoogleDrive] Upload to Drive error: $e');
         rethrow;
@@ -260,8 +275,23 @@ class GoogleDriveBackupService {
         if (backups.isNotEmpty) targetFileId = backups.first.fileId;
       }
       if (targetFileId.isNotEmpty && !targetFileId.startsWith('local:')) {
-        final content =
-            await _cloudFiles.downloadFileContent(token, targetFileId);
+        String? content;
+        try {
+          content = await _cloudFiles.downloadFileContent(token, targetFileId);
+        } on GoogleDriveApiException catch (e) {
+          if (e.kind == GoogleDriveErrorKind.unauthenticated) {
+            final refreshedToken =
+                await getValidAccessToken(forceRefresh: true);
+            if (refreshedToken != null && refreshedToken.isNotEmpty) {
+              content = await _cloudFiles.downloadFileContent(
+                  refreshedToken, targetFileId);
+            } else {
+              rethrow;
+            }
+          } else {
+            rethrow;
+          }
+        }
         if (content != null) return restoreFromJson(content);
       }
     }

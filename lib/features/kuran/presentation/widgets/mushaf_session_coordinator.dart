@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/constants/surah_data_provider.dart';
 import '../../../../core/providers/database_provider.dart';
+import '../../../../core/providers/tv_mode_provider.dart';
 import '../../../../core/services/celebration_service.dart';
 import '../../../../core/services/cloud_sync_engine.dart';
 import '../../../../core/services/haptic_service.dart';
@@ -14,12 +15,12 @@ import '../../../gamification/services/custom_badge_service.dart';
 import '../../../hatim/presentation/widgets/hatim_duasi_modal.dart';
 import '../../../hatim/providers/hatim_providers.dart';
 import '../../data/mushaf_session_repository.dart';
-import '../../data/tilavet_secdesi_data.dart';
 import '../../providers/kuran_providers.dart';
-import '../../providers/tilavet_secdesi_provider.dart';
+import '../../providers/tilavet_secdesi_session_tracker.dart';
 import 'add_custom_quran_badge_sheet.dart';
 import 'mushaf_exit_dialogs.dart';
-import 'tilavet_secdesi_exit_dialog.dart';
+import 'mushaf_hatim_auto_saver.dart';
+import 'tilavet_secdesi_prompt_coordinator.dart';
 
 SureItem? detectSurahOnVisiblePages({
   required WidgetRef ref,
@@ -75,52 +76,21 @@ bool isVisibleSurahEnd({
 Future<void> promptMushafSecdeDebtIfNeeded({
   required BuildContext context,
   required WidgetRef ref,
-  required Set<int> encounteredSecdePages,
+  required TilavetSecdesiSessionTracker secdeTracker,
   required bool Function() isMounted,
 }) async {
-  if (encounteredSecdePages.isEmpty || !isMounted()) return;
-  final list = encounteredSecdePages
-      .map(TilavetSecdesiData.getSecdeForPage)
-      .whereType<TilavetSecdeItem>()
-      .toList();
-  if (list.isNotEmpty) {
-    final choice = await TilavetSecdesiExitDialog.show(
-      context,
-      encounteredSecdes: list,
-    );
-    if (choice == TilavetExitChoice.borcaEkle && isMounted()) {
-      await ref
-          .read(tilavetSecdesiDebtProvider.notifier)
-          .incrementDebt(list.length);
-      if (isMounted() && context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Text('🕌 ', style: TextStyle(fontSize: 18)),
-                Expanded(
-                  child: Text(
-                    '${list.length} tilâvet secdesi borcunuza eklendi.',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFFD97706),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        );
-      }
-    }
+  final list = secdeTracker.getEncounteredItems();
+  if (list.isEmpty || !isMounted()) {
+    await secdeTracker.clearSessionAndPersisted();
+    return;
   }
-  encounteredSecdePages.clear();
+  await promptAndApplyTilavetSecdesi(
+    context: context,
+    ref: ref,
+    secdes: list,
+    isMounted: isMounted,
+  );
+  await secdeTracker.clearSessionAndPersisted();
 }
 
 Future<void> recordMushafFreeReadingProgress({
@@ -282,4 +252,99 @@ Future<void> promptCustomBadgeForSurahIfNeeded({
       );
     }
   }
+}
+
+Future<bool> completeMushafHatimAndShowDua({
+  required BuildContext context,
+  required WidgetRef ref,
+  required dynamic activeHatim,
+  required bool hasCompletedInSession,
+  required MushafHatimAutoSaver? hatimAutoSaver,
+  required bool Function() isMounted,
+}) async {
+  if (activeHatim == null) {
+    await HatimDuasiModal.show(context);
+    return hasCompletedInSession;
+  }
+  var completedNow = hasCompletedInSession;
+  if (!completedNow) {
+    final targetPages =
+        (activeHatim.totalPages as int) > 0 ? activeHatim.totalPages as int : 605;
+    try {
+      await ref.read(hatimNotifierProvider).updateHatimPageProgress(
+            hatimId: activeHatim.id as String,
+            targetPage: targetPages,
+          );
+      hatimAutoSaver?.markCompleted();
+      completedNow = true;
+    } catch (e) {
+      debugPrint('[mushaf_session_coordinator.dart] completeActiveHatim error: $e');
+    }
+  }
+  if (isMounted() && context.mounted) {
+    await HatimDuasiModal.show(
+      context,
+      completedHatim: activeHatim,
+      isCompletionCelebration: true,
+    );
+  }
+  return completedNow;
+}
+
+Future<bool> handleMushafScreenExit({
+  required BuildContext context,
+  required WidgetRef ref,
+  required dynamic activeHatim,
+  required int startPage,
+  required int currentPage,
+  required bool hasCompletedActiveHatimInSession,
+  required MushafHatimAutoSaver? hatimAutoSaver,
+  required TilavetSecdesiSessionTracker secdeTracker,
+  required Future<void> Function(int page) saveIndependentPage,
+  required bool Function() isMounted,
+}) async {
+  var completedHatim = hasCompletedActiveHatimInSession;
+  if (ref.read(isTvModeProvider)) {
+    await saveIndependentPage(currentPage);
+    if (isMounted() && context.mounted) Navigator.of(context).pop();
+    return completedHatim;
+  }
+  if (activeHatim != null) {
+    if (!completedHatim) {
+      await hatimAutoSaver?.flushImmediate(currentPage);
+      final didAdvance = (hatimAutoSaver?.hasSavedProgressInSession ?? false) ||
+          currentPage > startPage;
+      if (!isMounted() || !context.mounted) return completedHatim;
+      final completed = await saveMushafHatimProgressOnExit(
+        context: context,
+        ref: ref,
+        hatimId: activeHatim.id as String,
+        hatimTotalPages: activeHatim.totalPages as int,
+        hatimTitle: activeHatim.title as String,
+        activeHatim: activeHatim,
+        currentPage: currentPage,
+        isMounted: isMounted,
+        alreadyAutoSaved: hatimAutoSaver != null,
+        didAdvanceInSession: didAdvance,
+      );
+      if (completed) {
+        completedHatim = true;
+        hatimAutoSaver?.markCompleted();
+      }
+    }
+  } else {
+    final delta = (currentPage - startPage).clamp(0, 605);
+    if (delta > 0) {
+      await recordMushafFreeReadingProgress(ref: ref, delta: delta);
+    }
+  }
+  if (!isMounted() || !context.mounted) return completedHatim;
+  await promptMushafSecdeDebtIfNeeded(
+    context: context,
+    ref: ref,
+    secdeTracker: secdeTracker,
+    isMounted: isMounted,
+  );
+  if (isMounted() && context.mounted) Navigator.of(context).pop();
+  return completedHatim;
 }

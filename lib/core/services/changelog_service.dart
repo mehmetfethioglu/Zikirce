@@ -53,8 +53,8 @@ class ChangelogRelease {
 
 class ChangelogService {
   static const String _prefKeyLastSeenVersionCode = 'Changelog_LastSeenVersionCode';
-  static const int currentVersionCode = 72;
-  static const String currentVersionName = '2.5.0';
+  static const int currentVersionCode = 74;
+  static const String currentVersionName = '2.6.0';
 
   /// Sürüm geçmişi (En yeni sürüm en başta yer alır)
   static const List<ChangelogRelease> releases = [

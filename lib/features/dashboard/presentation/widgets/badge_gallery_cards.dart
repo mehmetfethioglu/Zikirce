@@ -71,6 +71,20 @@ class BadgeGalleryCards extends ConsumerWidget {
           emptyMessage:
               'İrfan halkalarında ustalaştıkça rozetleriniz burada açılır.',
         ),
+        const SizedBox(height: 24),
+        _BadgeSectionHeader(
+          icon: Icons.school_rounded,
+          title: 'Hafızlık & Ezber Rozetleri',
+          colors: colors,
+        ),
+        const SizedBox(height: 12),
+        _StandardBadgeCarousel(
+          badgesAsync: badgesAsync,
+          category: 'Hafizlik',
+          colors: colors,
+          emptyMessage:
+              'Hafızlık çalışmalarınız ilerledikçe rozetleriniz burada açılır.',
+        ),
       ],
     );
   }

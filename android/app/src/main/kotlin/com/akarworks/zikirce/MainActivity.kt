@@ -24,8 +24,11 @@ class MainActivity : FlutterFragmentActivity() {
     private val TV_CAST_CHANNEL = "com.akarworks.zikirce/tv_cast"
     private val QIBLA_METHOD_CHANNEL = "com.akarworks.zikirce/qibla_native"
     private val QIBLA_COMPASS_CHANNEL = "com.akarworks.zikirce/qibla_compass"
+    private val ARABIC_STT_METHOD_CHANNEL = "com.akarworks.zikirce/arabic_stt"
+    private val ARABIC_STT_EVENT_CHANNEL = "com.akarworks.zikirce/arabic_stt_events"
     private var tvCastChannel: MethodChannel? = null
     private var qiblaBridge: QiblaNativeBridge? = null
+    private var arabicSttBridge: HifzArabicSttBridge? = null
     private var displayManager: DisplayManager? = null
     private var displayListener: DisplayManager.DisplayListener? = null
 
@@ -126,6 +129,13 @@ class MainActivity : FlutterFragmentActivity() {
             }
         EventChannel(flutterEngine.dartExecutor.binaryMessenger, QIBLA_COMPASS_CHANNEL)
             .setStreamHandler(bridge)
+
+        val sttBridge = arabicSttBridge ?: HifzArabicSttBridge(this)
+        arabicSttBridge = sttBridge
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, ARABIC_STT_METHOD_CHANNEL)
+            .setMethodCallHandler { call, result -> sttBridge.handleMethodCall(call, result) }
+        EventChannel(flutterEngine.dartExecutor.binaryMessenger, ARABIC_STT_EVENT_CHANNEL)
+            .setStreamHandler(sttBridge)
     }
 
     override fun onRequestPermissionsResult(
@@ -134,6 +144,9 @@ class MainActivity : FlutterFragmentActivity() {
         grantResults: IntArray
     ) {
         if (qiblaBridge?.onRequestPermissionsResult(requestCode, permissions, grantResults) == true) {
+            return
+        }
+        if (arabicSttBridge?.onRequestPermissionsResult(requestCode, permissions, grantResults) == true) {
             return
         }
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
@@ -158,6 +171,8 @@ class MainActivity : FlutterFragmentActivity() {
         tvCastChannel = null
         qiblaBridge?.dispose()
         qiblaBridge = null
+        arabicSttBridge?.dispose()
+        arabicSttBridge = null
         super.onDestroy()
     }
 

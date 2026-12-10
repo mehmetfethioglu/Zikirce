@@ -4,10 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../kuran/data/tilavet_secdesi_data.dart';
 import '../../../kuran/presentation/widgets/desktop_mushaf_nav_button.dart';
-import '../../../kuran/presentation/widgets/tilavet_secdesi_exit_dialog.dart';
-import '../../../kuran/providers/tilavet_secdesi_provider.dart';
+import '../../../kuran/presentation/widgets/tilavet_secdesi_prompt_coordinator.dart';
+import '../../../kuran/providers/tilavet_secdesi_session_tracker.dart';
 
 /// Mukabele'de bir cüz tamamlandığında gösterilen tebrik penceresi.
 void showMukabeleJuzCompletedDialog(BuildContext context, int juzNo) {
@@ -62,53 +61,24 @@ void showMukabeleJuzCompletedDialog(BuildContext context, int juzNo) {
   );
 }
 
-/// Çıkışta karşılaşılan tilâvet secde sayfalarını borç olarak kaydetme akışını yönetir.
+/// Çıkışta karşılaşılan tilâvet secde sayfalarını onay sorusuyla borç olarak kaydetme akışını yönetir.
 Future<void> handleMukabeleSecdeExitDialog({
   required BuildContext context,
   required WidgetRef ref,
-  required Set<int> encounteredSecdePages,
+  required TilavetSecdesiSessionTracker secdeTracker,
 }) async {
-  if (encounteredSecdePages.isEmpty || !context.mounted) return;
-  final list = encounteredSecdePages
-      .map((p) => TilavetSecdesiData.getSecdeForPage(p))
-      .whereType<TilavetSecdeItem>()
-      .toList();
-  if (list.isNotEmpty) {
-    final choice =
-        await TilavetSecdesiExitDialog.show(context, encounteredSecdes: list);
-    if (choice == TilavetExitChoice.borcaEkle && context.mounted) {
-      await ref
-          .read(tilavetSecdesiDebtProvider.notifier)
-          .incrementDebt(list.length);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Row(
-              children: [
-                const Text('🕌 ', style: TextStyle(fontSize: 18)),
-                Expanded(
-                  child: Text(
-                    '${list.length} tilâvet secdesi borcunuza eklendi.',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            backgroundColor: const Color(0xFFD97706),
-            behavior: SnackBarBehavior.floating,
-            duration: const Duration(seconds: 2),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
-            ),
-          ),
-        );
-      }
-    }
+  final list = secdeTracker.getEncounteredItems();
+  if (list.isEmpty || !context.mounted) {
+    await secdeTracker.clearSessionAndPersisted();
+    return;
   }
-  encounteredSecdePages.clear();
+  await promptAndApplyTilavetSecdesi(
+    context: context,
+    ref: ref,
+    secdes: list,
+    isMounted: () => context.mounted,
+  );
+  await secdeTracker.clearSessionAndPersisted();
 }
 
 /// Klavye ve TV kumanda yön/oynatma tuşlarını Mukabele aksiyonlarına yönlendirir.

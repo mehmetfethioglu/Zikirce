@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/native.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:zikirce/core/database/app_database.dart';
+import 'package:zikirce/core/services/prayer_times_service.dart';
 import 'package:zikirce/core/services/prayer_tracking_service.dart';
 
 void main() {
@@ -11,10 +12,12 @@ void main() {
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
+    PrayerTimesService.skipNetworkForTesting = true;
     db = AppDatabase(NativeDatabase.memory());
   });
 
   tearDown(() async {
+    PrayerTimesService.skipNetworkForTesting = false;
     await db.close();
   });
 
@@ -98,19 +101,30 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt('DiamondCount', 0);
 
-    // 1. Seed early timings so all 5 prayers have entered regardless of current wall-clock time
+    // 1. Seed chronologically valid timings so cache passes astronomical checks
     await prefs.setString(
       'prayer_times_İstanbul_$todayStr',
-      '{"Fajr":"00:01","Sunrise":"00:02","Dhuhr":"00:03","Asr":"00:04","Maghrib":"00:05","Isha":"00:06"}',
+      '{"Fajr":"05:00","Sunrise":"06:30","Dhuhr":"13:00","Asr":"16:30","Maghrib":"19:00","Isha":"20:30"}',
     );
 
+    final beforeIsha = DateTime(now.year, now.month, now.day, 18, 0);
+    final blockedIsha =
+        await PrayerTrackingService.toggleTodayPrayer(db, 'Yatsı', beforeIsha);
+    expect(blockedIsha, isFalse);
+
+    final afterIsha = DateTime(now.year, now.month, now.day, 21, 0);
     for (final prayer in ['Sabah', 'Öğle', 'İkindi', 'Akşam']) {
-      final earned = await PrayerTrackingService.toggleTodayPrayer(db, prayer);
+      final earned = await PrayerTrackingService.toggleTodayPrayer(
+        db,
+        prayer,
+        afterIsha,
+      );
       expect(earned, isFalse);
     }
 
     // 5th prayer completed -> should award Diamond
-    final earnedOnFifth = await PrayerTrackingService.toggleTodayPrayer(db, 'Yatsı');
+    final earnedOnFifth =
+        await PrayerTrackingService.toggleTodayPrayer(db, 'Yatsı', afterIsha);
     expect(earnedOnFifth, isTrue);
 
     final diamonds = prefs.getInt('DiamondCount') ?? 0;

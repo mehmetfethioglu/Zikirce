@@ -33,4 +33,6 @@
     <string name="widget_religious_days_description">Hicri tarihi, Recep-Şaban-Ramazan ilerlemesini, yaklaşan 3 dini günü ve hızlı erişim butonlarını gösterir.</string>
     <string name="widget_ramadan_countdown_name">Modern Tam Ekran İmsakiye</string>
     <string name="widget_ramadan_countdown_description">Çerçevesiz, modern ve tam ekran (4x7 / 4x8) 30 günlük Ramazan ve Hicri aylık imsakiye, canlı sayaç ve hızlı erişim.</string>
+    <string name="widget_hafizlik_name">Hafızlık Rahlesi</string>
+    <string name="widget_hafizlik_description">Ham, Pişmiş ve Has hafızlık seviyelerini, hafıza sağlığını ve vakti gelen tekrarı ana ekrandan takip edin.</string>
 </resources>

@@ -7,6 +7,7 @@ import UserNotifications
   private let audioBridge = ZikirceAudioBackgroundBridge()
   private lazy var tvCastBridge = ZikirceTvCastBridge { [weak self] in self?.window }
   private let qiblaBridge = ZikirceQiblaNativeBridge()
+  private let arabicSttBridge = ZikirceArabicSttBridge()
   private var deviceControlChannel: FlutterMethodChannel?
   private var alarmKitBridge: ZikirceAlarmKitBridge?
 
@@ -42,6 +43,7 @@ import UserNotifications
     tvCastBridge.attach(messenger: messenger)
     setupDeviceControlChannel(messenger: messenger)
     qiblaBridge.attach(messenger: messenger)
+    arabicSttBridge.attach(messenger: messenger)
     setupAlarmKitChannel(messenger: messenger)
   }
 

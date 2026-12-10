@@ -45,15 +45,23 @@ class IslamicBookPageLoader {
     IslamicShelfBook book, {
     required void Function(bool isDownloading, double progress, String? error)
         onState,
+    bool Function()? isMounted,
   }) async {
+    final tafseerService = book.category == IslamicBookCategory.tafseer
+        ? ref.read(tafseerServiceProvider)
+        : null;
+    final corpusService = (book.category == IslamicBookCategory.hadith ||
+            book.category == IslamicBookCategory.risale)
+        ? ref.read(islamicBookCorpusServiceProvider)
+        : null;
     try {
       await Future.wait<void>([
         TafseerService.initialize(),
         RisaleLugatService.instance.ensureLoaded(),
       ]);
+      if (isMounted != null && !isMounted()) return false;
 
-      if (book.category == IslamicBookCategory.tafseer) {
-        final tafseerService = ref.read(tafseerServiceProvider);
+      if (tafseerService != null) {
         return await _ensureDownloadableSource(
           isDownloaded: () => tafseerService.isDownloaded(book.sourceKey),
           download: (onProgress) => tafseerService.downloadSource(
@@ -66,9 +74,7 @@ class IslamicBookPageLoader {
         );
       }
 
-      if (book.category == IslamicBookCategory.hadith ||
-          book.category == IslamicBookCategory.risale) {
-        final corpusService = ref.read(islamicBookCorpusServiceProvider);
+      if (corpusService != null) {
         return await _ensureDownloadableSource(
           isDownloaded: () => corpusService.isBookDownloaded(book.sourceKey),
           download: (onProgress) => corpusService.downloadBook(
@@ -84,6 +90,7 @@ class IslamicBookPageLoader {
       return true;
     } catch (e) {
       debugPrint('[IslamicBookPageLoader] ensureBookReady error: $e');
+      if (isMounted != null && !isMounted()) return false;
       onState(false, 0.0, null);
       return true;
     }
@@ -113,6 +120,7 @@ class IslamicBookPageLoader {
     String sourceKey,
     QuranGlobalAyahLocation loc,
   ) async {
+    final tafseerService = ref.read(tafseerServiceProvider);
     QuranAyatModel? foundAyat;
     String foundMeal = '';
 
@@ -140,7 +148,7 @@ class IslamicBookPageLoader {
       }
     }
 
-    final tafseer = await ref.read(tafseerServiceProvider).getTafseerEntry(
+    final tafseer = await tafseerService.getTafseerEntry(
           loc.surahId,
           loc.ayahId,
           loc.surahName,
@@ -171,6 +179,7 @@ class IslamicBookPageLoader {
     int pageNo,
     String sourceKey,
   ) async {
+    final mealService = ref.read(mealServiceProvider);
     final content =
         _quranPagesCache[pageNo] ?? await QuranPageRepository.getPage(pageNo);
     _storeBounded(_quranPagesCache, pageNo, content);
@@ -180,7 +189,6 @@ class IslamicBookPageLoader {
       defaultMeals['${m.sureId}:${m.ayetId}'] = m.ayetText;
     }
 
-    final mealService = ref.read(mealServiceProvider);
     final resolved = <String, String>{};
     for (final a in content.quranAyats) {
       final key = '${a.sureId}:${a.ayetId}';

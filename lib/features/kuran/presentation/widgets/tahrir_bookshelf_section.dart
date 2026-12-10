@@ -60,6 +60,7 @@ class TahrirBookshelfSection extends ConsumerWidget {
         isDark: resolvedDark,
         initialSection: initialSection,
         initialCustomizeBookId: initialCustomizeBookId,
+        onOpenBook: (book) => _openBook(context, book),
       ),
     );
   }
@@ -110,7 +111,7 @@ class TahrirBookshelfSection extends ConsumerWidget {
                 ),
               ),
               child: Text(
-                'Düzenle',
+                visibleBooks.isEmpty ? '+ Kitap Ekle' : '+ Ekle / Düzenle',
                 style: GoogleFonts.plusJakartaSans(
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
@@ -132,8 +133,102 @@ class TahrirBookshelfSection extends ConsumerWidget {
               initialSection: 1,
               initialCustomizeBookId: b.id,
             ),
+          )
+        else
+          _EmptyKulliyatShelfCard(
+            isDark: resolvedDark,
+            primaryText: resolvedPrimaryText,
+            secondaryText: secondaryTextColor ??
+                (resolvedDark
+                    ? const Color(0xFFB5A992)
+                    : const Color(0xFF5D6A63)),
+            accentColor: resolvedAccent,
+            onAddBook: () =>
+                _openUnifiedManagementSheet(context, resolvedDark),
           ),
+        const SizedBox(height: 12),
       ],
+    );
+  }
+}
+
+class _EmptyKulliyatShelfCard extends StatelessWidget {
+  final bool isDark;
+  final Color primaryText;
+  final Color secondaryText;
+  final Color accentColor;
+  final VoidCallback onAddBook;
+
+  const _EmptyKulliyatShelfCard({
+    required this.isDark,
+    required this.primaryText,
+    required this.secondaryText,
+    required this.accentColor,
+    required this.onAddBook,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF1A2026) : const Color(0xFFFAF6EE),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFFD4AF37).withValues(alpha: isDark ? 0.28 : 0.38),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.auto_stories_outlined, color: accentColor, size: 19),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Kitaplığınız henüz boş',
+                  style: TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: primaryText,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Okumaya başladığınız veya eklediğiniz eserler burada rafınızda yerini alır.',
+            style: TextStyle(fontSize: 11.5, color: secondaryText, height: 1.35),
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            key: const Key('kulliyat_empty_add_book_btn'),
+            onPressed: onAddBook,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: accentColor,
+              foregroundColor: isDark ? const Color(0xFF14181F) : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+              elevation: 0,
+            ),
+            icon: const Icon(Icons.add_rounded, size: 16),
+            label: Text(
+              '+ Kitaplığa Eser Ekle',
+              style: GoogleFonts.plusJakartaSans(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

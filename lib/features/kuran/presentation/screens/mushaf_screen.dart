@@ -8,23 +8,28 @@ import '../../../../core/providers/tv_mode_provider.dart';
 import '../../../../core/services/cloud_sync_engine.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/screen_awake_service.dart';
+import '../../../../core/session/session_providers.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../gamification/providers/gamification_providers.dart';
-import '../../../hatim/presentation/widgets/hatim_duasi_modal.dart';
 import '../../../hatim/providers/hatim_providers.dart';
 import '../../../settings/providers/settings_provider.dart';
 import '../../data/islamic_bookshelf_models.dart';
 import '../../data/mushaf_session_repository.dart';
 import '../../data/tilavet_secdesi_data.dart';
+import '../../data/tilavet_secdesi_pending_repository.dart';
 import '../../providers/kuran_providers.dart';
 import '../../providers/tilavet_secdesi_provider.dart';
+import '../../providers/tilavet_secdesi_session_tracker.dart';
 import '../widgets/mushaf_app_bar.dart';
+import '../widgets/mushaf_audio_page_sync_helper.dart';
 import '../widgets/mushaf_exit_dialogs.dart';
 import '../widgets/mushaf_hatim_auto_saver.dart';
+import '../widgets/mushaf_page_navigation_controller.dart';
 import '../widgets/mushaf_page_widget.dart';
 import '../widgets/mushaf_screen_body.dart';
 import '../widgets/mushaf_session_coordinator.dart';
 import '../widgets/mushaf_surah_completion_sheet.dart';
+import '../widgets/tilavet_secdesi_prompt_coordinator.dart';
 
 class MushafScreen extends ConsumerStatefulWidget {
   final int initialPage;
@@ -44,14 +49,14 @@ class MushafScreen extends ConsumerStatefulWidget {
     this.initialReadingMode,
   });
 
-  static int spreadIndexForPage(int page) => (page.clamp(1, 605) - 1) ~/ 2;
-  static int rightPageForSpread(int spreadIndex) =>
-      spreadIndex.clamp(0, 302) * 2 + 1;
+  static int spreadIndexForPage(int page) =>
+      MushafPageNavigationController.spreadIndexForPage(page);
 
-  static int? leftPageForSpread(int spreadIndex) {
-    final left = rightPageForSpread(spreadIndex) + 1;
-    return left <= 605 ? left : null;
-  }
+  static int rightPageForSpread(int spreadIndex) =>
+      MushafPageNavigationController.rightPageForSpread(spreadIndex);
+
+  static int? leftPageForSpread(int spreadIndex) =>
+      MushafPageNavigationController.leftPageForSpread(spreadIndex);
 
   @override
   ConsumerState<MushafScreen> createState() => _MushafScreenState();
@@ -59,23 +64,21 @@ class MushafScreen extends ConsumerStatefulWidget {
 
 class _MushafScreenState extends ConsumerState<MushafScreen>
     with WidgetsBindingObserver {
-  late PageController _pageController;
-  late PageController _spreadPageController;
+  late final MushafPageNavigationController _nav;
   late final FocusNode _focusNode;
   int _startPage = 1;
   int _latestPage = 1;
   bool _hasMarkedAsRead = false;
   late MushafReadingMode _readingMode;
   final Set<int> _completedSurahIdsInSession = <int>{};
-  final Set<int> _encounteredSecdePages = <int>{};
+  late final TilavetSecdesiSessionTracker _secdeTracker;
+  final MushafAudioPageSyncController _audioPageSync = MushafAudioPageSyncController();
   bool _dismissedBannerForCurrentPage = false;
   int? _lastBannerPage;
   bool _showDebtReminderBanner = false;
   bool _hideReadBanner = false;
   bool _hasCompletedActiveHatimInSession = false;
   bool _preferTwoPageSpread = true;
-  bool _isCurrentlyTwoPageSpread = false;
-  bool _hasInitializedLayoutMode = false;
   Timer? _hideReadBannerTimer;
   Timer? _debtReminderTimer;
   MushafHatimAutoSaver? _hatimAutoSaver;
@@ -94,26 +97,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     final targetPage = widget.initialPage > 0 ? widget.initialPage : startPage;
     _startPage = targetPage.clamp(1, 605);
     _latestPage = _startPage;
-    if (widget.activeHatim != null) {
-      final hatim = widget.activeHatim!;
-      final hatimNotifier = ref.read(hatimNotifierProvider);
-      _hatimAutoSaver = MushafHatimAutoSaver(
-        hatimId: hatim.id,
-        hatimTotalPages: hatim.totalPages,
-        initialCompletedPages: hatim.completedPages,
-        onPersistProgress: (hatimId, targetPage) => hatimNotifier
-            .updateHatimPageProgress(hatimId: hatimId, targetPage: targetPage),
-        onProgressPersisted: () => CloudSyncEngine.instance
-            .triggerDebouncedSync(null, delay: const Duration(seconds: 2)),
-      );
-    }
-    _pageController = PageController(initialPage: _startPage - 1);
-    _spreadPageController = PageController(
-      initialPage: MushafScreen.spreadIndexForPage(_startPage),
+    _initHatimAutoSaver();
+    _nav = MushafPageNavigationController(initialPage: _startPage);
+    _secdeTracker = TilavetSecdesiSessionTracker(
+      repository: ref.read(tilavetSecdesiPendingRepositoryProvider),
+      sessionId: ref.read(activeSessionProvider).id,
+      source: 'mushaf',
     );
-    if (TilavetSecdesiData.isSecdePage(_startPage)) {
-      _encounteredSecdePages.add(_startPage);
-    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(CloudSyncEngine.instance.pullAndMerge(ref, isBackground: true));
       final clampedInitial = targetPage.clamp(1, 605);
@@ -122,8 +112,41 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       if (ref.read(settingsProvider).isKeepScreenAwakeEnabled || isTv) {
         ScreenAwakeService.setKeepAwake(true);
       }
+      unawaited(_initializeSecdeSessionAndRecovery());
       _scheduleInitialDebtReminder();
     });
+  }
+
+  void _initHatimAutoSaver() {
+    if (widget.activeHatim == null) return;
+    final hatim = widget.activeHatim!;
+    final hatimNotifier = ref.read(hatimNotifierProvider);
+    _hatimAutoSaver = MushafHatimAutoSaver(
+      hatimId: hatim.id,
+      hatimTotalPages: hatim.totalPages,
+      initialCompletedPages: hatim.completedPages,
+      onPersistProgress: (hatimId, targetPage) => hatimNotifier
+          .updateHatimPageProgress(hatimId: hatimId, targetPage: targetPage),
+      onProgressPersisted: () => CloudSyncEngine.instance
+          .triggerDebouncedSync(null, delay: const Duration(seconds: 2)),
+    );
+  }
+
+  Future<void> _initializeSecdeSessionAndRecovery() async {
+    final initialVisible = _nav.visiblePagesForPage(_startPage);
+    if (!ref.read(isTvModeProvider) && mounted) {
+      await recoverPendingSecdeSession(
+        context: context,
+        ref: ref,
+        tracker: _secdeTracker,
+        currentVisiblePages: initialVisible,
+        isMounted: () => mounted,
+      );
+    }
+    if (!mounted) return;
+    _syncSecdeForVisiblePages(
+      _nav.visiblePagesForPage(ref.read(currentMushafPageProvider)),
+    );
   }
 
   void _scheduleInitialDebtReminder() {
@@ -145,6 +168,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached) {
       unawaited(_hatimAutoSaver?.flushImmediate(_latestPage));
+      unawaited(_secdeTracker.persistNow());
     }
   }
 
@@ -152,12 +176,13 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     unawaited(_hatimAutoSaver?.flushImmediate(_latestPage));
+    unawaited(_secdeTracker.persistNow());
     _hatimAutoSaver?.dispose();
+    _secdeTracker.dispose();
     _hideReadBannerTimer?.cancel();
     _debtReminderTimer?.cancel();
     _focusNode.dispose();
-    _pageController.dispose();
-    _spreadPageController.dispose();
+    _nav.dispose();
     CloudSyncEngine.instance
         .triggerDebouncedSync(null, delay: const Duration(seconds: 1));
     try {
@@ -168,133 +193,53 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     super.dispose();
   }
 
-  Future<void> _saveIndependentMushafPage(
-    int page, {
-    bool autoSaveHatim = true,
-  }) async {
+  Future<void> _saveIndependentMushafPage(int page, {bool autoSaveHatim = true}) async {
     final safePage = page.clamp(1, 605);
     _latestPage = safePage;
     if (autoSaveHatim) _hatimAutoSaver?.scheduleForPage(safePage);
-    unawaited(
-      ref.read(islamicBookshelfProvider.notifier).syncMushafPage(safePage),
-    );
+    unawaited(ref.read(islamicBookshelfProvider.notifier).syncMushafPage(safePage));
     await ref.read(mushafSessionRepositoryProvider).saveIndependentLastPage(safePage);
   }
 
   void _jumpToMushafPage(int targetPage) {
-    final target = targetPage.clamp(1, 605);
-    ref.read(currentMushafPageProvider.notifier).state = target;
-    unawaited(_saveIndependentMushafPage(target));
-    if (_pageController.hasClients) _pageController.jumpToPage(target - 1);
-    if (_spreadPageController.hasClients) {
-      _spreadPageController.jumpToPage(MushafScreen.spreadIndexForPage(target));
-    }
+    _applyManualNavigation(_nav.jumpToPage(targetPage));
   }
 
   void _turnPage(int delta) {
-    final currentPage = ref.read(currentMushafPageProvider);
-    if (_isCurrentlyTwoPageSpread) {
-      final spread = MushafScreen.spreadIndexForPage(currentPage);
-      final targetSpread = spread + delta;
-      if (targetSpread < 0 || targetSpread > 302) return;
-      final targetPage = MushafScreen.rightPageForSpread(targetSpread);
-      ref.read(currentMushafPageProvider.notifier).state = targetPage;
-      unawaited(_saveIndependentMushafPage(targetPage));
-      if (_spreadPageController.hasClients) {
-        _spreadPageController.animateToPage(
-          targetSpread,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOutCubic,
-        );
-      }
-      return;
-    }
-    final next = currentPage + delta;
-    if (next < 1 || next > 605) return;
-    ref.read(currentMushafPageProvider.notifier).state = next;
-    unawaited(_saveIndependentMushafPage(next));
-    if (_pageController.hasClients) {
-      _pageController.animateToPage(
-        next - 1,
-        duration: const Duration(milliseconds: 300),
-        curve: Curves.easeInOutCubic,
-      );
-    }
+    final nextPage = _nav.turnPage(
+      delta: delta,
+      currentPage: ref.read(currentMushafPageProvider),
+    );
+    if (nextPage != null) _applyManualNavigation(nextPage);
   }
 
   Future<void> _completeActiveHatimAndShowDua() async {
-    final hatim = widget.activeHatim;
-    if (hatim == null) {
-      await HatimDuasiModal.show(context);
-      return;
-    }
-    if (!_hasCompletedActiveHatimInSession) {
-      final targetPages = hatim.totalPages > 0 ? hatim.totalPages : 605;
-      try {
-        await ref.read(hatimNotifierProvider).updateHatimPageProgress(
-              hatimId: hatim.id,
-              targetPage: targetPages,
-            );
-        _hatimAutoSaver?.markCompleted();
-        if (mounted) setState(() => _hasCompletedActiveHatimInSession = true);
-      } catch (e) {
-        debugPrint('[_MushafScreenState] completeActiveHatim error: $e');
-      }
-    }
-    if (mounted) {
-      await HatimDuasiModal.show(
-        context,
-        completedHatim: hatim,
-        isCompletionCelebration: true,
-      );
+    final completed = await completeMushafHatimAndShowDua(
+      context: context,
+      ref: ref,
+      activeHatim: widget.activeHatim,
+      hasCompletedInSession: _hasCompletedActiveHatimInSession,
+      hatimAutoSaver: _hatimAutoSaver,
+      isMounted: () => mounted,
+    );
+    if (mounted && completed != _hasCompletedActiveHatimInSession) {
+      setState(() => _hasCompletedActiveHatimInSession = completed);
     }
   }
 
   Future<void> _handleExit() async {
-    final currentPage = ref.read(currentMushafPageProvider);
-    if (ref.read(isTvModeProvider)) {
-      await _saveIndependentMushafPage(currentPage);
-      if (mounted) Navigator.of(context).pop();
-      return;
-    }
-    final hatim = widget.activeHatim;
-    if (hatim != null) {
-      if (!_hasCompletedActiveHatimInSession) {
-        await _hatimAutoSaver?.flushImmediate(currentPage);
-        final didAdvance = (_hatimAutoSaver?.hasSavedProgressInSession ?? false) ||
-            currentPage > _startPage;
-        if (!mounted) return;
-        final completed = await saveMushafHatimProgressOnExit(
-          context: context,
-          ref: ref,
-          hatimId: hatim.id,
-          hatimTotalPages: hatim.totalPages,
-          hatimTitle: hatim.title,
-          activeHatim: hatim,
-          currentPage: currentPage,
-          isMounted: () => mounted,
-          alreadyAutoSaved: _hatimAutoSaver != null,
-          didAdvanceInSession: didAdvance,
-        );
-        if (completed) {
-          _hasCompletedActiveHatimInSession = true;
-          _hatimAutoSaver?.markCompleted();
-        }
-      }
-    } else {
-      final delta = (currentPage - _startPage).clamp(0, 605);
-      if (delta > 0) {
-        await recordMushafFreeReadingProgress(ref: ref, delta: delta);
-      }
-    }
-    if (!mounted) return;
-    await promptMushafSecdeDebtIfNeeded(
+    _hasCompletedActiveHatimInSession = await handleMushafScreenExit(
       context: context,
       ref: ref,
-      encounteredSecdePages: _encounteredSecdePages,
+      activeHatim: widget.activeHatim,
+      startPage: _startPage,
+      currentPage: ref.read(currentMushafPageProvider),
+      hasCompletedActiveHatimInSession: _hasCompletedActiveHatimInSession,
+      hatimAutoSaver: _hatimAutoSaver,
+      secdeTracker: _secdeTracker,
+      saveIndependentPage: (p) => _saveIndependentMushafPage(p),
       isMounted: () => mounted,
     );
-    if (mounted) Navigator.of(context).pop();
   }
 
   Future<void> _handleSurahCompleted(SureItem surah) async {
@@ -322,7 +267,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
         await promptMushafSecdeDebtIfNeeded(
           context: context,
           ref: ref,
-          encounteredSecdePages: _encounteredSecdePages,
+          secdeTracker: _secdeTracker,
           isMounted: () => mounted,
         );
         if (mounted) Navigator.of(context).pop();
@@ -336,69 +281,34 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     }
   }
 
-  void _syncLayoutModePageControllers(bool isTwoPageSpread, int currentPage) {
-    if (!_hasInitializedLayoutMode) {
-      _hasInitializedLayoutMode = true;
-      _isCurrentlyTwoPageSpread = isTwoPageSpread;
-      return;
-    }
-    if (_isCurrentlyTwoPageSpread == isTwoPageSpread) return;
-    _isCurrentlyTwoPageSpread = isTwoPageSpread;
-    final pageNow = currentPage.clamp(1, 605);
-    if (isTwoPageSpread && !_spreadPageController.hasClients) {
-      _spreadPageController.dispose();
-      _spreadPageController = PageController(
-        initialPage: MushafScreen.spreadIndexForPage(pageNow),
-      );
-    } else if (!isTwoPageSpread && !_pageController.hasClients) {
-      _pageController.dispose();
-      _pageController = PageController(initialPage: pageNow - 1);
-    } else {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        final activePage = ref.read(currentMushafPageProvider).clamp(1, 605);
-        if (isTwoPageSpread && _spreadPageController.hasClients) {
-          _spreadPageController.jumpToPage(MushafScreen.spreadIndexForPage(activePage));
-        } else if (!isTwoPageSpread && _pageController.hasClients) {
-          _pageController.jumpToPage(activePage - 1);
-        }
-      });
+  void _applyManualNavigation(int page) {
+    if (_hideReadBanner) _hideReadBanner = false;
+    ref.read(currentMushafPageProvider.notifier).state = page;
+    unawaited(_saveIndependentMushafPage(page));
+    final visible = _nav.visiblePagesForPage(page);
+    _syncSecdeForVisiblePages(visible);
+    final audio = ref.read(kuranAudioNotifierProvider);
+    if (audio.isBarVisible && audio.currentPageId != null) {
+      ref.read(kuranAudioNotifierProvider.notifier).setAutoFollowEnabled(visible.contains(audio.currentPageId));
     }
   }
 
   void _onSpreadPageChanged(int spreadIndex) {
-    final newRight = MushafScreen.rightPageForSpread(spreadIndex);
-    final newLeft = MushafScreen.leftPageForSpread(spreadIndex);
-    if (_hideReadBanner) _hideReadBanner = false;
-    ref.read(currentMushafPageProvider.notifier).state = newRight;
-    unawaited(_saveIndependentMushafPage(newRight));
-    final secdePage = TilavetSecdesiData.isSecdePage(newRight)
-        ? newRight
-        : (newLeft != null && TilavetSecdesiData.isSecdePage(newLeft)
-            ? newLeft
-            : null);
-    if (secdePage != null) _handleEncounteredSecdePage(secdePage);
-  }
-
-  void _onSinglePageChanged(int pageIndex) {
-    final newPage = pageIndex + 1;
-    if (_hideReadBanner) _hideReadBanner = false;
-    ref.read(currentMushafPageProvider.notifier).state = newPage;
-    unawaited(_saveIndependentMushafPage(newPage));
-    if (TilavetSecdesiData.isSecdePage(newPage)) {
-      _handleEncounteredSecdePage(newPage);
+    if (!_audioPageSync.isProgrammaticSync) {
+      _applyManualNavigation(MushafScreen.rightPageForSpread(spreadIndex));
     }
   }
 
-  void _handleEncounteredSecdePage(int page) {
-    _encounteredSecdePages.add(page);
-    if (_lastBannerPage != page) {
+  void _onSinglePageChanged(int pageIndex) {
+    if (!_audioPageSync.isProgrammaticSync) _applyManualNavigation(pageIndex + 1);
+  }
+
+  void _syncSecdeForVisiblePages(List<int> visiblePages) {
+    _secdeTracker.onVisiblePagesChanged(visiblePages);
+    final secdePage = visiblePages.where(TilavetSecdesiData.isSecdePage).firstOrNull;
+    if (secdePage != null && _lastBannerPage != secdePage) {
       _debtReminderTimer?.cancel();
-      setState(() {
-        _lastBannerPage = page;
-        _dismissedBannerForCurrentPage = false;
-        _showDebtReminderBanner = false;
-      });
+      setState(() { _lastBannerPage = secdePage; _dismissedBannerForCurrentPage = false; _showDebtReminderBanner = false; });
     }
   }
 
@@ -421,15 +331,29 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     final isTvMode = ref.watch(isTvModeProvider);
     final canUseTwoPageSpread = !isTvMode && layout.supportsTwoPageSpread;
     final isTwoPageSpread = canUseTwoPageSpread && _preferTwoPageSpread;
-    _syncLayoutModePageControllers(isTwoPageSpread, currentPage);
-
+    _nav.syncLayoutMode(
+      isTwoPageSpread: isTwoPageSpread,
+      currentPage: currentPage,
+      readCurrentPage: () => ref.read(currentMushafPageProvider),
+      isMounted: () => mounted,
+    );
+    ref.listen<KuranAudioState>(kuranAudioNotifierProvider, (prev, next) {
+      _audioPageSync.handleAudioStateChange(
+        prev: prev, next: next, currentPage: currentPage, isTwoPageSpread: isTwoPageSpread,
+        pageController: _nav.pageController, spreadPageController: _nav.spreadPageController,
+        onActivePageUpdated: (p) {
+          if (_hideReadBanner) _hideReadBanner = false;
+          ref.read(currentMushafPageProvider.notifier).state = p;
+          unawaited(_saveIndependentMushafPage(p));
+          _syncSecdeForVisiblePages(_nav.visiblePagesForPage(p));
+        },
+        onAudioVerseReached: (s, a) => _secdeTracker.onAudioVerseReached(surahId: s, ayahId: a),
+      );
+    });
     final activeSpread = MushafScreen.spreadIndexForPage(currentPage);
     final rightPage = MushafScreen.rightPageForSpread(activeSpread);
     final leftPage = MushafScreen.leftPageForSpread(activeSpread);
-    final visiblePages = isTwoPageSpread
-        ? <int>[rightPage, if (leftPage != null) leftPage]
-        : <int>[currentPage];
-
+    final visiblePages = isTwoPageSpread ? <int>[rightPage, if (leftPage != null) leftPage] : <int>[currentPage];
     final effectiveSurah = detectSurahOnVisiblePages(
       ref: ref, targetSurah: widget.targetSurah,
       visiblePages: visiblePages, currentPage: currentPage, currentPageAsync: pageAsync,
@@ -453,20 +377,14 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
         backgroundColor: scaffoldBg,
         appBar: MushafAppBar(
           pageAsync: pageAsync,
-          pageSubtitle: isTwoPageSpread && leftPage != null
-              ? 'Sayfa $rightPage – $leftPage / 605'
-              : 'Sayfa $currentPage / 605',
-          scaffoldBg: scaffoldBg,
-          titleColor: isDark ? Colors.white : const Color(0xFF1E2B27),
+          pageSubtitle: isTwoPageSpread && leftPage != null ? 'Sayfa $rightPage – $leftPage / 605' : 'Sayfa $currentPage / 605',
+          scaffoldBg: scaffoldBg, titleColor: isDark ? Colors.white : const Color(0xFF1E2B27),
           subtitleColor: isDark ? const Color(0xFF8A9BAE) : const Color(0xFF6B7280),
           iconColor: isDark ? Colors.white70 : const Color(0xFF1E2B27),
           goldColor: goldColor, isDark: isDark, isTvMode: isTvMode,
-          isNarrowCoverScreen: layout.isNarrowCoverScreen,
-          canUseTwoPageSpread: canUseTwoPageSpread,
-          preferTwoPageSpread: _preferTwoPageSpread,
-          readingMode: _readingMode,
-          quranFontSize: ref.watch(quranFontSizeProvider),
-          onExit: _handleExit,
+          isNarrowCoverScreen: layout.isNarrowCoverScreen, canUseTwoPageSpread: canUseTwoPageSpread,
+          preferTwoPageSpread: _preferTwoPageSpread, readingMode: _readingMode,
+          quranFontSize: ref.watch(quranFontSizeProvider), onExit: _handleExit,
           onToggleTwoPageSpread: () => setState(() => _preferTwoPageSpread = !_preferTwoPageSpread),
           onCycleTvReadingMode: _cycleTvReadingMode,
           onSelectReadingMode: (m) => setState(() => _readingMode = m),
@@ -475,12 +393,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
             onOpenTafseerReader: () { if (mounted) setState(() => _readingMode = MushafReadingMode.tafseer); },
           ),
           onJumpToPage: _jumpToMushafPage,
-          onOpenJumpToPageDialog: () => showMushafJumpToPageDialog(
-            context: context, isDark: isDark, onJumpToPage: _jumpToMushafPage,
-          ),
+          onOpenJumpToPageDialog: () => showMushafJumpToPageDialog(context: context, isDark: isDark, onJumpToPage: _jumpToMushafPage),
         ),
         body: MushafScreenBody(
-          focusNode: _focusNode, pageController: _pageController, spreadPageController: _spreadPageController,
+          focusNode: _focusNode, pageController: _nav.pageController, spreadPageController: _nav.spreadPageController,
           currentPage: currentPage, visiblePages: visiblePages, isDark: isDark, isTvMode: isTvMode,
           isNarrowCoverScreen: layout.isNarrowCoverScreen, isTwoPageSpread: isTwoPageSpread,
           isAudioActive: ref.watch(kuranAudioNotifierProvider.select((s) => s.isBarVisible)),
@@ -492,14 +408,10 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
           showDebtBanner: _showDebtReminderBanner && !isTvMode && activeSecde == null && tilavetDebt > 0,
           tilavetDebt: tilavetDebt, goldColor: goldColor, readingMode: _readingMode,
           rightPageForSpread: MushafScreen.rightPageForSpread, leftPageForSpread: MushafScreen.leftPageForSpread,
-          onJumpToPage: _jumpToMushafPage, onSpreadChanged: _onSpreadPageChanged,
-          onSinglePageChanged: _onSinglePageChanged,
+          onJumpToPage: _jumpToMushafPage, onSpreadChanged: _onSpreadPageChanged, onSinglePageChanged: _onSinglePageChanged,
           onGoToNextPage: () => _turnPage(1), onGoToPreviousPage: () => _turnPage(-1),
           onDismissSecdeBanner: () => setState(() => _dismissedBannerForCurrentPage = true),
-          onDismissDebtBanner: () {
-            _debtReminderTimer?.cancel();
-            setState(() => _showDebtReminderBanner = false);
-          },
+          onDismissDebtBanner: () { _debtReminderTimer?.cancel(); setState(() => _showDebtReminderBanner = false); },
           onMarkSurahRead: _handleSurahCompleted, onOpenHatimDua: _completeActiveHatimAndShowDua,
         ),
       ),

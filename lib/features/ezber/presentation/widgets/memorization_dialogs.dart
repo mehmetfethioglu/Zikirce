@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../../core/database/app_database.dart';
+import '../../domain/hifz_fsrs_models.dart';
 import '../../providers/ezber_providers.dart';
+import 'hifz_ders_cetveli_dialog.dart';
 
 abstract final class MemorizationDialogs {
   static void showAddPage(
@@ -87,133 +88,16 @@ abstract final class MemorizationDialogs {
   }
 
   static void showDersCetveli(
-    BuildContext context,
-    List<MemorizationPlan> plans,
-  ) {
-    final plansMap = {for (final p in plans) p.pageId: p.state};
-    showDialog<void>(
-      context: context,
-      builder: (_) => _DersCetveliDialog(plansMap: plansMap),
-    );
-  }
-}
-
-class _DersCetveliDialog extends StatelessWidget {
-  final Map<int, int> plansMap;
-
-  const _DersCetveliDialog({required this.plansMap});
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final emptyColor =
-        isDark ? const Color(0xFF2C3933) : const Color(0xFFE2ECE8);
-    return AlertDialog(
-      backgroundColor: isDark ? const Color(0xFF1E2622) : Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-      title: const Row(
-        children: [
-          Text('📊 ', style: TextStyle(fontSize: 20)),
-          Text(
-            '30x20 Ders Cetveli',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-          ),
-        ],
-      ),
-      content: SizedBox(
-        width: double.maxFinite,
-        height: 380,
-        child: Column(
-          children: [
-            const Text(
-              '30 Cüz x 20 Sayfa Osmanlı İlerleme Haritası',
-              style: TextStyle(fontSize: 11, color: Colors.grey),
-            ),
-            const SizedBox(height: 12),
-            Expanded(
-              child: GridView.builder(
-                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: 20,
-                  crossAxisSpacing: 2,
-                  mainAxisSpacing: 2,
-                ),
-                itemCount: 600,
-                itemBuilder: (_, idx) {
-                  final page = idx + 1;
-                  final state = plansMap[page] ?? 0;
-                  var cellColor = emptyColor;
-                  if (state == 1) cellColor = const Color(0xFFEF4444);
-                  if (state == 2) cellColor = const Color(0xFFF59E0B);
-                  if (state >= 3) cellColor = const Color(0xFF10B981);
-                  return Tooltip(
-                    message: 'Sayfa $page',
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: cellColor,
-                        borderRadius: BorderRadius.circular(2),
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-              children: [
-                _CetvelLegendItem(label: 'Boş', color: emptyColor),
-                const _CetvelLegendItem(
-                  label: 'Ham',
-                  color: Color(0xFFEF4444),
-                ),
-                const _CetvelLegendItem(
-                  label: 'Pişmiş',
-                  color: Color(0xFFF59E0B),
-                ),
-                const _CetvelLegendItem(
-                  label: 'Has',
-                  color: Color(0xFF10B981),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Kapat'),
-        ),
-      ],
-    );
-  }
-}
-
-class _CetvelLegendItem extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _CetvelLegendItem({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: 10,
-          height: 10,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 4),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold),
-        ),
-      ],
+    BuildContext context, {
+    required Map<int, HifzPageStatus> statusesByPage,
+    ValueChanged<int>? onStartTalim,
+    ValueChanged<int>? onAddPageToPlan,
+  }) {
+    HifzDersCetveliDialog.show(
+      context,
+      statusesByPage: statusesByPage,
+      onStartTalim: onStartTalim,
+      onAddPageToPlan: onAddPageToPlan,
     );
   }
 }

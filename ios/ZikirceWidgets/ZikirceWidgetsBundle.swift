@@ -24,6 +24,7 @@ struct SpiritualWidgetsGroup: WidgetBundle {
         KulliyatWidget()
         ReligiousDaysWidget()
         RamadanCountdownWidget()
+        HafizlikWidget()
     }
 }
 

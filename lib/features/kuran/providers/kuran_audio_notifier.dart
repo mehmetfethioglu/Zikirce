@@ -129,9 +129,8 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
       _isAdvancingItem = true;
       if (_lastIndex >= 0 && _lastIndex + 1 < _queueVerses.length) {
         unawaited(_playSingleQueueItem(_lastIndex + 1));
-      } else if (_activePageId != null && _activePageId! < 604) {
-        _isAdvancingItem = false;
-        _advanceToNextPage(_activePageId! + 1);
+      } else if (_activePageId != null && _activePageId! < 605) {
+        unawaited(_advanceToNextPage(_activePageId! + 1));
       } else {
         _isAdvancingItem = false;
         state = state.copyWith(isPlaying: false, currentWordOrder: 0);
@@ -147,17 +146,32 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
   }
 
   Future<void> _advanceToNextPage(int nextPageId) async {
+    final myGen = ++_queueGen;
     try {
       await IosNowPlayingService.beginTransitionTask();
-      final pageData = await QuranPageRepository.getPage(nextPageId);
-      if (pageData.quranAyats.isEmpty) {
-        state = state.copyWith(isPlaying: false, currentWordOrder: 0);
-        return;
+      var targetPage = nextPageId;
+      while (targetPage <= 605) {
+        final pageData = await QuranPageRepository.getPage(targetPage);
+        if (myGen != _queueGen) return;
+        if (pageData.quranAyats.isNotEmpty) {
+          final first = pageData.quranAyats.first;
+          await playVerse(
+            first.sureId,
+            first.ayetId,
+            pageId: targetPage,
+            preserveAutoFollow: true,
+          );
+          return;
+        }
+        targetPage++;
       }
-      final first = pageData.quranAyats.first;
-      await playVerse(first.sureId, first.ayetId, pageId: nextPageId);
-    } catch (_) {
+      _isAdvancingItem = false;
       state = state.copyWith(isPlaying: false, currentWordOrder: 0);
+      IosNowPlayingService.clearNowPlaying();
+    } catch (e) {
+      debugPrint('[kuran_audio_notifier.dart] _advanceToNextPage error: $e');
+      _isAdvancingItem = false;
+      state = state.copyWith(isPlaying: false, isLoading: false, currentWordOrder: 0);
     }
   }
 
@@ -182,6 +196,7 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
     state = state.copyWith(
       currentSurahId: item.surahId,
       currentAyahId: item.ayahId,
+      currentPageId: item.pageId,
       currentWordOrder: 1,
       activeWordDurationMs: initialWordDur,
       playbackProgress: 0.0,
@@ -202,7 +217,11 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
       unawaited(_player.play());
       KuranAudioPlaybackHelper.syncNowPlaying(state, _player.duration, _player.position);
       KuranAudioPlaybackHelper.prefetchUpcoming(_queueVerses, idx);
-    } catch (_) {
+      if (idx >= _queueVerses.length - 1) {
+        KuranAudioPlaybackHelper.prefetchNextPageFirstVerse(item.pageId);
+      }
+    } catch (e) {
+      debugPrint('[kuran_audio_notifier.dart] _playSingleQueueItem error: $e');
       _isAdvancingItem = false;
       if (!useFallbackCdn && myGen == _queueGen) {
         await _playSingleQueueItem(idx, useFallbackCdn: true);
@@ -217,11 +236,14 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
     int ayahId, {
     int? pageId,
     bool useFallbackCdn = false,
+    bool preserveAutoFollow = false,
   }) async {
     _activePageId = pageId;
     state = state.copyWith(
       currentSurahId: surahId,
       currentAyahId: ayahId,
+      currentPageId: pageId,
+      isAutoFollowEnabled: preserveAutoFollow ? state.isAutoFollowEnabled : true,
       isLoading: true,
       currentWordOrder: 0,
       isBarVisible: true,
@@ -241,8 +263,55 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
       if (myGen != _queueGen) return;
       _queueVerses = queueItems;
       await _playSingleQueueItem(initialIdx, useFallbackCdn: useFallbackCdn);
-    } catch (_) {
+    } catch (e) {
+      debugPrint('[kuran_audio_notifier.dart] playVerse error: $e');
+      _isAdvancingItem = false;
       state = state.copyWith(isPlaying: false, isLoading: false);
+    }
+  }
+
+  void setAutoFollowEnabled(bool enabled) {
+    if (state.isAutoFollowEnabled == enabled) return;
+    state = state.copyWith(isAutoFollowEnabled: enabled);
+  }
+
+  Future<void> skipToNextVerse() async {
+    if (_lastIndex >= 0 && _lastIndex + 1 < _queueVerses.length) {
+      setAutoFollowEnabled(true);
+      await _playSingleQueueItem(_lastIndex + 1);
+      return;
+    }
+    if (_activePageId != null && _activePageId! < 605) {
+      try {
+        final nextPage = _activePageId! + 1;
+        final pageData = await QuranPageRepository.getPage(nextPage);
+        if (pageData.quranAyats.isNotEmpty) {
+          final first = pageData.quranAyats.first;
+          await playVerse(first.sureId, first.ayetId, pageId: nextPage);
+        }
+      } catch (e) {
+        debugPrint('[kuran_audio_notifier.dart] skipToNextVerse error: $e');
+      }
+    }
+  }
+
+  Future<void> skipToPreviousVerse() async {
+    if (_lastIndex > 0 && _lastIndex - 1 < _queueVerses.length) {
+      setAutoFollowEnabled(true);
+      await _playSingleQueueItem(_lastIndex - 1);
+      return;
+    }
+    if (_activePageId != null && _activePageId! > 1) {
+      try {
+        final prevPage = _activePageId! - 1;
+        final pageData = await QuranPageRepository.getPage(prevPage);
+        if (pageData.quranAyats.isNotEmpty) {
+          final last = pageData.quranAyats.last;
+          await playVerse(last.sureId, last.ayetId, pageId: prevPage);
+        }
+      } catch (e) {
+        debugPrint('[kuran_audio_notifier.dart] skipToPreviousVerse error: $e');
+      }
     }
   }
 
@@ -254,10 +323,10 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
         togglePlayPause();
       } else if (cmd == 'togglePlayPause') {
         togglePlayPause();
-      } else if (cmd == 'next' && _lastIndex + 1 < _queueVerses.length) {
-        _playSingleQueueItem(_lastIndex + 1);
-      } else if (cmd == 'previous' && _lastIndex > 0) {
-        _playSingleQueueItem(_lastIndex - 1);
+      } else if (cmd == 'next') {
+        unawaited(skipToNextVerse());
+      } else if (cmd == 'previous') {
+        unawaited(skipToPreviousVerse());
       }
     });
   }
@@ -276,6 +345,9 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
   }
 
   Future<void> stop() async {
+    ++_queueGen;
+    _isAdvancingItem = false;
+    _activePageId = null;
     try {
       await _player.pause();
       await _player.seek(Duration.zero);
@@ -286,13 +358,18 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
     state = state.copyWith(
       isPlaying: false,
       isLoading: false,
+      clearCurrentPageId: true,
       currentWordOrder: 0,
       playbackProgress: 0.0,
       isBarVisible: false,
+      isAutoFollowEnabled: true,
     );
   }
 
   void reset() {
+    ++_queueGen;
+    _isAdvancingItem = false;
+    _activePageId = null;
     try {
       _player.pause();
       _player.seek(Duration.zero);

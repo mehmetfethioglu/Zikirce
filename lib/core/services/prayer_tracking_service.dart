@@ -64,15 +64,17 @@ class PrayerTrackingService {
 
   static Future<bool> toggleTodayPrayer(
     AppDatabase db,
-    String prayerName,
-  ) =>
-      PrayerKazaLogRepository.toggleTodayPrayer(db, prayerName);
+    String prayerName, [
+    DateTime? date,
+  ]) =>
+      PrayerKazaLogRepository.toggleTodayPrayer(db, prayerName, date);
 
   static Future<List<TodayPrayerStatusItem>> getTodayPrayerStatuses(
     AppDatabase db, [
     String? dateStr,
+    DateTime? nowOverride,
   ]) =>
-      PrayerKazaLogRepository.getTodayPrayerStatuses(db, dateStr);
+      PrayerKazaLogRepository.getTodayPrayerStatuses(db, dateStr, nowOverride);
 
   static Future<PastDaysCheckResult> getPastUnansweredDays(AppDatabase db) =>
       PrayerPastDaysAndStreakService.getPastUnansweredDays(db);

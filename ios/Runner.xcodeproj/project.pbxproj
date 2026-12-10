@@ -13,6 +13,12 @@
 		A7B100272E00000100000001 /* StreakWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B1002C2E00000100000001 /* StreakWidget.swift */; };
 		A7B100282E00000100000001 /* WidgetDataModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B1002D2E00000100000001 /* WidgetDataModel.swift */; };
 		A7B100352E00000100000001 /* SeasonalSpiritualWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100352E00000100000001 /* SeasonalSpiritualWidgets.swift */; };
+		A7B100362E00000100000001 /* HafizlikWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100362E00000100000001 /* HafizlikWidget.swift */; };
+		A7B100412E00000100000001 /* DiyanetHijriHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100412E00000100000001 /* DiyanetHijriHelper.swift */; };
+		A7B100422E00000100000001 /* PrayerOfflineCalculator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100422E00000100000001 /* PrayerOfflineCalculator.swift */; };
+		A7B100432E00000100000001 /* PrayerTimesWidgetHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100432E00000100000001 /* PrayerTimesWidgetHelper.swift */; };
+		A7B100442E00000100000001 /* StreakAndKazaWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100442E00000100000001 /* StreakAndKazaWidgetData.swift */; };
+		A7B100452E00000100000001 /* KulliyatWidgetData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100452E00000100000001 /* KulliyatWidgetData.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
@@ -22,6 +28,7 @@
 		A7B100082E00000100000001 /* ZikirceAudioBackgroundBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100082E00000100000001 /* ZikirceAudioBackgroundBridge.swift */; };
 		A7B100092E00000100000001 /* ZikirceTvCastBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100092E00000100000001 /* ZikirceTvCastBridge.swift */; };
 		A7B1000A2E00000100000001 /* ZikirceQiblaNativeBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F1000A2E00000100000001 /* ZikirceQiblaNativeBridge.swift */; };
+		A7B100372E00000100000001 /* ZikirceArabicSttBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7F100372E00000100000001 /* ZikirceArabicSttBridge.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
@@ -83,6 +90,12 @@
 		A7B1002C2E00000100000001 /* StreakWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakWidget.swift; sourceTree = "<group>"; };
 		A7B1002D2E00000100000001 /* WidgetDataModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDataModel.swift; sourceTree = "<group>"; };
 		A7F100352E00000100000001 /* SeasonalSpiritualWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeasonalSpiritualWidgets.swift; sourceTree = "<group>"; };
+		A7F100362E00000100000001 /* HafizlikWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HafizlikWidget.swift; sourceTree = "<group>"; };
+		A7F100412E00000100000001 /* DiyanetHijriHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DiyanetHijriHelper.swift; sourceTree = "<group>"; };
+		A7F100422E00000100000001 /* PrayerOfflineCalculator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerOfflineCalculator.swift; sourceTree = "<group>"; };
+		A7F100432E00000100000001 /* PrayerTimesWidgetHelper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrayerTimesWidgetHelper.swift; sourceTree = "<group>"; };
+		A7F100442E00000100000001 /* StreakAndKazaWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreakAndKazaWidgetData.swift; sourceTree = "<group>"; };
+		A7F100452E00000100000001 /* KulliyatWidgetData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KulliyatWidgetData.swift; sourceTree = "<group>"; };
 		A7B1002E2E00000100000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		A7B1002F2E00000100000001 /* ZikirceWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = ZikirceWidgets.entitlements; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
@@ -111,6 +124,7 @@
 		A7F100082E00000100000001 /* ZikirceAudioBackgroundBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZikirceAudioBackgroundBridge.swift; sourceTree = "<group>"; };
 		A7F100092E00000100000001 /* ZikirceTvCastBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZikirceTvCastBridge.swift; sourceTree = "<group>"; };
 		A7F1000A2E00000100000001 /* ZikirceQiblaNativeBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZikirceQiblaNativeBridge.swift; sourceTree = "<group>"; };
+		A7F100372E00000100000001 /* ZikirceArabicSttBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZikirceArabicSttBridge.swift; sourceTree = "<group>"; };
 		A7F100032E00000100000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -141,6 +155,12 @@
 				A7B1002C2E00000100000001 /* StreakWidget.swift */,
 				A7B1002D2E00000100000001 /* WidgetDataModel.swift */,
 				A7F100352E00000100000001 /* SeasonalSpiritualWidgets.swift */,
+				A7F100362E00000100000001 /* HafizlikWidget.swift */,
+				A7F100412E00000100000001 /* DiyanetHijriHelper.swift */,
+				A7F100422E00000100000001 /* PrayerOfflineCalculator.swift */,
+				A7F100432E00000100000001 /* PrayerTimesWidgetHelper.swift */,
+				A7F100442E00000100000001 /* StreakAndKazaWidgetData.swift */,
+				A7F100452E00000100000001 /* KulliyatWidgetData.swift */,
 				A7B1002E2E00000100000001 /* Info.plist */,
 				A7B1002F2E00000100000001 /* ZikirceWidgets.entitlements */,
 			);
@@ -202,6 +222,7 @@
 				A7F100082E00000100000001 /* ZikirceAudioBackgroundBridge.swift */,
 				A7F100092E00000100000001 /* ZikirceTvCastBridge.swift */,
 				A7F1000A2E00000100000001 /* ZikirceQiblaNativeBridge.swift */,
+				A7F100372E00000100000001 /* ZikirceArabicSttBridge.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				A7F100012E00000100000001 /* bulbul.wav */,
@@ -401,6 +422,12 @@
 				A7B100272E00000100000001 /* StreakWidget.swift in Sources */,
 				A7B100282E00000100000001 /* WidgetDataModel.swift in Sources */,
 				A7B100352E00000100000001 /* SeasonalSpiritualWidgets.swift in Sources */,
+				A7B100362E00000100000001 /* HafizlikWidget.swift in Sources */,
+				A7B100412E00000100000001 /* DiyanetHijriHelper.swift in Sources */,
+				A7B100422E00000100000001 /* PrayerOfflineCalculator.swift in Sources */,
+				A7B100432E00000100000001 /* PrayerTimesWidgetHelper.swift in Sources */,
+				A7B100442E00000100000001 /* StreakAndKazaWidgetData.swift in Sources */,
+				A7B100452E00000100000001 /* KulliyatWidgetData.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -421,6 +448,7 @@
 				A7B100082E00000100000001 /* ZikirceAudioBackgroundBridge.swift in Sources */,
 				A7B100092E00000100000001 /* ZikirceTvCastBridge.swift in Sources */,
 				A7B1000A2E00000100000001 /* ZikirceQiblaNativeBridge.swift in Sources */,
+				A7B100372E00000100000001 /* ZikirceArabicSttBridge.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
 			);

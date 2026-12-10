@@ -346,6 +346,21 @@
                 android:resource="@xml/widget_ramadan_countdown_info" />
         </receiver>
 
+        <!-- 17. Hafızlık Rahlesi Widget -->
+        <receiver
+            android:name=".widgets.HafizlikWidgetProvider"
+            android:label="@string/widget_hafizlik_name"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hafizlik_info" />
+        </receiver>
+
         <!-- Alarm & Time Tick Receivers -->
         <receiver
             android:name=".widgets.WidgetPrayerAlarmReceiver"
@@ -402,6 +417,9 @@
         <intent>
             <action android:name="android.intent.action.SENDTO" />
             <data android:scheme="mailto" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
     </queries>
 </manifest>

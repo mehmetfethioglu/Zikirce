@@ -90,8 +90,8 @@ class IslamicBookReaderActions {
           colorIndex: colorIndex,
         );
     ContextMenuController.removeAny();
-    onClearSelection();
     if (!isMounted() || !context.mounted) return;
+    onClearSelection();
     ScaffoldMessenger.of(context)
       ..clearSnackBars()
       ..showSnackBar(

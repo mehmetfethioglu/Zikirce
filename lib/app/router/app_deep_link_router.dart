@@ -177,6 +177,10 @@ class AppDeepLinkRouter {
             kind: NotificationDetailKind.quranReminder,
           ),
         ),
+    'hifz_reminder': (_) => const AppNavigationIntent(
+          baseRoute: '/',
+          pushRoute: '/ezber',
+        ),
     'quran_audio_download': (parts) {
       final stateKind = parts.length >= 2 ? parts[1].trim().toLowerCase() : '';
       String? customTitle;
@@ -247,6 +251,7 @@ class AppDeepLinkRouter {
     'kalp_sagligi': AppNavigationIntent(baseRoute: '/', pushRoute: '/stats'),
     'istatistik': AppNavigationIntent(baseRoute: '/', pushRoute: '/stats'),
     'irfan': AppNavigationIntent(baseRoute: '/irfan'),
+    'refik': AppNavigationIntent(baseRoute: '/', pushRoute: '/ezber'),
     'home': AppNavigationIntent(baseRoute: '/'),
     'dashboard': AppNavigationIntent(baseRoute: '/'),
   };

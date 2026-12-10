@@ -1,0 +1,3 @@
+• Osmanlı Hafızlık & Dijital Hoca: Müfredat sihirbazı, FSRS tekrar planı, Arapça sesli dinletme, Hata Defteri ve Hafızlık widget'ı eklendi.
+• Tilâvet Secdesi & Mushaf Ses Takibi: Okuma oturumu sonunda ve kesilen oturum dönüşünde akıllı secde borcu onayı; ayetten dinlerken otomatik sayfa geçişi eklendi.
+• Diyanet 2025–2030 Hicrî Takvim: İmsakiye, ana ekran ve tüm Android/iOS widget'lar tek resmi takvimde hizalandı; Google Drive senkronizasyonu güçlendirildi.

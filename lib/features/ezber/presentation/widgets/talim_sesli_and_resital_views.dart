@@ -13,6 +13,7 @@ class TalimSesliModeView extends StatelessWidget {
   final VoidCallback onTogglePlayRecording;
   final VoidCallback onPlayHafizAudio;
   final VoidCallback onToggleRecord;
+  final VoidCallback? onShareRecording;
 
   const TalimSesliModeView({
     super.key,
@@ -26,6 +27,7 @@ class TalimSesliModeView extends StatelessWidget {
     required this.onTogglePlayRecording,
     required this.onPlayHafizAudio,
     required this.onToggleRecord,
+    this.onShareRecording,
   });
 
   @override
@@ -81,6 +83,7 @@ class TalimSesliModeView extends StatelessWidget {
           _UserRecordingStatusBanner(
             isPlayingUserRecording: isPlayingUserRecording,
             onTogglePlayRecording: onTogglePlayRecording,
+            onShareRecording: onShareRecording,
           ),
         const SizedBox(height: 20),
         _TalimVoiceActionButtons(
@@ -97,10 +100,12 @@ class TalimSesliModeView extends StatelessWidget {
 class _UserRecordingStatusBanner extends StatelessWidget {
   final bool isPlayingUserRecording;
   final VoidCallback onTogglePlayRecording;
+  final VoidCallback? onShareRecording;
 
   const _UserRecordingStatusBanner({
     required this.isPlayingUserRecording,
     required this.onTogglePlayRecording,
+    this.onShareRecording,
   });
 
   @override
@@ -123,6 +128,16 @@ class _UserRecordingStatusBanner extends StatelessWidget {
               style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: green),
             ),
           ),
+          if (onShareRecording != null) ...[
+            IconButton(
+              icon: const Icon(Icons.share_rounded, color: green, size: 18),
+              tooltip: 'Hocaya Gönder',
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(),
+              onPressed: onShareRecording,
+            ),
+            const SizedBox(width: 8),
+          ],
           ElevatedButton.icon(
             style: ElevatedButton.styleFrom(
               backgroundColor: green,

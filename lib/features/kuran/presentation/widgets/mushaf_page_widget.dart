@@ -11,17 +11,14 @@ import '../../../settings/providers/settings_provider.dart';
 import '../../providers/kuran_providers.dart';
 import 'mushaf_ayah_action_menu.dart';
 import 'mushaf_ayah_span_composer.dart';
-import 'mushaf_classic_surah_group.dart';
-import 'mushaf_flowing_meal_group.dart';
 import 'mushaf_meal_picker_and_toolbar.dart';
 import 'mushaf_page_data_loader.dart';
 import 'mushaf_page_palette.dart';
+import 'mushaf_page_surah_group_section.dart';
 import 'mushaf_paper_frame.dart';
 import 'mushaf_reading_mode.dart';
-import 'mushaf_surah_ornaments.dart';
 import 'mushaf_tafseer_body.dart';
 import 'mushaf_tafseer_toolbar.dart';
-import 'mushaf_verse_card_item.dart';
 import 'quran_tracked_paragraph.dart';
 
 export 'mushaf_reading_mode.dart';
@@ -77,6 +74,7 @@ class MushafPageWidget extends ConsumerStatefulWidget {
 class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
   final MushafRecognizerPool _recognizerPool = MushafRecognizerPool();
   final Map<String, GlobalKey<QuranTrackedParagraphState>> _paragraphKeys = {};
+  final Map<String, GlobalKey> _verseCardKeys = {};
   final Set<int> _expandedSurahInfoIds = {};
   String? _activeParagraphId;
 
@@ -106,6 +104,7 @@ class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
         oldWidget.effectiveMode != widget.effectiveMode;
     if (changed) {
       _paragraphKeys.clear();
+      _verseCardKeys.clear();
       _activeParagraphId = null;
       _loadExtendedMealData();
       _loadPageTafseerData();
@@ -130,18 +129,30 @@ class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
       final state = _activeParagraphId != null
           ? _paragraphKeys[_activeParagraphId!]?.currentState
           : null;
-      if (state == null || !state.mounted) return;
-      final wordRect = state.activeWordRect;
-      if (wordRect == null) return;
+      final wordRect =
+          (state != null && state.mounted) ? state.activeWordRect : null;
       final bottomInset = widget.viewportBottomOverlayInset ??
           ((!ref.read(isTvModeProvider) && widget.onWordTap == null) ? 88.0 : 0.0);
-      QuranTrackingScrollHelper.ensureContextVisibleInViewport(
-        state.context,
-        targetSubRect: wordRect,
-        topSafePadding: 14.0 + widget.viewportTopOverlayInset,
-        bottomSafePadding: 18.0 + bottomInset,
-        preferredAlignment: 0.26,
-      );
+      if (state != null && state.mounted && wordRect != null) {
+        QuranTrackingScrollHelper.ensureContextVisibleInViewport(
+          state.context,
+          targetSubRect: wordRect,
+          topSafePadding: 14.0 + widget.viewportTopOverlayInset,
+          bottomSafePadding: 18.0 + bottomInset,
+          preferredAlignment: 0.26,
+        );
+        return;
+      }
+      final audio = ref.read(kuranAudioNotifierProvider);
+      final verseCtx = _verseCardKeys['${audio.currentSurahId}:${audio.currentAyahId}']?.currentContext;
+      if (verseCtx != null) {
+        QuranTrackingScrollHelper.ensureContextVisibleInViewport(
+          verseCtx,
+          topSafePadding: 14.0 + widget.viewportTopOverlayInset,
+          bottomSafePadding: 18.0 + bottomInset,
+          preferredAlignment: 0.26,
+        );
+      }
     });
   }
 
@@ -234,142 +245,14 @@ class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
     );
   }
 
-  Widget _composeSurahGroupWidget({
-    required int groupIdx,
-    required List<QuranAyatModel> group,
-    required MushafReadingMode mode,
-    required MushafPagePalette palette,
-    required bool isDark,
-    required bool isTvMode,
-    required bool isShortPage,
-    required bool isArrowTrackingMode,
-    required String fontFamily,
-    required ({double baseFontSize, double lineHeight}) typography,
-    required KuranFontSettings kuranFonts,
-    required bool isBoldArabic,
-    required bool highlightDivineWords,
-    required MealSourceInfo activeMealInfo,
-    required bool isComparing,
-    required String mealLayoutStyle,
-    required KuranAudioState audioState,
-    required KuranAudioNotifier audioNotifier,
-  }) {
-    final firstAyat = group.first;
-    final sureMeta = firstAyat.sure;
-    final expanded = sureMeta != null && _expandedSurahInfoIds.contains(sureMeta.sureId);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (firstAyat.ayetId == 1 && sureMeta != null) ...[
-          MushafSurahBanner(
-            sure: sureMeta,
-            isDark: isDark,
-            fontFamily: fontFamily,
-            showMealInfoToggle: mode != MushafReadingMode.mushaf,
-            isIntroExpanded: expanded,
-            onToggleIntro: () => setState(() {
-              expanded
-                  ? _expandedSurahInfoIds.remove(sureMeta.sureId)
-                  : _expandedSurahInfoIds.add(sureMeta.sureId);
-            }),
-          ),
-          if (mode != MushafReadingMode.mushaf &&
-              (sureMeta.mealInfo ?? '').trim().isNotEmpty &&
-              expanded)
-            MushafSurahIntroCard(
-              sureMeta: sureMeta,
-              isDark: isDark,
-              tezhipGold: palette.tezhipGold,
-              primaryTextColor: palette.primaryTextColor,
-            ),
-          if (sureMeta.besmeleVisible && sureMeta.sureId != 1 && sureMeta.sureId != 9)
-            mode == MushafReadingMode.mealOnly
-                ? Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    child: Text(
-                      'Rahmân ve Rahîm olan Allah’ın adıyla',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, fontStyle: FontStyle.italic, color: palette.headerFooterTextColor),
-                    ),
-                  )
-                : MushafBesmeleWidget(isDark: isDark, fontFamily: fontFamily),
-          const SizedBox(height: 8),
-        ],
-        if (mode == MushafReadingMode.mealOnly && mealLayoutStyle == 'book' && !isComparing)
-          MushafFlowingBookMealGroup(
-            pageData: widget.pageData,
-            group: group,
-            customMealsByKey: _customMealsByKey,
-            recognizerPool: _recognizerPool,
-            isDark: isDark,
-            primaryTextColor: palette.primaryTextColor,
-            secondaryTextColor: palette.secondaryTextColor,
-            headerFooterTextColor: palette.headerFooterTextColor,
-            tezhipGold: palette.tezhipGold,
-            mealFontSize: kuranFonts.mealFontSize,
-            onTapAyah: (a, m) => _openAyahMenu(a, m, audioNotifier),
-          )
-        else if (mode != MushafReadingMode.mushaf)
-          for (final ayat in group)
-            MushafVerseCardItem(
-              pageData: widget.pageData,
-              ayat: ayat,
-              showArabicVerse: mode == MushafReadingMode.ayatAndMeal,
-              isDark: isDark,
-              isTvMode: isTvMode,
-              isArrowTrackingMode: isArrowTrackingMode,
-              fontFamily: fontFamily,
-              arabicFontSize: typography.baseFontSize,
-              mealFontSize: kuranFonts.mealFontSize,
-              lineHeight: typography.lineHeight,
-              isBoldArabic: isBoldArabic,
-              highlightDivineWords: highlightDivineWords,
-              waqfColor: palette.waqfColor,
-              tezhipGold: palette.tezhipGold,
-              primaryTextColor: palette.primaryTextColor,
-              secondaryTextColor: palette.secondaryTextColor,
-              headerFooterTextColor: palette.headerFooterTextColor,
-              activeMealInfo: activeMealInfo,
-              isComparing: isComparing,
-              audioState: audioState,
-              audioNotifier: audioNotifier,
-              customMealsByKey: _customMealsByKey,
-              comparativeMealsByKey: _comparativeMealsByKey,
-              translitByKey: _translitByKey,
-              recognizerPool: _recognizerPool,
-              paragraphKeys: _paragraphKeys,
-              onRegisterActiveParagraph: (id) => _activeParagraphId = id,
-              onWordTap: widget.onWordTap,
-            )
-        else
-          MushafClassicSurahGroup(
-            pageData: widget.pageData,
-            groupIndex: groupIdx,
-            group: group,
-            isShortPage: isShortPage,
-            isDark: isDark,
-            isTvMode: isTvMode,
-            isArrowTrackingMode: isArrowTrackingMode,
-            fontFamily: fontFamily,
-            baseFontSize: typography.baseFontSize,
-            lineHeight: typography.lineHeight,
-            isBoldArabic: isBoldArabic,
-            highlightDivineWords: highlightDivineWords,
-            primaryTextColor: palette.primaryTextColor,
-            waqfColor: palette.waqfColor,
-            audioState: audioState,
-            recognizerPool: _recognizerPool,
-            paragraphKeys: _paragraphKeys,
-            onRegisterActiveParagraph: (id) => _activeParagraphId = id,
-            onWordTap: widget.onWordTap,
-            onTapAyah: (a, m) => widget.onAyahTapOverride != null
-                ? widget.onAyahTapOverride!(a.sureId, a.ayetId)
-                : _openAyahMenu(a, m, audioNotifier),
-          ),
-        const SizedBox(height: 6),
-      ],
-    );
+  void _toggleIntro(int surahId) {
+    setState(() {
+      if (_expandedSurahInfoIds.contains(surahId)) {
+        _expandedSurahInfoIds.remove(surahId);
+      } else {
+        _expandedSurahInfoIds.add(surahId);
+      }
+    });
   }
 
   @override
@@ -460,7 +343,8 @@ class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
                     usePrimaryScrollController: widget.usePrimaryScrollController,
                     pageGroupsWidgets: [
                       for (int i = 0; i < groups.length; i++)
-                        _composeSurahGroupWidget(
+                        MushafPageSurahGroupSection(
+                          pageData: widget.pageData,
                           groupIdx: i,
                           group: groups[i],
                           mode: mode,
@@ -469,6 +353,8 @@ class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
                           isTvMode: isTvMode,
                           isShortPage: isShort,
                           isArrowTrackingMode: isArrow,
+                          isIntroExpanded: groups[i].first.sure != null &&
+                              _expandedSurahInfoIds.contains(groups[i].first.sure!.sureId),
                           fontFamily: fontFamily,
                           typography: typography,
                           kuranFonts: kuranFonts,
@@ -479,6 +365,19 @@ class _MushafPageWidgetState extends ConsumerState<MushafPageWidget> {
                           mealLayoutStyle: mealLayout,
                           audioState: audioState,
                           audioNotifier: audioNotifier,
+                          customMealsByKey: _customMealsByKey,
+                          comparativeMealsByKey: _comparativeMealsByKey,
+                          translitByKey: _translitByKey,
+                          recognizerPool: _recognizerPool,
+                          paragraphKeys: _paragraphKeys,
+                          verseCardKeys: _verseCardKeys,
+                          onRegisterActiveParagraph: (id) => _activeParagraphId = id,
+                          onToggleIntro: _toggleIntro,
+                          onWordTap: widget.onWordTap,
+                          onTapMealAyah: (a, m) => _openAyahMenu(a, m, audioNotifier),
+                          onTapClassicAyah: (a, m) => widget.onAyahTapOverride != null
+                              ? widget.onAyahTapOverride!(a.sureId, a.ayetId)
+                              : _openAyahMenu(a, m, audioNotifier),
                         ),
                     ],
                   ),

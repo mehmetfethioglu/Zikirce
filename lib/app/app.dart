@@ -51,6 +51,8 @@ class _ZikirceAppState extends ConsumerState<ZikirceApp> with WidgetsBindingObse
   StreamSubscription<String>? _notificationPayloadSub;
   bool _isNotificationSheetOpen = false;
   int _activeSheetRequestId = 0;
+  String? _lastWidgetUri;
+  DateTime? _lastWidgetUriAt;
 
   @override
   void initState() {
@@ -102,10 +104,17 @@ class _ZikirceAppState extends ConsumerState<ZikirceApp> with WidgetsBindingObse
   }
 
   void _handleWidgetUri(Uri uri) {
-    final intent = AppDeepLinkRouter.resolveWidgetUri(uri);
-    if (intent != null) {
-      _applyNavigationIntent(intent);
+    final raw = uri.toString();
+    final now = DateTime.now();
+    if (_lastWidgetUri == raw &&
+        _lastWidgetUriAt != null &&
+        now.difference(_lastWidgetUriAt!) < const Duration(seconds: 2)) {
+      return;
     }
+    _lastWidgetUri = raw;
+    _lastWidgetUriAt = now;
+    final intent = AppDeepLinkRouter.resolveWidgetUri(uri);
+    if (intent != null) _applyNavigationIntent(intent);
   }
 
   Future<bool> _waitForRouteArrival(String expectedPath) async {

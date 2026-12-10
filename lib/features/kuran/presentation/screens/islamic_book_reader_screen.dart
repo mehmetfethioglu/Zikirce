@@ -84,6 +84,7 @@ class _IslamicBookReaderScreenState
     final ok = await _loader.ensureBookReady(
       ref,
       book,
+      isMounted: () => mounted,
       onState: (downloading, progress, err) {
         if (!mounted) return;
         setState(() {
@@ -93,16 +94,15 @@ class _IslamicBookReaderScreenState
         });
       },
     );
-    if (!ok) return;
+    if (!ok || !mounted) return;
     await ref
         .read(islamicBookshelfProvider.notifier)
         .updateBookProgress(book.id, _currentPage);
-    if (mounted) {
-      setState(() {
-        _isDownloadingCorpus = false;
-        _isReady = true;
-      });
-    }
+    if (!mounted) return;
+    setState(() {
+      _isDownloadingCorpus = false;
+      _isReady = true;
+    });
   }
 
   @override
@@ -114,6 +114,7 @@ class _IslamicBookReaderScreenState
   }
 
   void _onPageChanged(IslamicShelfBook book, int pageIndex) {
+    if (!mounted) return;
     final pageNo = (pageIndex + 1).clamp(1, book.totalPages);
     setState(() {
       _currentPage = pageNo;
@@ -124,6 +125,7 @@ class _IslamicBookReaderScreenState
   }
 
   void _jumpToPage(int pageNumber, int totalPages, {int subLeafIndex = 0}) {
+    if (!mounted) return;
     final target = pageNumber.clamp(1, totalPages);
     setState(() {
       _currentPage = target;

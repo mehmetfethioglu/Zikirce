@@ -45,6 +45,7 @@ class _GoogleOAuthSheetState extends State<GoogleOAuthSheet> {
   WebViewController? _controller;
   bool _isLoading = true;
   bool _hasError = false;
+  bool _isHandlingRedirect = false;
   String _errorMessage = '';
   String _codeVerifier = '';
   String _authUrl = '';
@@ -60,6 +61,7 @@ class _GoogleOAuthSheetState extends State<GoogleOAuthSheet> {
     setState(() {
       _isLoading = true;
       _hasError = false;
+      _isHandlingRedirect = false;
       _errorMessage = '';
     });
 
@@ -143,23 +145,39 @@ class _GoogleOAuthSheetState extends State<GoogleOAuthSheet> {
   }
 
   Future<void> _handleRedirect(String url) async {
-    if (!mounted) return;
+    if (!mounted || _isHandlingRedirect) return;
+    _isHandlingRedirect = true;
     setState(() => _isLoading = true);
     final code = Uri.parse(url).queryParameters['code'];
     if (code == null || code.isEmpty) {
+      _isHandlingRedirect = false;
       if (mounted) Navigator.of(context).pop(false);
       return;
     }
-    final success = await GoogleOAuthHelper.exchangeAndSaveTokens(
+    final status = await GoogleOAuthHelper.exchangeAndSaveTokensDetailed(
       code: code,
       codeVerifier: _codeVerifier,
       redirectUri: GoogleOAuthConstants.redirectUri,
       sessionId: widget.sessionId,
     );
-    if (mounted) Navigator.of(context).pop(success);
+    if (!mounted) return;
+    if (status == GoogleOAuthExchangeStatus.missingDriveScope) {
+      final isTr = Localizations.maybeLocaleOf(context)?.languageCode == 'tr';
+      setState(() {
+        _hasError = true;
+        _isLoading = false;
+        _isHandlingRedirect = false;
+        _errorMessage = isTr
+            ? 'Google Drive yedekleme izinleri işaretlenmedi. "Tekrar Dene"ye basıp Google ekranındaki Drive izin kutucuklarını işaretleyin.'
+            : 'Google Drive backup permissions were not checked. Tap Retry and tick the Google Drive permission boxes on Google\'s screen.';
+      });
+      return;
+    }
+    Navigator.of(context).pop(status == GoogleOAuthExchangeStatus.success);
   }
 
   void _reloadOAuthPage() {
+    _isHandlingRedirect = false;
     if (_controller == null) {
       _initOAuth();
       return;

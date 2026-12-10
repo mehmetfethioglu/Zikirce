@@ -47,7 +47,7 @@ class KulliyatSheetHeader extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      'Raf sırası, cilt tasarımı ve okuma tercihleri',
+                      'Kitap ekle, raf sırası, cilt ve okuma ayarları',
                       style: TextStyle(color: subColor, fontSize: 11.5),
                     ),
                   ],
@@ -96,7 +96,7 @@ class KulliyatSectionTabBar extends StatelessWidget {
         child: Row(
           children: [
             _KulliyatTabSegment(
-              label: 'Raf & Sıra',
+              label: 'Kitaplık & Ekle',
               selected: section == 0,
               goldColor: goldColor,
               textColor: textColor,

@@ -197,19 +197,26 @@ class TalimModeSwitcher extends StatelessWidget {
   final List<String> wordPool;
   final String maskedVerseText;
   final List<TalimBlankOption> blankOptions;
+  final BoslukDifficulty boslukDifficulty;
+  final int activeBlankStep;
+  final int totalBlanks;
   final QuranAyatModel? currentVerse;
   final List<TalimVerseOption> nextVerseOptions;
+  final bool isPageTransitionBaglama;
+  final int pageNumber;
   final String sesliDisplayText;
   final bool isRecording;
   final bool hasUserRecording;
   final bool isPlayingUserRecording;
   final ValueChanged<String> onConstructedWordTapped;
   final ValueChanged<String> onWordPoolTapped;
+  final ValueChanged<BoslukDifficulty> onBoslukDifficultyChanged;
   final ValueChanged<TalimBlankOption> onBlankOptionSelected;
   final ValueChanged<TalimVerseOption> onNextVerseOptionSelected;
   final VoidCallback onTogglePlayRecording;
   final VoidCallback onPlayHafizAudio;
   final VoidCallback onToggleRecord;
+  final VoidCallback? onShareRecording;
 
   const TalimModeSwitcher({
     super.key,
@@ -223,19 +230,26 @@ class TalimModeSwitcher extends StatelessWidget {
     required this.wordPool,
     required this.maskedVerseText,
     required this.blankOptions,
+    required this.boslukDifficulty,
+    required this.activeBlankStep,
+    required this.totalBlanks,
     required this.currentVerse,
     required this.nextVerseOptions,
+    required this.isPageTransitionBaglama,
+    required this.pageNumber,
     required this.sesliDisplayText,
     required this.isRecording,
     required this.hasUserRecording,
     required this.isPlayingUserRecording,
     required this.onConstructedWordTapped,
     required this.onWordPoolTapped,
+    required this.onBoslukDifficultyChanged,
     required this.onBlankOptionSelected,
     required this.onNextVerseOptionSelected,
     required this.onTogglePlayRecording,
     required this.onPlayHafizAudio,
     required this.onToggleRecord,
+    this.onShareRecording,
   });
 
   @override
@@ -257,16 +271,22 @@ class TalimModeSwitcher extends StatelessWidget {
         return TalimBoslukModeView(
           maskedVerseText: maskedVerseText,
           options: blankOptions,
+          difficulty: boslukDifficulty,
+          activeBlankStep: activeBlankStep,
+          totalBlanks: totalBlanks,
           cardBg: cardBg,
           primaryTextColor: primaryTextColor,
           secondaryTextColor: secondaryTextColor,
           arabicFont: arabicFont,
+          onDifficultyChanged: onBoslukDifficultyChanged,
           onOptionSelected: onBlankOptionSelected,
         );
       case 'Baglama':
         return TalimBaglamaModeView(
           currentVerse: currentVerse,
           options: nextVerseOptions,
+          isPageTransition: isPageTransitionBaglama,
+          pageNumber: pageNumber,
           cardBg: cardBg,
           borderStroke: borderStroke,
           primaryTextColor: primaryTextColor,
@@ -287,6 +307,7 @@ class TalimModeSwitcher extends StatelessWidget {
           onTogglePlayRecording: onTogglePlayRecording,
           onPlayHafizAudio: onPlayHafizAudio,
           onToggleRecord: onToggleRecord,
+          onShareRecording: onShareRecording,
         );
     }
   }

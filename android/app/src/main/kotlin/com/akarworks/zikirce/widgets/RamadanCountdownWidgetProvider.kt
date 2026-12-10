@@ -123,8 +123,19 @@ class RamadanCountdownWidgetProvider : AppWidgetProvider() {
                         "${reflection.source} · ${reflection.slotLabel}"
                     )
 
+                    val nowCal = Calendar.getInstance()
+                    val hijriOffset = WidgetDataHelper.getIntPref(
+                        context,
+                        "HijriOffsetDays",
+                        WidgetDataHelper.getIntPref(context, "HijriDateOffsetDays", 0)
+                    ).coerceIn(-1, 1)
                     val hijriDisplay = WidgetDataHelper.getStringPref(context, "HijriDisplayDate", "").trim()
-                    val hijriPart = if (hijriDisplay.isNotEmpty()) {
+                    val hijriPart = if (DiyanetHijriCalendarHelper.isInOfficialRange(nowCal, hijriOffset) &&
+                        cachedTimes.hijriDay.isNotEmpty() &&
+                        cachedTimes.hijriMonth.isNotEmpty()
+                    ) {
+                        "${cachedTimes.hijriDay} ${cachedTimes.hijriMonth} ${cachedTimes.hijriYear}"
+                    } else if (hijriDisplay.isNotEmpty()) {
                         hijriDisplay
                     } else {
                         "${fullData.currentDay} ${fullData.monthName} ${fullData.hijriYear}"

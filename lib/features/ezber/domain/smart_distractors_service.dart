@@ -1,75 +1,85 @@
 import 'dart:math';
 import '../../../core/services/quran_page_repository.dart';
 
+/// Selects smart and mutesabih (mutashabihat) distractor verses for Baglama drills.
 class SmartDistractorsService {
   static final Random _random = Random();
+  static final RegExp _arabicDiacritics = RegExp(r'[\u064B-\u065F\u0670\u06D6-\u06ED]');
 
-  /// Verilen hedef ayet için akıllı çeldirici ayetler üretir.
-  /// 1. Aynı suredeki yakın/komşu ayetler
-  /// 2. Aynı cüzdeki benzer kelime sayısına sahip (müteşabih) ayetler
-  /// 3. Rastgele fallback ayetler
+  /// Normalizes Arabic text by stripping tashkeel and unifying alef forms.
+  static String normalizeArabic(String input) {
+    return input
+        .replaceAll(_arabicDiacritics, '')
+        .replaceAll(RegExp(r'[أإآٱ]'), 'ا')
+        .replaceAll('ى', 'ي')
+        .replaceAll('ة', 'ه')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
+  /// Scores mutesabih similarity between [a] and [b] on a 0..100 scale.
+  static double computeMutesabihScore(QuranAyatModel a, QuranAyatModel b) {
+    final wordsA = normalizeArabic(a.ayetText).split(' ').where((w) => w.isNotEmpty).toList();
+    final wordsB = normalizeArabic(b.ayetText).split(' ').where((w) => w.isNotEmpty).toList();
+    if (wordsA.isEmpty || wordsB.isEmpty) return 0.0;
+
+    double score = 0.0;
+    if (wordsA.first == wordsB.first) score += 35.0;
+    if (wordsA.length > 1 && wordsB.length > 1 && wordsA[1] == wordsB[1]) {
+      score += 25.0;
+    }
+    if (wordsA.last == wordsB.last) score += 20.0;
+
+    final setA = wordsA.toSet();
+    final setB = wordsB.toSet();
+    final intersection = setA.intersection(setB).length;
+    final union = setA.union(setB).length;
+    if (union > 0) score += (intersection / union) * 20.0;
+
+    final lengthDiff = (wordsA.length - wordsB.length).abs();
+    score += max(0.0, 10.0 - lengthDiff * 1.5);
+    return score.clamp(0.0, 100.0);
+  }
+
+  /// Generates [distractorCount] distractors prioritizing mutesabih similarity and same-surah neighbors.
   static List<QuranAyatModel> generateDistractors({
     required QuranAyatModel targetVerse,
     required List<QuranAyatModel> allAvailableVerses,
     int distractorCount = 3,
   }) {
-    if (allAvailableVerses.isEmpty) {
-      return [];
+    if (allAvailableVerses.isEmpty) return [];
+
+    final uniqueMap = <String, QuranAyatModel>{};
+    for (final v in allAvailableVerses) {
+      final isTarget = v.id == targetVerse.id ||
+          (v.sureId == targetVerse.sureId && v.ayetId == targetVerse.ayetId);
+      if (isTarget) continue;
+      uniqueMap.putIfAbsent('${v.sureId}_${v.ayetId}', () => v);
     }
+    final candidates = uniqueMap.values.toList();
+    if (candidates.isEmpty) return [];
 
-    final result = <QuranAyatModel>[];
-    final candidatesPool = allAvailableVerses
-        .where((v) => v.id != targetVerse.id && (v.sureId != targetVerse.sureId || v.ayetId != targetVerse.ayetId))
-        .toList();
+    // Small single-page/single-surah pools prioritize close same-surah neighbors
+    // while multi-page pools blend mutesabih lexical similarity.
+    final scored = candidates.map((c) {
+      final mutesabih = computeMutesabihScore(targetVerse, c);
+      final sameSurahBonus = c.sureId == targetVerse.sureId ? 35.0 : 0.0;
+      final distancePenalty = c.sureId == targetVerse.sureId
+          ? min(12.0, (c.ayetId - targetVerse.ayetId).abs().toDouble())
+          : 12.0;
+      final totalScore = mutesabih + sameSurahBonus - distancePenalty;
+      return (verse: c, score: totalScore);
+    }).toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
 
-    if (candidatesPool.isEmpty) return result;
-
-    // 1. Öncelik: Aynı suredeki komşu/yakın ayetler
-    final sameSurahCandidates = candidatesPool
-        .where((v) => v.sureId == targetVerse.sureId)
-        .toList()
-      ..sort((a, b) =>
-          (a.ayetId - targetVerse.ayetId).abs().compareTo((b.ayetId - targetVerse.ayetId).abs()));
-
-    for (final candidate in sameSurahCandidates) {
-      if (result.length >= distractorCount) break;
-      if (!result.any((r) => r.id == candidate.id)) {
-        result.add(candidate);
-      }
-    }
-
-    // 2. Öncelik: Benzer kelime sayısına sahip ayetler
+    final result = scored.take(distractorCount).map((e) => e.verse).toList();
     if (result.length < distractorCount) {
-      final targetWordCount = targetVerse.ayetText.split(' ').length;
-
-      final lengthCandidates = candidatesPool
-          .where((v) => !result.any((r) => r.id == v.id))
-          .toList()
-        ..sort((a, b) {
-          final diffA = (a.ayetText.split(' ').length - targetWordCount).abs();
-          final diffB = (b.ayetText.split(' ').length - targetWordCount).abs();
-          return diffA.compareTo(diffB);
-        });
-
-      for (final candidate in lengthCandidates) {
-        if (result.length >= distractorCount) break;
-        result.add(candidate);
-      }
-    }
-
-    // 3. Fallback: Havuzda eksik kalırsa rastgele karıştırarak tamamla
-    if (result.length < distractorCount) {
-      final remaining = candidatesPool
-          .where((v) => !result.any((r) => r.id == v.id))
+      final remaining = candidates
+          .where((v) => !result.any((r) => r.sureId == v.sureId && r.ayetId == v.ayetId))
           .toList()
         ..shuffle(_random);
-
-      for (final candidate in remaining) {
-        if (result.length >= distractorCount) break;
-        result.add(candidate);
-      }
+      result.addAll(remaining.take(distractorCount - result.length));
     }
-
     return result;
   }
 }

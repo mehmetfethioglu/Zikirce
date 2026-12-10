@@ -1,3 +1,5 @@
+import 'diyanet_hijri_month_table.dart';
+
 class HijriDate {
   final int year;
   final int month;
@@ -67,10 +69,26 @@ class HijriDate {
     return raw;
   }
 
-  /// Convert Gregorian DateTime to Hijri Date using astronomical Umm al-Qura approximation.
+  /// [date] (+ [offsetDays]) resmi Diyanet 2025–2030 tablosu aralığında mı?
+  static bool isInOfficialDiyanetRange(DateTime date, {int offsetDays = 0}) {
+    final shifted = DateTime.utc(date.year, date.month, date.day + offsetDays);
+    return DiyanetHijriMonthTable.isInOfficialRange(shifted);
+  }
+
+  /// Convert Gregorian DateTime to Hijri Date using official Diyanet 2025–2030
+  /// month-start table (SSOT), falling back to astronomical approximation outside range.
   /// Optional [offsetDays] (-1..1) adjusts sighting differences.
   static HijriDate fromGregorian(DateTime date, {int offsetDays = 0}) {
-    final shifted = offsetDays == 0 ? date : date.add(Duration(days: offsetDays));
+    final shifted = DateTime.utc(date.year, date.month, date.day + offsetDays);
+    final official = DiyanetHijriMonthTable.resolve(shifted);
+    if (official != null) {
+      return HijriDate(
+        year: official.year,
+        month: official.month,
+        day: official.day,
+        monthName: monthNamesTr[official.month - 1],
+      );
+    }
     final jd = _gregorianToJulian(shifted.year, shifted.month, shifted.day);
     return _julianToHijri(jd);
   }

@@ -152,9 +152,17 @@ class MukabelePlaybackController extends ChangeNotifier {
   }
 
   Future<void> _handlePageCompleted() async {
+    if (_isDisposed) return;
     await IosNowPlayingService.beginTransitionTask();
+    if (_isDisposed) return;
     final completedPage = _state.currentPage;
-    await MukabeleProgressService.recordCompletedPage(ref: ref, completedPage: completedPage, activeHatimId: activeHatim?.id);
+    await MukabeleProgressService.recordCompletedPage(
+      ref: ref,
+      completedPage: completedPage,
+      activeHatimId: activeHatim?.id,
+      isDisposed: () => _isDisposed,
+    );
+    if (_isDisposed) return;
 
     final isJuzEnd = completedPage % 20 == 0 || completedPage >= 605;
     final completedJuzNo = (completedPage / 20).ceil().clamp(1, 30);
@@ -217,6 +225,7 @@ class MukabelePlaybackController extends ChangeNotifier {
   }
 
   Future<void> playVerse(int verseIndex, {int seekMs = 0}) async {
+    if (_isDisposed) return;
     if (verseIndex < 0 || verseIndex >= _state.pageVerses.length) return;
     final targetQIdx = _queueRunner.playlistItems.indexWhere((m) => m.verseIndex == verseIndex && !m.isBesmele);
     if (targetQIdx != -1) {
@@ -227,6 +236,7 @@ class MukabelePlaybackController extends ChangeNotifier {
   }
 
   void onWordTapped(int verseIndex, int wordOrder) {
+    if (_isDisposed) return;
     if (verseIndex < 0 || verseIndex >= _state.pageVerses.length) return;
     final verse = _state.pageVerses[verseIndex];
     final pureWords = parsePureWords(verse.ayetText);
@@ -255,6 +265,7 @@ class MukabelePlaybackController extends ChangeNotifier {
   }
 
   void togglePlayPause() {
+    if (_isDisposed) return;
     if (_state.isPageTransitioning) {
       _pageTransitionTimer?.cancel();
       _emit(_state.copyWith(isPageTransitioning: false, isPlaying: false));
@@ -276,6 +287,7 @@ class MukabelePlaybackController extends ChangeNotifier {
   }
 
   void cyclePlaybackSpeed() {
+    if (_isDisposed) return;
     const speeds = [0.75, 1.0, 1.25, 1.5];
     final newSpeed = speeds[(speeds.indexOf(_state.playbackSpeed) + 1) % speeds.length];
     final effectiveMs = _clock.currentEffectivePositionMs(
@@ -314,6 +326,7 @@ class MukabelePlaybackController extends ChangeNotifier {
   }
 
   Future<void> goToPage(int page) async {
+    if (_isDisposed) return;
     _pageTransitionTimer?.cancel();
     final target = page.clamp(1, 605);
     _emit(_state.copyWith(currentPage: target, isPageTransitioning: false, clearTransitionBanner: true));
@@ -335,6 +348,7 @@ class MukabelePlaybackController extends ChangeNotifier {
   @override
   void dispose() {
     _isDisposed = true;
+    _queueRunner.cancelPending();
     IosNowPlayingService.setRemoteCommandCallback(null);
     IosNowPlayingService.clearNowPlaying();
     _pageTransitionTimer?.cancel();

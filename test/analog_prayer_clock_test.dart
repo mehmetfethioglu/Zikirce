@@ -59,9 +59,9 @@ void main() {
       expect(fallbackColor, const Color(0xFFF59E0B));
     });
 
-    test('WidgetSyncService registers all 14 widgets on both Android and iOS', () {
-      expect(WidgetSyncService.widgetProviderNames.length, 14);
-      expect(WidgetSyncService.iosWidgetKinds.length, 14);
+    test('WidgetSyncService registers all 17 widgets on both Android and iOS', () {
+      expect(WidgetSyncService.widgetProviderNames.length, 17);
+      expect(WidgetSyncService.iosWidgetKinds.length, 17);
       expect(WidgetSyncService.iosWidgetKinds, contains('PrayerAnalogClockWidget'));
       expect(WidgetSyncService.iosWidgetKinds, contains('PrayerCountdownWidget'));
       expect(WidgetSyncService.iosWidgetKinds, contains('PrayerDigitalClockWidget'));
@@ -72,6 +72,9 @@ void main() {
       expect(WidgetSyncService.iosWidgetKinds, contains('ZikirCounterWidget'));
       expect(WidgetSyncService.iosWidgetKinds, contains('StreakWidget'));
       expect(WidgetSyncService.iosWidgetKinds, contains('KulliyatWidget'));
+      expect(WidgetSyncService.iosWidgetKinds, contains('ReligiousDaysWidget'));
+      expect(WidgetSyncService.iosWidgetKinds, contains('RamadanCountdownWidget'));
+      expect(WidgetSyncService.iosWidgetKinds, contains('HafizlikWidget'));
     });
   });
 }

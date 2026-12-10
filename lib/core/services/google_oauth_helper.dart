@@ -8,7 +8,11 @@ import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../utils/secure_storage_helper.dart';
+import 'google_drive_error_mapper.dart';
 import 'google_oauth_constants.dart';
+
+/// Google OAuth token değişimi sonucu.
+enum GoogleOAuthExchangeStatus { success, missingDriveScope, failed }
 
 /// Token alışverişi, PKCE ve masaüstü OAuth akış yardımcıları.
 class GoogleOAuthHelper {
@@ -61,13 +65,33 @@ class GoogleOAuthHelper {
     required String codeVerifier,
     required String redirectUri,
     String? sessionId,
+    Dio? dioClient,
   }) async {
-    final dio = Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 15),
-        receiveTimeout: const Duration(seconds: 15),
-      ),
+    final status = await exchangeAndSaveTokensDetailed(
+      code: code,
+      codeVerifier: codeVerifier,
+      redirectUri: redirectUri,
+      sessionId: sessionId,
+      dioClient: dioClient,
     );
+    return status == GoogleOAuthExchangeStatus.success;
+  }
+
+  static Future<GoogleOAuthExchangeStatus> exchangeAndSaveTokensDetailed({
+    required String code,
+    required String codeVerifier,
+    required String redirectUri,
+    String? sessionId,
+    Dio? dioClient,
+  }) async {
+    final ownsDio = dioClient == null;
+    final dio = dioClient ??
+        Dio(
+          BaseOptions(
+            connectTimeout: const Duration(seconds: 15),
+            receiveTimeout: const Duration(seconds: 15),
+          ),
+        );
     try {
       final response = await dio.post(
         GoogleOAuthConstants.tokenEndpoint,
@@ -87,10 +111,19 @@ class GoogleOAuthHelper {
         debugPrint(
           '[GoogleOAuth] Token endpoint response error: ${response.statusCode} - ${response.data}',
         );
-        return false;
+        return GoogleOAuthExchangeStatus.failed;
       }
 
       final data = response.data as Map<String, dynamic>;
+      final grantedScope = data['scope']?.toString().trim() ?? '';
+      if (grantedScope.isNotEmpty &&
+          !GoogleDriveErrorMapper.hasRequiredDriveScope(grantedScope)) {
+        debugPrint(
+          '[GoogleOAuth] Token granted without Drive scope ($grantedScope); rejecting sign-in so user can check Drive permissions.',
+        );
+        return GoogleOAuthExchangeStatus.missingDriveScope;
+      }
+
       final accessToken = data['access_token']?.toString() ?? '';
       final refreshToken = data['refresh_token']?.toString() ?? '';
       final expiresIn = (data['expires_in'] as num?)?.toInt() ?? 3600;
@@ -98,6 +131,7 @@ class GoogleOAuthHelper {
         accessToken: accessToken,
         refreshToken: refreshToken,
         expiresIn: expiresIn,
+        grantedScope: grantedScope,
         sessionId: sessionId,
       );
       await _fetchAndSaveUserInfo(
@@ -105,7 +139,7 @@ class GoogleOAuthHelper {
         accessToken: accessToken,
         sessionId: sessionId,
       );
-      return true;
+      return GoogleOAuthExchangeStatus.success;
     } catch (e) {
       if (e is DioException) {
         debugPrint(
@@ -114,9 +148,9 @@ class GoogleOAuthHelper {
       } else {
         debugPrint('[GoogleOAuth] Token exchange error: $e');
       }
-      return false;
+      return GoogleOAuthExchangeStatus.failed;
     } finally {
-      dio.close();
+      if (ownsDio) dio.close();
     }
   }
 
@@ -124,6 +158,7 @@ class GoogleOAuthHelper {
     required String accessToken,
     required String refreshToken,
     required int expiresIn,
+    String grantedScope = '',
     String? sessionId,
   }) async {
     final sid = sessionId;
@@ -168,8 +203,22 @@ class GoogleOAuthHelper {
         '${GoogleOAuthConstants.tokenExpiryKey}_default_user',
         expiryMs,
       );
+      if (grantedScope.isNotEmpty) {
+        await prefs.setString(
+            GoogleOAuthConstants.grantedScopesKey, grantedScope);
+        await prefs.setString(
+          '${GoogleOAuthConstants.grantedScopesKey}_default_user',
+          grantedScope,
+        );
+      }
     } else {
       await prefs.setInt('${GoogleOAuthConstants.tokenExpiryKey}_$sid', expiryMs);
+      if (grantedScope.isNotEmpty) {
+        await prefs.setString(
+          '${GoogleOAuthConstants.grantedScopesKey}_$sid',
+          grantedScope,
+        );
+      }
     }
   }
 

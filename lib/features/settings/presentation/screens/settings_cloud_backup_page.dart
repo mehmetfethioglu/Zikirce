@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/localization/app_localizations.dart';
 import '../../../../core/providers/google_drive_backup_provider.dart';
+import '../../../../core/services/google_drive_error_mapper.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../widgets/settings_cloud_backup_controller.dart';
 import '../widgets/settings_ios_list_kit.dart';
@@ -56,6 +57,34 @@ class _SettingsCloudBackupPageState
     }
   }
 
+  void _showCloudErrorSnackBar(
+    Object error,
+    AppLocalizations l10n, {
+    String? prefix,
+  }) {
+    final isTr = l10n.isTurkish;
+    final formatted =
+        GoogleDriveErrorMapper.formatUserError(error, isTurkish: isTr);
+    final text = (prefix != null && prefix.isNotEmpty)
+        ? '$prefix: $formatted'
+        : formatted;
+    final needsReauth = GoogleDriveErrorMapper.isReauthRequired(error);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(text),
+        backgroundColor: needsReauth ? Colors.orange.shade900 : null,
+        duration: Duration(seconds: needsReauth ? 7 : 4),
+        action: needsReauth
+            ? SnackBarAction(
+                label: isTr ? 'Yeniden Bağlan' : 'Reconnect',
+                textColor: Colors.white,
+                onPressed: () => _handleSignIn(l10n),
+              )
+            : null,
+      ),
+    );
+  }
+
   Future<void> _handleBackupToCloud(AppLocalizations l10n) async {
     _setProcessing(true);
     try {
@@ -67,23 +96,23 @@ class _SettingsCloudBackupPageState
         );
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
-      }
+      if (mounted) _showCloudErrorSnackBar(e, l10n);
     } finally {
       _setProcessing(false);
     }
   }
 
-  Future<void> _runWithProcessing(Future<void> Function() action, String errPrefix) async {
+  Future<void> _runWithProcessing(
+    Future<void> Function() action,
+    String errPrefix,
+    AppLocalizations l10n,
+  ) async {
     _setProcessing(true);
     try {
       await action();
       await _reload();
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$errPrefix: $e')));
-      }
+      if (mounted) _showCloudErrorSnackBar(e, l10n, prefix: errPrefix);
     } finally {
       _setProcessing(false);
     }
@@ -108,7 +137,10 @@ class _SettingsCloudBackupPageState
             await ref.read(googleDriveBackupServiceProvider).setAutoBackupEnabled(v);
             if (mounted) setState(() => _state = _state.copyWith(isAutoBackupEnabled: v));
           },
-          onSyncNow: () => _runWithProcessing(() => SettingsCloudBackupActions.syncNow(context, ref), 'Eşitleme hatası'),
+          onSyncNow: () => _runWithProcessing(
+              () => SettingsCloudBackupActions.syncNow(context, ref),
+              'Eşitleme hatası',
+              l10n),
           onBackupToCloud: () => _handleBackupToCloud(l10n),
           onRestoreFromCloud: () => SettingsCloudBackupActions.restoreFromCloud(context, ref, onReloadStatus: _reload, setProcessing: _setProcessing),
         ),
@@ -122,8 +154,14 @@ class _SettingsCloudBackupPageState
             await ref.read(googleDriveBackupServiceProvider).setAutoBackupEnabled(v);
             if (mounted) setState(() => _state = _state.copyWith(isAutoBackupEnabled: v));
           },
-          onExportLocal: () => _runWithProcessing(() => ref.read(googleDriveBackupServiceProvider).shareLocalBackupFile(), 'Dışa aktarma hatası'),
-          onRestoreLocal: () => _runWithProcessing(() => SettingsCloudBackupActions.restoreFromLocalFile(context, ref), 'Yerel yedek hatası'),
+          onExportLocal: () => _runWithProcessing(
+              () => ref.read(googleDriveBackupServiceProvider).shareLocalBackupFile(),
+              'Dışa aktarma hatası',
+              l10n),
+          onRestoreLocal: () => _runWithProcessing(
+              () => SettingsCloudBackupActions.restoreFromLocalFile(context, ref),
+              'Yerel yedek hatası',
+              l10n),
         ),
       ],
     );
