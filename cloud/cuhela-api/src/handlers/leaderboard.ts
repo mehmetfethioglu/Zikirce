@@ -3,10 +3,12 @@ import {
   getCachedJson,
   invalidateCacheByPrefix,
   setCachedJson,
+  tryEdgeCacheDelete,
   tryEdgeCacheMatch,
   tryEdgeCachePut,
 } from '../cache';
 import { checkRateLimit, rateLimitResponse } from '../rate_limit';
+import { isoWeekRange } from '../week';
 import { resolveUniqueNickname } from './nickname';
 import { syncPlayerWeeklyCohort } from './league';
 import {
@@ -40,15 +42,6 @@ interface SubmitScoreBody {
   nickname?: unknown;
 }
 
-function shiftDateKey(dateKey: string, deltaDays: number): string {
-  const [y, m, d] = dateKey.split('-').map((n) => Number(n));
-  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
-  const yy = dt.getUTCFullYear().toString().padStart(4, '0');
-  const mm = (dt.getUTCMonth() + 1).toString().padStart(2, '0');
-  const dd = dt.getUTCDate().toString().padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
-}
-
 function parseScope(raw: string | null): LeaderboardScope {
   if (raw === 'weekly' || raw === 'all') return raw;
   return 'daily';
@@ -66,6 +59,7 @@ export async function fetchLeaderboardSummary(
   let percentile: number | null = null;
   let playerScore: number | null = null;
   let playerTotalScore: number | null = null;
+  const weekMeta = scope === 'weekly' ? isoWeekRange(dateKey) : null;
 
   if (playerId && isValidPlayerId(playerId)) {
     const totalScoreRow = await env.DB.prepare(
@@ -135,8 +129,7 @@ export async function fetchLeaderboardSummary(
     }
   } else {
     const whereClause = scope === 'weekly' ? 'WHERE d.date_key >= ? AND d.date_key <= ?' : '';
-    const startKey = shiftDateKey(dateKey, -6);
-    const rangeBinds = scope === 'weekly' ? [startKey, dateKey] : [];
+    const rangeBinds = weekMeta ? [weekMeta.startKey, weekMeta.endKey] : [];
 
     const totalScoreProjection =
       scope === 'all'
@@ -189,7 +182,9 @@ export async function fetchLeaderboardSummary(
         scope === 'weekly'
           ? 'WHERE d.player_id = ? AND d.date_key >= ? AND d.date_key <= ?'
           : 'WHERE d.player_id = ?';
-      const meBinds = scope === 'weekly' ? [playerId, startKey, dateKey] : [playerId];
+      const meBinds = weekMeta
+        ? [playerId, weekMeta.startKey, weekMeta.endKey]
+        : [playerId];
       const me = await env.DB.prepare(
         `SELECT SUM(d.score) AS score, MIN(d.updated_at) AS first_ts
          FROM daily_leaderboard d ${meWhere}`,
@@ -239,6 +234,13 @@ export async function fetchLeaderboardSummary(
   return {
     dateKey,
     scope,
+    ...(weekMeta
+      ? {
+          weekKey: weekMeta.weekKey,
+          weekStartDate: weekMeta.startKey,
+          weekEndDate: weekMeta.endKey,
+        }
+      : {}),
     totalPlayers,
     playerRank,
     percentile,
@@ -251,6 +253,7 @@ export async function fetchLeaderboardSummary(
 export async function handleSubmitDailyScore(
   request: Request,
   env: Env,
+  ctx?: ExecutionContext,
 ): Promise<Response> {
   const auth = extractAuthHeaders(request);
   if (!auth) {
@@ -342,6 +345,10 @@ export async function handleSubmitDailyScore(
   }
 
   invalidateCacheByPrefix('lb:');
+  const base = `${new URL(request.url).origin}/v1/daily/leaderboard?date=${encodeURIComponent(dateKey)}`;
+  const pid = encodeURIComponent(auth.playerId);
+  const scopes = ['', '&scope=daily', '&scope=weekly', '&scope=all'];
+  tryEdgeCacheDelete(scopes.flatMap((s) => [`${base}&playerId=${pid}${s}`, `${base}${s}`]), ctx);
   logInfo('daily_score_submitted', { dateKey, playerId: auth.playerId, score });
   const summary = await fetchLeaderboardSummary(env, dateKey, auth.playerId, 'daily');
   return jsonResponse(summary);
@@ -365,8 +372,14 @@ export async function handleGetDailyLeaderboard(
   const playerIdParam = url.searchParams.get('playerId')?.trim() ?? null;
   const playerId = playerIdParam && isValidPlayerId(playerIdParam) ? playerIdParam : null;
   const scope = parseScope(url.searchParams.get('scope')?.trim() ?? null);
-  const cacheKey = `lb:${scope}:${dateKey}:${playerId ?? 'anon'}`;
-  const maxAge = scope === 'daily' ? 30 : 90;
+  const periodKey =
+    scope === 'weekly'
+      ? isoWeekRange(dateKey).weekKey
+      : scope === 'all'
+        ? 'all'
+        : dateKey;
+  const cacheKey = `lb:${scope}:${periodKey}:${playerId ?? 'anon'}`;
+  const maxAge = scope === 'daily' ? 30 : scope === 'weekly' ? 45 : 90;
 
   const cached = getCachedJson(cacheKey);
   if (cached) {

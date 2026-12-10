@@ -5,36 +5,18 @@ import {
   jsonResponse,
   toPublicPlayerId,
 } from '../utils';
+import { isoWeekRange, previousIsoWeekKey } from '../week';
+
+export { isoWeekRange } from '../week';
 
 const TIER_NAMES = ['Çırak Ligi', 'Kâtip Ligi', 'Müderris Ligi', 'Divan Ligi', 'Allâme Ligi'] as const;
 const MAX_COHORT_SIZE = 20;
+const SETTLEMENT_SCAN_LIMIT = 50;
 
 interface CohortMemberRow {
   player_id: string;
   nickname: string;
   weekly_score: number;
-}
-
-export function isoWeekRange(dateKey: string): { weekKey: string; startKey: string; endKey: string } {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, m - 1, d));
-  const isoDay = dt.getUTCDay() === 0 ? 7 : dt.getUTCDay();
-  const monday = new Date(dt.getTime() - (isoDay - 1) * 86400000);
-  const sunday = new Date(monday.getTime() + 6 * 86400000);
-  const thursday = new Date(monday.getTime() + 3 * 86400000);
-  const yearStart = new Date(Date.UTC(thursday.getUTCFullYear(), 0, 1));
-  const weekNo = Math.floor((thursday.getTime() - yearStart.getTime()) / (7 * 86400000)) + 1;
-
-  const fmt = (t: Date): string =>
-    `${t.getUTCFullYear().toString().padStart(4, '0')}-${(t.getUTCMonth() + 1)
-      .toString()
-      .padStart(2, '0')}-${t.getUTCDate().toString().padStart(2, '0')}`;
-
-  return {
-    weekKey: `${thursday.getUTCFullYear()}-W${weekNo.toString().padStart(2, '0')}`,
-    startKey: fmt(monday),
-    endKey: fmt(sunday),
-  };
 }
 
 interface TierStateRow {
@@ -106,7 +88,7 @@ export async function settlePlayerTierForWeek(
          ORDER BY weekly_score DESC, updated_at ASC
          LIMIT ?`,
       )
-      .bind(prevMember.week_key, prevTier, Number(prevMember.cohort_id), MAX_COHORT_SIZE)
+      .bind(prevMember.week_key, prevTier, Number(prevMember.cohort_id), SETTLEMENT_SCAN_LIMIT)
       .all<CohortMemberRow>();
 
     const prevRows = prevRowsRes.results ?? [];
@@ -298,12 +280,13 @@ export async function handleGetWeeklyLeague(request: Request, env: Env): Promise
     tier: number;
   } | null = null;
   if (playerId) {
+    const prevWeekKey = previousIsoWeekKey(dateKey);
     const tierState = await env.DB.prepare(
       'SELECT current_tier, last_settled_week, last_outcome, last_rank FROM weekly_league_tiers WHERE player_id = ?',
     )
       .bind(playerId)
       .first<TierStateRow>();
-    if (tierState?.last_settled_week && tierState.last_outcome) {
+    if (tierState?.last_settled_week === prevWeekKey && tierState.last_outcome) {
       lastWeekResult = {
         weekKey: tierState.last_settled_week,
         outcome: tierState.last_outcome,

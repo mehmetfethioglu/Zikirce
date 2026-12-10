@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/utils/streak_calculator.dart';
+import '../../../core/utils/turkish_text.dart';
 import '../../../data/models/player_progress.dart';
 import '../../../data/models/puzzle_level.dart';
 
@@ -118,6 +119,18 @@ class DailySessionLedger {
   int todayPoints(String dateKey) => _prefs.getInt(_pointsKey(dateKey)) ?? 0;
 
   int totalPoints() => _prefs.getInt(_totalPointsKey) ?? 0;
+
+  /// ISO haftası (Pazartesi–Pazar) içindeki yerel puanları toplar.
+  int weeklyPoints(DateTime now) {
+    final normalized = DateTime(now.year, now.month, now.day);
+    final monday = normalized.subtract(Duration(days: normalized.weekday - 1));
+    var sum = 0;
+    for (var i = 0; i < 7; i++) {
+      final day = monday.add(Duration(days: i));
+      sum += todayPoints(TurkishText.dateKey(day));
+    }
+    return sum;
+  }
 
   Set<String> seenWordKeysToday(String dateKey) {
     final raw = _prefs.getStringList(_seenKey(dateKey));

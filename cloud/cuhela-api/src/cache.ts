@@ -90,3 +90,21 @@ export function tryEdgeCachePut(
     // Edge Cache is optional in non-Worker environments.
   }
 }
+
+export function tryEdgeCacheDelete(
+  urls: string[],
+  ctx?: ExecutionContext,
+): void {
+  try {
+    const cache = getDefaultEdgeCache();
+    if (!cache || urls.length === 0) return;
+    const op = Promise.all(
+      urls.map((u) => cache.delete(new Request(u, { method: 'GET' })).catch(() => false)),
+    ).then(() => {});
+    if (ctx && typeof ctx.waitUntil === 'function') {
+      ctx.waitUntil(op);
+    }
+  } catch {
+    // Edge Cache is optional in non-Worker environments.
+  }
+}

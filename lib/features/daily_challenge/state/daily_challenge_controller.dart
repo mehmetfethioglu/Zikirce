@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/sound_service.dart';
+import '../../../core/services/turkish_letter_audio.dart';
 import '../../../core/services/voice_narration_service.dart';
 import '../../../core/utils/turkish_text.dart';
 import '../../../data/models/daily_challenge_models.dart';
@@ -135,7 +136,15 @@ class DailyChallengeController extends StateNotifier<DailyChallengeState> {
     final key = state.activeQuestion.target.key;
     state = state.copyWith(isNarratingClue: true);
     unawaited(
-      _voice.playClip(key, VoiceClipKind.meaning, waitComplete: true).whenComplete(() {
+      _voice
+          .playSequence(
+            [
+              (key, VoiceClipKind.meaning),
+              (key, VoiceClipKind.initialLetter),
+            ],
+            gap: meaningToInitialLetterGap,
+          )
+          .whenComplete(() {
         if (mounted && epoch == _questionEpoch && !state.isFinished && !state.isRevealing && state.isNarratingClue) {
           state = state.copyWith(isNarratingClue: false);
         }

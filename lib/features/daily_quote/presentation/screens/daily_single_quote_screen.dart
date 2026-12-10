@@ -169,6 +169,9 @@ class _DailySingleQuoteScreenState
           score: rec.todayPoints,
           elapsedMs: elapsed * 1000,
         );
+    ref.invalidate(scopedLeaderboardProvider);
+    ref.invalidate(todayLeaderboardProvider);
+    ref.invalidate(weeklyLeagueProvider);
   }
 
   String _buildShareText(int streakDays) {

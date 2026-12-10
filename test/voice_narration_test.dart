@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 import 'package:lugat/core/config/cloud_config.dart';
 import 'package:lugat/core/providers/core_providers.dart';
 import 'package:lugat/core/services/sound_service.dart';
+import 'package:lugat/core/services/turkish_letter_audio.dart';
 import 'package:lugat/core/services/voice_narration_service.dart';
 import 'package:lugat/core/utils/turkish_text.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
@@ -229,7 +230,54 @@ void main() {
     expect(computeCuhelaAudioId('ŞİŞE'), 'sise_ad98a97d');
   });
 
-  test('CloudVoiceNarrationService caches clips, deduplicates 404, and sequences', () async {
+  test('resolveTurkishInitialLetterAsset maps all 29 Turkish letters and circumflex forms', () {
+    const cases = {
+      'ADALET': 'a',
+      'ÂLİM': 'a',
+      'BEREKET': 'b',
+      'CEMAL': 'c',
+      'ÇARE': 'ch',
+      'DELİL': 'd',
+      'ELİM': 'e',
+      'FİKR': 'f',
+      'GAYE': 'g',
+      'ĞAYR': 'gh',
+      'HİKMET': 'h',
+      'ISLAH': 'ih',
+      'İLM': 'i',
+      'ilmi': 'i',
+      'ÎMAN': 'i',
+      'JALE': 'j',
+      'KUDRET': 'k',
+      'LÜTF': 'l',
+      'MÜBAREK': 'm',
+      'NİMET': 'n',
+      'ORUÇ': 'o',
+      'ÖZ': 'oe',
+      'PERVER': 'p',
+      'RAHMET': 'r',
+      'SEVGİ': 's',
+      'ŞÜKÜR': 'sh',
+      'TEVEKKÜL': 't',
+      'UMUM': 'u',
+      'ÛLU': 'u',
+      'ÜMİT': 'ue',
+      'VAKİT': 'v',
+      'YAKİN': 'y',
+      'ZÜLCELAL': 'z',
+      '  \'ZÜLCELAL': 'z',
+    };
+    for (final entry in cases.entries) {
+      expect(
+        resolveTurkishInitialLetterAsset(entry.key),
+        'audio/letters/${entry.value}.m4a',
+        reason: 'Failed mapping for ${entry.key}',
+      );
+    }
+    expect(resolveTurkishInitialLetterAsset('123'), isNull);
+  });
+
+  test('CloudVoiceNarrationService caches clips, deduplicates 404, serves bundled letters offline, and sequences', () async {
     final tmpDir = await Directory.systemTemp.createTemp('cuhela_voice_test_');
     addTearDown(() async {
       if (await tmpDir.exists()) await tmpDir.delete(recursive: true);
@@ -237,28 +285,37 @@ void main() {
 
     final requests = <String>[];
     final client = MockClient((req) async {
-      requests.add(req.url.path);
+      requests.add('${req.url.path}?${req.url.query}');
       if (req.url.path.contains('missing_')) {
         return http.Response('Not Found', 404);
       }
       return http.Response.bytes([1, 2, 3, 4, 5], 200);
     });
 
-    final played = <(String, bool)>[];
+    final played = <(Object, bool)>[];
     final service = CloudVoiceNarrationService(
       httpClient: client,
       cloudConfig: const CloudConfig(apiBaseUrl: 'https://cuhela-api.example'),
       cacheDirResolver: () async => tmpDir,
       customPlayer: (Source src, {required bool waitComplete}) async {
-        played.add(((src as DeviceFileSource).path, waitComplete));
+        if (src is DeviceFileSource) {
+          played.add((src.path, waitComplete));
+        } else if (src is AssetSource) {
+          played.add(('asset:${src.path}', waitComplete));
+        }
       },
     );
     addTearDown(service.dispose);
 
     await service.playClip('ABES', VoiceClipKind.meaning);
     await service.playClip('ABES', VoiceClipKind.meaning);
-    expect(requests, ['/v1/content/audio/m/abes_c5574e71.m4a']);
+    expect(requests, ['/v1/content/audio/m/abes_c5574e71.m4a?$voiceAudioUrlVersionQuery']);
     expect(played.length, 2);
+
+    final hitsBeforeLetter = requests.length;
+    await service.playClip('ZÜLCELAL', VoiceClipKind.initialLetter);
+    expect(requests.length, hitsBeforeLetter);
+    expect(played.last, ('asset:audio/letters/z.m4a', false));
 
     await service.playClip('MISSING_WORD', VoiceClipKind.word);
     await service.playClip('MISSING_WORD', VoiceClipKind.word);
@@ -266,13 +323,16 @@ void main() {
     expect(missingHits, 1);
 
     await service.playSequence(
-      [('ABES', VoiceClipKind.word), ('ABES', VoiceClipKind.meaning)],
+      [
+        ('ABES', VoiceClipKind.meaning),
+        ('ABES', VoiceClipKind.initialLetter),
+      ],
       gap: Duration.zero,
     );
-    expect(played.length, 4);
-    expect(played[2].$1.endsWith('abes_c5574e71.m4a'), isTrue);
-    expect(played[2].$2, isTrue);
+    expect(played.length, 5);
+    expect((played[3].$1 as String).endsWith('abes_c5574e71.m4a'), isTrue);
     expect(played[3].$2, isTrue);
+    expect(played[4], ('asset:audio/letters/a.m4a', true));
   });
 
   test('PlayerProgress persists voiceNarrationEnabled with true default', () {
@@ -314,11 +374,17 @@ void main() {
     final controller = container.read(sessionControllerProvider(args).notifier);
     final st0 = container.read(sessionControllerProvider(args));
     expect(voice.prefetchedBatches.single.length, st0.session.boardLevel.words.length);
-    expect(voice.playedClips.first, (st0.spotlightWordKey!, VoiceClipKind.meaning));
+    expect(
+      voice.playedSequences.first,
+      [(st0.spotlightWordKey!, VoiceClipKind.meaning), (st0.spotlightWordKey!, VoiceClipKind.initialLetter)],
+    );
 
     controller.cycleSpotlightWord(1);
     final st1 = container.read(sessionControllerProvider(args));
-    expect(voice.playedClips.last, (st1.spotlightWordKey!, VoiceClipKind.meaning));
+    expect(
+      voice.playedSequences.last,
+      [(st1.spotlightWordKey!, VoiceClipKind.meaning), (st1.spotlightWordKey!, VoiceClipKind.initialLetter)],
+    );
 
     final target = st1.session.boardLevel.words.first;
     controller.updateActivePath(target.cells);
@@ -326,7 +392,11 @@ void main() {
     final st2 = container.read(sessionControllerProvider(args));
     expect(
       voice.playedSequences.last,
-      [(target.word, VoiceClipKind.word), (st2.spotlightWordKey!, VoiceClipKind.meaning)],
+      [
+        (target.word, VoiceClipKind.word),
+        (st2.spotlightWordKey!, VoiceClipKind.meaning),
+        (st2.spotlightWordKey!, VoiceClipKind.initialLetter),
+      ],
     );
 
     controller.togglePause();
@@ -336,16 +406,19 @@ void main() {
     controller.finishWordHuntEarly();
     controller.toggleCluePeek();
     final blank = container.read(sessionControllerProvider(args)).currentBlankQuestion!;
-    expect(voice.playedClips.last, (blank.wordKey, VoiceClipKind.meaning));
+    expect(
+      voice.playedSequences.last,
+      [(blank.wordKey, VoiceClipKind.meaning), (blank.wordKey, VoiceClipKind.initialLetter)],
+    );
     controller.submitBlankGuess(blank.wordKey);
     expect(voice.playedClips.last, (blank.wordKey, VoiceClipKind.word));
 
     await container
         .read(progressControllerProvider.notifier)
         .setVoiceNarrationEnabled(false);
-    final prevCount = voice.playedClips.length;
+    final prevSeqCount = voice.playedSequences.length;
     controller.cycleSpotlightWord(1);
-    expect(voice.playedClips.length, prevCount);
+    expect(voice.playedSequences.length, prevSeqCount);
   });
 
   test('CloudVoiceNarrationService cancels slow stale playClip when newer playClip starts', () async {

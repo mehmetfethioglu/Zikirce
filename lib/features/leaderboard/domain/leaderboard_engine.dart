@@ -16,6 +16,36 @@ abstract final class LeaderboardEngine {
     return '${thursday.year}-W${weekNumber.toString().padLeft(2, '0')}';
   }
 
+  static ({DateTime start, DateTime end}) isoWeekDateRange(DateTime now) {
+    final normalized = DateTime(now.year, now.month, now.day);
+    final monday = normalized.subtract(Duration(days: normalized.weekday - 1));
+    final sunday = monday.add(const Duration(days: 6));
+    return (start: monday, end: sunday);
+  }
+
+  static String formatWeekRangeLabel(DateTime start, DateTime end) {
+    const months = [
+      'Oca',
+      'Şub',
+      'Mar',
+      'Nis',
+      'May',
+      'Haz',
+      'Tem',
+      'Ağu',
+      'Eyl',
+      'Eki',
+      'Kas',
+      'Ara',
+    ];
+    final startMonth = months[(start.month - 1).clamp(0, 11)];
+    final endMonth = months[(end.month - 1).clamp(0, 11)];
+    if (start.month == end.month) {
+      return '${start.day}–${end.day} $endMonth';
+    }
+    return '${start.day} $startMonth–${end.day} $endMonth';
+  }
+
   static Duration timeUntilWeekEnd(DateTime now) {
     final daysUntilSunday = DateTime.sunday - now.weekday;
     final sundayEnd = DateTime(
@@ -59,7 +89,20 @@ abstract final class LeaderboardEngine {
     required String playerNickname,
     required int? localTodayScore,
     int? localTotalScore,
+    String scope = 'daily',
   }) {
+    final currentLabel = switch (scope) {
+      'weekly' => 'Bu haftaki sıran',
+      'all' => 'Genel sıran',
+      _ => 'Bugünkü sıran',
+    };
+    final offlineLabel = switch (scope) {
+      'weekly' => 'Bu haftaki puanın',
+      'all' => 'Toplam puanın',
+      _ => 'Bugünkü puanın',
+    };
+    final includeTotal = scope == 'daily';
+
     if (remoteSummary != null && remoteSummary.topEntries.isNotEmpty) {
       final sorted = List<LeaderboardEntry>.from(remoteSummary.topEntries)
         ..sort((a, b) => a.rank.compareTo(b.rank));
@@ -71,17 +114,19 @@ abstract final class LeaderboardEngine {
               score: e.score,
               rank: e.rank,
               isCurrentPlayer: e.isCurrentPlayer,
-              totalScore: e.totalScore ??
-                  (e.isCurrentPlayer ? localTotalScore : null) ??
-                  e.score,
-              subtitle: e.isCurrentPlayer ? 'Bugünkü sıran' : 'İrfan Puanı',
+              totalScore: includeTotal
+                  ? (e.totalScore ??
+                      (e.isCurrentPlayer ? localTotalScore : null) ??
+                      e.score)
+                  : null,
+              subtitle: e.isCurrentPlayer ? currentLabel : 'İrfan Puanı',
               elapsedMs: e.elapsedMs,
             ),
           )
           .toList(growable: false);
     }
 
-    if (localTodayScore != null) {
+    if (localTodayScore != null && localTodayScore > 0) {
       return [
         DivanCompetitor(
           id: 'local_player',
@@ -89,8 +134,8 @@ abstract final class LeaderboardEngine {
           score: localTodayScore,
           rank: 1,
           isCurrentPlayer: true,
-          totalScore: localTotalScore ?? localTodayScore,
-          subtitle: 'Bugünkü puanın',
+          totalScore: includeTotal ? (localTotalScore ?? localTodayScore) : null,
+          subtitle: offlineLabel,
         ),
       ];
     }

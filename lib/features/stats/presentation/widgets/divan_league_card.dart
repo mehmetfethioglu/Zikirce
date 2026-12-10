@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
+import '../../../../core/utils/turkish_text.dart';
 import '../../../../core/widgets/game_ui_primitives.dart';
+import '../../../../data/models/league_models.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../daily_challenge/presentation/widgets/challenge_share_sheet.dart';
 import '../../../leaderboard/domain/leaderboard_engine.dart';
@@ -12,14 +16,33 @@ import '../../../progress/state/retention_engine.dart';
 /// Displays the player's real Divan League tier, 5-tier shield strip,
 /// weekly score, countdown, promotion progress and active Streak Freeze shields.
 class DivanLeagueCard extends StatelessWidget {
-  const DivanLeagueCard({super.key, required this.progress});
+  const DivanLeagueCard({
+    super.key,
+    required this.progress,
+    this.remoteLeague,
+    this.localWeeklyPoints,
+  });
 
   final PlayerProgress progress;
+  final WeeklyLeagueSummary? remoteLeague;
+  final int? localWeeklyPoints;
 
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
     final league = RetentionEngine.leagueFor(progress);
+    final activeTier =
+        (remoteLeague?.tier ?? league.tierIndex).clamp(0, 4);
+    final activeLeagueName = remoteLeague?.tierName ?? league.leagueName;
+    final remoteMember = remoteLeague?.entries
+        .where((e) => e.isCurrentPlayer)
+        .firstOrNull;
+    final displayWeeklyScore = remoteLeague != null
+        ? (remoteMember?.weeklyScore ?? localWeeklyPoints ?? 0)
+        : (localWeeklyPoints ?? league.weeklyScore);
+    final subtitlePrefix = (remoteLeague != null || localWeeklyPoints != null)
+        ? 'Haftalık Puan'
+        : 'Divan Puanı';
     final remaining = LeaderboardEngine.formatRemaining(
       LeaderboardEngine.timeUntilWeekEnd(DateTime.now()),
     );
@@ -31,7 +54,23 @@ class DivanLeagueCard extends StatelessWidget {
       Color(0xFFB57B1C),
     ];
     final badgeColor =
-        tierColors[league.tierIndex.clamp(0, tierColors.length - 1)];
+        tierColors[activeTier.clamp(0, tierColors.length - 1)];
+
+    final progressRatio = _computeProgressRatio(
+      league: league,
+      remoteLeague: remoteLeague,
+      remoteMember: remoteMember,
+      displayWeeklyScore: displayWeeklyScore,
+    );
+    final statusMessage = _buildStatusMessage(
+      league: league,
+      remoteLeague: remoteLeague,
+      remoteMember: remoteMember,
+      displayWeeklyScore: displayWeeklyScore,
+    );
+    final highlightStatus = remoteLeague != null
+        ? (remoteMember?.zone == LeagueCohortZone.promotion)
+        : league.inPromotionZone;
 
     return GameTactileCard(
       padding: const EdgeInsets.all(16),
@@ -42,18 +81,19 @@ class DivanLeagueCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _LeagueHeaderRow(
-            league: league,
+            leagueName: activeLeagueName,
+            scoreLabel: '$subtitlePrefix: $displayWeeklyScore',
             badgeColor: badgeColor,
             freezeCount: progress.streakFreezeCount,
             remainingLabel: remaining,
           ),
           const SizedBox(height: 12),
-          _RealTierShieldStrip(activeTier: league.tierIndex, palette: palette),
+          _RealTierShieldStrip(activeTier: activeTier, palette: palette),
           const SizedBox(height: 12),
           ClipRRect(
             borderRadius: BorderRadius.circular(999),
             child: LinearProgressIndicator(
-              value: league.progressRatio,
+              value: progressRatio,
               minHeight: 7,
               backgroundColor: palette.surfaceMuted,
               valueColor: AlwaysStoppedAnimation<Color>(badgeColor),
@@ -61,14 +101,11 @@ class DivanLeagueCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            league.nextLeagueName == null
-                ? 'Zirvedesin! Allâme Divanı\'nın önde gelenlerindensin.'
-                : '${league.nextLeagueName} için ${league.pointsToPromote} puan kaldı'
-                    '${league.inPromotionZone ? " • Yükselme Hattı!" : ""}',
+            statusMessage,
             style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: league.inPromotionZone ? badgeColor : palette.inkMuted,
+              color: highlightStatus ? badgeColor : palette.inkMuted,
             ),
           ),
           const SizedBox(height: 10),
@@ -100,6 +137,69 @@ class DivanLeagueCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  double _computeProgressRatio({
+    required DivanLeagueSummary league,
+    required WeeklyLeagueSummary? remoteLeague,
+    required WeeklyLeagueMember? remoteMember,
+    required int displayWeeklyScore,
+  }) {
+    if (remoteLeague == null) return league.progressRatio;
+    if (remoteMember == null || remoteLeague.cohortSize <= 0) {
+      return displayWeeklyScore > 0 ? 0.15 : 0.0;
+    }
+    return ((remoteLeague.cohortSize - remoteMember.rank + 1) /
+            remoteLeague.cohortSize)
+        .clamp(0.08, 1.0);
+  }
+
+  String _buildStatusMessage({
+    required DivanLeagueSummary league,
+    required WeeklyLeagueSummary? remoteLeague,
+    required WeeklyLeagueMember? remoteMember,
+    required int displayWeeklyScore,
+  }) {
+    if (remoteLeague == null) {
+      return league.nextLeagueName == null
+          ? 'Zirvedesin! Allâme Divanı\'nın önde gelenlerindensin.'
+          : '${league.nextLeagueName} için ${league.pointsToPromote} puan kaldı'
+              '${league.inPromotionZone ? " • Yükselme Hattı!" : ""}';
+    }
+    if (remoteMember == null) {
+      return 'Bu hafta henüz puanın yok • Bir oturumla 20\'li gruba katıl!';
+    }
+    final rankLabel = '#${remoteMember.rank} / ${remoteLeague.cohortSize}';
+    return switch (remoteMember.zone) {
+      LeagueCohortZone.promotion =>
+        '$rankLabel • Yükselme Hattı (İlk ${remoteLeague.promotionCount})!',
+      LeagueCohortZone.demotion =>
+        '$rankLabel • Düşme hattından çıkmak için puan kazan!',
+      LeagueCohortZone.safe => remoteLeague.promotionCount > 0
+          ? '$rankLabel • İlk ${remoteLeague.promotionCount} ile üst lige yüksel!'
+          : '$rankLabel • Zirve Divanı\'nda yerini koruyorsun.',
+    };
+  }
+}
+
+/// Live-connected wrapper that feeds real server weekly league state and
+/// current ISO-week local points into [DivanLeagueCard].
+class LiveDivanLeagueCard extends ConsumerWidget {
+  const LiveDivanLeagueCard({super.key, required this.progress});
+
+  final PlayerProgress progress;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final now = DateTime.now();
+    final todayKey = TurkishText.dateKey(now);
+    final remoteLeague = ref.watch(weeklyLeagueProvider(todayKey)).valueOrNull;
+    final localWeekly = ref.watch(dailySessionLedgerProvider).weeklyPoints(now);
+    return DivanLeagueCard(
+      progress: progress,
+      remoteLeague: remoteLeague,
+      localWeeklyPoints: localWeekly,
     );
   }
 }
@@ -171,13 +271,15 @@ class _RealTierShieldStrip extends StatelessWidget {
 
 class _LeagueHeaderRow extends StatelessWidget {
   const _LeagueHeaderRow({
-    required this.league,
+    required this.leagueName,
+    required this.scoreLabel,
     required this.badgeColor,
     required this.freezeCount,
     required this.remainingLabel,
   });
 
-  final DivanLeagueSummary league;
+  final String leagueName;
+  final String scoreLabel;
   final Color badgeColor;
   final int freezeCount;
   final String remainingLabel;
@@ -203,7 +305,7 @@ class _LeagueHeaderRow extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                league.leagueName,
+                leagueName,
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w900,
@@ -211,7 +313,7 @@ class _LeagueHeaderRow extends StatelessWidget {
                 ),
               ),
               Text(
-                'Divan Puanı: ${league.weeklyScore} • $remainingLabel',
+                '$scoreLabel • $remainingLabel',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

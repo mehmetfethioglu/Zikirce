@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.9.2';
-const int kCurrentBuildNumber = 22;
+const String kCurrentAppVersion = '4.9.3';
+const int kCurrentBuildNumber = 23;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,38 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.9.3',
+      dateLabel: 'Aralık 2026',
+      headline:
+          '18.544 Doğal Sesli Kelime, Baş Harf Ses İpucu & Fırınlanmış Medrese Işıkları',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.record_voice_over_rounded,
+          title: '18.544 Doğal Sesli Kelime',
+          detail:
+              'ElevenLabs v4 Türkçe anlatıcı arşivi külliyat sıklık sırasına göre 18.544 kelime ve anlamına genişletildi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.spellcheck_rounded,
+          title: 'Anlam + Baş Harf Seslendirmesi',
+          detail:
+              'Kelime Avı ve 27-Soru oturumlarında her anlam ipucunun ardından kelimenin baş harfi de seslendiriliyor.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.wb_sunny_rounded,
+          title: 'Fırınlanmış Medrese Işıkları',
+          detail:
+              'Medrese Kütüphanesi ve Taçkapı sahneleri Blender Cycles ışık haritalarıyla daha gerçekçi ve akıcı hale getirildi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.leaderboard_rounded,
+          title: 'Haftalık Liderlik & Kararlılık',
+          detail:
+              'Haftalık liderlik tablosu sıfırlaması ve ses önbelleği performansı iyileştirildi.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.9.2',
       dateLabel: 'Aralık 2026',

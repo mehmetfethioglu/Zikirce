@@ -11,6 +11,7 @@ import 'package:lugat/core/config/cloud_config.dart';
 import 'package:lugat/core/providers/core_providers.dart';
 import 'package:lugat/core/services/deep_link_service.dart';
 import 'package:lugat/core/services/sound_service.dart';
+import 'package:lugat/core/services/turkish_letter_audio.dart';
 import 'package:lugat/core/services/voice_narration_service.dart';
 import 'package:lugat/core/theme/app_theme.dart';
 import 'package:lugat/data/models/dictionary_entry.dart';
@@ -300,7 +301,7 @@ void main() {
       await service.playClip('CEMAL', VoiceClipKind.word);
 
       final audioRoot =
-          Directory('${tempDir.path}${Platform.pathSeparator}cuhela_audio');
+          Directory('${tempDir.path}${Platform.pathSeparator}$voiceAudioCacheFolder');
       final files = await audioRoot
           .list(recursive: true)
           .where((e) => e is File && e.path.endsWith('.m4a'))

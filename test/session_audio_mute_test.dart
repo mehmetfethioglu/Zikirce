@@ -79,7 +79,15 @@ class _HangingVoiceService implements VoiceNarrationService {
   Future<void> playSequence(
     List<(String wordKey, VoiceClipKind kind)> clips, {
     Duration gap = const Duration(milliseconds: 350),
-  }) async {}
+  }) async {
+    for (final (wordKey, kind) in clips) {
+      played.add((wordKey, kind));
+    }
+    if (clips.isNotEmpty) {
+      activeCompleter = Completer<void>();
+      await activeCompleter!.future;
+    }
+  }
 
   @override
   Future<void> stop() async {

@@ -18,10 +18,17 @@ from seljuk_blender_common import (  # noqa: E402
     pointed_arch_wall_pts,
     reset_scene,
 )
-
-OUT_PATH = str(
-    Path(__file__).resolve().parents[2] / "assets" / "runner_3d" / "models" / "seljuk_medrese_hall.glb"
+from seljuk_lightmap_baker import (  # noqa: E402
+    add_area_light,
+    add_point_light,
+    bake_cycles_lightmap,
+    pack_lightmap_uv2,
+    set_bake_world,
 )
+
+OUT_DIR = Path(__file__).resolve().parents[2] / "assets" / "runner_3d"
+OUT_PATH = str(OUT_DIR / "models" / "seljuk_medrese_hall.glb")
+LIGHTMAP_PNG = str(OUT_DIR / "textures" / "_medrese_hall_lightmap.png")
 
 
 def build_medrese_hall():
@@ -125,7 +132,40 @@ def build_medrese_hall():
 def main():
     reset_scene()
     parts = build_medrese_hall()
-    bake_vertex_ao(parts, samples=16, ao_floor=0.42, distance=2.8)
+    bake_vertex_ao(parts, samples=8, ao_floor=0.45, distance=2.6)
+    bake_objs = pack_lightmap_uv2(parts, island_margin=0.015)
+
+    set_bake_world((0.14, 0.18, 0.24), strength=0.35)
+    lights = [
+        add_area_light(
+            "ClerestorySunPortal",
+            (0.0, 6.08, -1.62),
+            (-0.22, 1.35, 1.10),
+            1.12,
+            1.32,
+            energy=260.0,
+            color=(1.0, 0.85, 0.56),
+            spread_deg=60.0,
+        ),
+        add_point_light("LanternL", (-2.04, 3.62, -1.10), energy=125.0, color=(1.0, 0.62, 0.22), radius=0.16),
+        add_point_light("LanternR", (2.04, 3.62, -1.10), energy=125.0, color=(1.0, 0.62, 0.22), radius=0.16),
+        add_area_light(
+            "CourtyardBounce",
+            (1.6, 3.6, 5.2),
+            (0.0, 2.2, -1.6),
+            3.2,
+            2.8,
+            energy=95.0,
+            color=(0.86, 0.90, 0.98),
+            spread_deg=110.0,
+        ),
+        add_point_light("AlcoveFill", (0.0, 2.1, -0.65), energy=18.0, color=(1.0, 0.78, 0.48), radius=0.35),
+    ]
+    bake_cycles_lightmap(bake_objs, LIGHTMAP_PNG, size=1024, samples=48, exposure=1.05, rolloff=0.35)
+    for lgt in lights:
+        import bpy
+
+        bpy.data.objects.remove(lgt, do_unlink=True)
     export_glb(OUT_PATH)
 
 

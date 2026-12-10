@@ -10,7 +10,7 @@ import {
   sha256Hex,
   toPublicPlayerId,
 } from '../utils';
-import { isoWeekRange } from './league';
+import { isoWeekRange } from '../week';
 import { resolveUniqueNickname } from './nickname';
 
 const MAX_GROUP_MEMBERS = 30;

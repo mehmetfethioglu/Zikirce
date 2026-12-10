@@ -9,12 +9,17 @@ import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
 
 import '../config/cloud_config.dart';
+import 'turkish_letter_audio.dart';
 import 'voice_cache_pruner.dart';
 
-enum VoiceClipKind { word, meaning }
+enum VoiceClipKind { word, meaning, initialLetter }
 
 extension VoiceClipKindPath on VoiceClipKind {
-  String get segment => this == VoiceClipKind.word ? 'w' : 'm';
+  String get segment => switch (this) {
+        VoiceClipKind.word => 'w',
+        VoiceClipKind.meaning => 'm',
+        VoiceClipKind.initialLetter => 'letters',
+      };
 }
 
 const Map<String, String> _trAsciiMap = {
@@ -107,7 +112,7 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
     required http.Client httpClient,
     CloudConfig cloudConfig = CloudConfig.production,
     Future<Directory> Function()? cacheDirResolver,
-    this.maxCacheBytes = 40 * 1024 * 1024,
+    this.maxCacheBytes = 80 * 1024 * 1024,
     this.pruneEveryNWrites = 10,
     this._customPlayer,
   })  : _client = httpClient,
@@ -130,6 +135,7 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
   Future<void> _playerOp = Future<void>.value();
   int _playEpoch = 0;
   int _writesSincePrune = 0;
+  bool _legacyCacheCleaned = false;
   bool _disposed = false;
 
   Future<T> _serializedPlayerOp<T>(Future<T> Function() action) {
@@ -166,7 +172,16 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
 
   String _clipUrl(VoiceClipKind kind, String audioId) {
     final base = _config.apiBaseUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    return '$base/v1/content/audio/${kind.segment}/$audioId.m4a';
+    return '$base/v1/content/audio/${kind.segment}/$audioId.m4a?$voiceAudioUrlVersionQuery';
+  }
+
+  Future<void> _cleanupLegacyCacheIfNeeded(Directory rootDir) async {
+    if (_legacyCacheCleaned) return;
+    _legacyCacheCleaned = true;
+    final legacyDir = Directory(
+      '${rootDir.path}${Platform.pathSeparator}$legacyVoiceAudioCacheFolder',
+    );
+    await clearVoiceCacheDir(legacyDir);
   }
 
   Future<File?> _resolveCachedFile(String wordKey, VoiceClipKind kind) async {
@@ -197,8 +212,9 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
   ) async {
     try {
       final rootDir = await _cacheDirResolver();
+      await _cleanupLegacyCacheIfNeeded(rootDir);
       final subDir = Directory(
-        '${rootDir.path}${Platform.pathSeparator}cuhela_audio'
+        '${rootDir.path}${Platform.pathSeparator}$voiceAudioCacheFolder'
         '${Platform.pathSeparator}${kind.segment}',
       );
       final target = File('${subDir.path}${Platform.pathSeparator}$audioId.m4a');
@@ -224,7 +240,7 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
       if (_writesSincePrune >= pruneEveryNWrites) {
         _writesSincePrune = 0;
         final audioRoot = Directory(
-          '${rootDir.path}${Platform.pathSeparator}cuhela_audio',
+          '${rootDir.path}${Platform.pathSeparator}$voiceAudioCacheFolder',
         );
         await pruneVoiceCache(
           audioRoot,
@@ -240,13 +256,19 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
   }
 
   Future<Source?> _sourceFor(String wordKey, VoiceClipKind kind) async {
-    if (!_config.isEnabled || wordKey.trim().isEmpty) return null;
+    final trimmed = wordKey.trim();
+    if (trimmed.isEmpty) return null;
+    if (kind == VoiceClipKind.initialLetter) {
+      final asset = resolveTurkishInitialLetterAsset(trimmed);
+      return asset == null ? null : AssetSource(asset);
+    }
+    if (!_config.isEnabled) return null;
     if (kIsWeb) {
-      final audioId = computeCuhelaAudioId(wordKey.trim());
+      final audioId = computeCuhelaAudioId(trimmed);
       if (_missingKeys.contains('${kind.segment}/$audioId')) return null;
       return UrlSource(_clipUrl(kind, audioId));
     }
-    final file = await _resolveCachedFile(wordKey, kind);
+    final file = await _resolveCachedFile(trimmed, kind);
     if (file == null) return null;
     return DeviceFileSource(file.path);
   }
@@ -395,7 +417,7 @@ class CloudVoiceNarrationService implements VoiceNarrationService {
     try {
       final rootDir = await _cacheDirResolver();
       final audioRoot = Directory(
-        '${rootDir.path}${Platform.pathSeparator}cuhela_audio',
+        '${rootDir.path}${Platform.pathSeparator}$voiceAudioCacheFolder',
       );
       await clearVoiceCacheDir(audioRoot);
     } catch (_) {}

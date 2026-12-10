@@ -20,6 +20,11 @@ const ALBEDO_SPECS = [
   ['clerestory', './textures/clerestory_lattice.webp', true, false],
 ];
 
+const LIGHTMAP_SPECS = [
+  ['medreseLightmap', './textures/medrese_hall_lightmap.webp'],
+  ['tackapiLightmap', './textures/tackapi_gate_lightmap.webp'],
+];
+
 let _sharedBank = null;
 let _loadPromise = null;
 
@@ -37,8 +42,8 @@ export async function preloadSeljukTextures() {
   const loader = new THREE.TextureLoader();
   const bank = getSeljukMaterialBank();
 
-  _loadPromise = Promise.all(
-    ALBEDO_SPECS.map(async ([key, url, isSrgb, repeat]) => {
+  _loadPromise = Promise.all([
+    ...ALBEDO_SPECS.map(async ([key, url, isSrgb, repeat]) => {
       const tex = await loader.loadAsync(url);
       if (key === 'road' || key === 'roadNormal') {
         configureTex(tex, isSrgb, false);
@@ -48,7 +53,15 @@ export async function preloadSeljukTextures() {
       }
       bank.textures[key] = tex;
     }),
-  ).then(() => {
+    ...LIGHTMAP_SPECS.map(async ([key, url]) => {
+      const tex = await loader.loadAsync(url);
+      configureTex(tex, true, false);
+      tex.flipY = false;
+      tex.channel = 1;
+      tex.needsUpdate = true;
+      bank.textures[key] = tex;
+    }),
+  ]).then(() => {
     bank._bindLoadedMaps();
     return bank;
   });
@@ -114,6 +127,8 @@ export function getSeljukMaterialBank() {
     depthWrite: false,
   });
 
+  const lightmappedClones = new Map();
+
   const bank = {
     textures: {},
     glowTex,
@@ -124,6 +139,27 @@ export function getSeljukMaterialBank() {
     getMaterial(canonicalName, hasVertexColor = false) {
       const pair = variants[canonicalName] || variants.MAT_LIMESTONE;
       return hasVertexColor ? pair.withAO : pair.flat;
+    },
+    getLightmappedMaterial(canonicalName, { lightMapKey, lightMapIntensity = 1.6, keepVertexColors = false } = {}) {
+      const resolved = variants[canonicalName] ? canonicalName : 'MAT_LIMESTONE';
+      const cacheKey = `${resolved}|${lightMapKey}|${keepVertexColors ? 1 : 0}`;
+      const existing = lightmappedClones.get(cacheKey);
+      if (existing) {
+        existing.lightMapIntensity = lightMapIntensity;
+        return existing;
+      }
+      const pair = variants[resolved];
+      const base = keepVertexColors ? pair.withAO : pair.flat;
+      const cloned = base.clone();
+      cloned.name = resolved;
+      cloned.vertexColors = keepVertexColors;
+      cloned.lightMap = bank.textures[lightMapKey] || null;
+      cloned.lightMapIntensity = lightMapIntensity;
+      cloned.userData.canonical = resolved;
+      cloned.userData.lightMapKey = lightMapKey;
+      cloned.needsUpdate = true;
+      lightmappedClones.set(cacheKey, cloned);
+      return cloned;
     },
     _bindLoadedMaps() {
       const t = bank.textures;
@@ -156,6 +192,16 @@ export function getSeljukMaterialBank() {
         skyMat.map = t.sky;
         skyMat.needsUpdate = true;
       }
+      for (const lmMat of lightmappedClones.values()) {
+        const src = variants[lmMat.userData.canonical]?.flat;
+        if (src) {
+          if (src.map) lmMat.map = src.map;
+          if (src.normalMap) lmMat.normalMap = src.normalMap;
+        }
+        const lmTex = t[lmMat.userData.lightMapKey];
+        if (lmTex) lmMat.lightMap = lmTex;
+        lmMat.needsUpdate = true;
+      }
     },
   };
 
@@ -166,15 +212,23 @@ export function getSeljukMaterialBank() {
 /**
  * Traverses a GLB root and binds canonical `MAT_*` names onto shared PBR WebP materials.
  */
-export function bindSeljukMaterials(root, bank, { castShadow = true, receiveShadow = true } = {}) {
+export function bindSeljukMaterials(
+  root,
+  bank,
+  { castShadow = true, receiveShadow = true, lightMapKey = null, lightMapIntensity = 1.6, keepVertexColors = false } = {},
+) {
   root.traverse((obj) => {
     if (!obj.isMesh) return;
     const rawName = (obj.material && obj.material.name) || 'MAT_LIMESTONE';
     const canonical = rawName.split('.')[0];
     const hasColor = Boolean(obj.geometry?.attributes?.color);
-    obj.material = bank.getMaterial(canonical, hasColor);
+    const hasUv1 = Boolean(obj.geometry?.attributes?.uv1);
     const isRoad = canonical === 'MAT_ROAD' || canonical === 'MAT_CARPET';
     const isGlow = canonical === 'MAT_LANTERN_GLASS' || canonical === 'MAT_CLERESTORY';
+    obj.material =
+      lightMapKey && !isGlow && hasUv1
+        ? bank.getLightmappedMaterial(canonical, { lightMapKey, lightMapIntensity, keepVertexColors: hasColor && keepVertexColors })
+        : bank.getMaterial(canonical, hasColor);
     obj.castShadow = castShadow && !isRoad && !isGlow;
     obj.receiveShadow = receiveShadow && !isGlow;
   });

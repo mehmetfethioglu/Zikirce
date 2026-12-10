@@ -375,7 +375,7 @@ class _RunnerLobbyHostState extends ConsumerState<_RunnerLobbyHost> {
               const SizedBox(height: 6),
               const ProfileLeaderboardCard(),
               const SizedBox(height: 12),
-              DivanLeagueCard(progress: progress),
+              LiveDivanLeagueCard(progress: progress),
             ],
           ),
         ),

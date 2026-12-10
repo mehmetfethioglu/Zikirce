@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'turkish_letter_audio.dart';
 import 'voice_narration_service.dart';
 
 class OfflineAudioPackService {
@@ -22,7 +23,7 @@ class OfflineAudioPackService {
     try {
       final rootDir = await _cacheDirResolver();
       final audioRoot = Directory(
-        '${rootDir.path}${Platform.pathSeparator}cuhela_audio',
+        '${rootDir.path}${Platform.pathSeparator}$voiceAudioCacheFolder',
       );
       if (!await audioRoot.exists()) return 0;
       var total = 0;

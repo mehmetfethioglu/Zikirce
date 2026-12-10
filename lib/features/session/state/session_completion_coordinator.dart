@@ -95,6 +95,9 @@ abstract final class SessionCompletionCoordinator {
       rankChange = await ref
           .read(rankChangeTrackerProvider)
           .recordAndDetectChange(summary);
+      ref.invalidate(scopedLeaderboardProvider);
+      ref.invalidate(todayLeaderboardProvider);
+      ref.invalidate(weeklyLeagueProvider);
     } catch (_) {
       // Offline or timeout — never block session summary.
     }

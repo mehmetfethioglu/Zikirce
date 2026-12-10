@@ -99,6 +99,36 @@ test('weekly league promotes #1 player from prior week and demotes bottom player
   assert.equal(demoteBody.lastWeekResult?.rank, 10);
 });
 
+test('weekly league hides stale lastWeekResult older than the immediately preceding week', async () => {
+  const db = createTestD1Database();
+  const env = createTestEnv(db);
+  const today = todayUtcKey(0);
+  const twoWeeksAgoKey = isoWeekRange(todayUtcKey(-14)).weekKey;
+  const playerId = 'ch_stale_league_01';
+
+  await db
+    .prepare(
+      `INSERT INTO weekly_league_tiers
+         (player_id, current_tier, last_settled_week, last_outcome, last_rank, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(playerId, 2, twoWeeksAgoKey, 'promoted', 1, Date.now() - 100000)
+    .run();
+
+  const resp = await worker.fetch(
+    new Request(`https://api.example.com/v1/league/weekly?date=${today}&playerId=${playerId}`),
+    env,
+    ctx,
+  );
+  assert.equal(resp.status, 200);
+  const body = (await resp.json()) as {
+    tier: number;
+    lastWeekResult: unknown;
+  };
+  assert.equal(body.tier, 2);
+  assert.equal(body.lastWeekResult, null);
+});
+
 test('study groups create, join, weekly ranking with PII masking, leave, and account deletion', async () => {
   const db = createTestD1Database();
   const env = createTestEnv(db);

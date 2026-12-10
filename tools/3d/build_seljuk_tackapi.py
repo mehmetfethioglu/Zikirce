@@ -20,10 +20,18 @@ from seljuk_blender_common import (  # noqa: E402
     reset_scene,
     t2b,
 )
-
-OUT_PATH = str(
-    Path(__file__).resolve().parents[2] / "assets" / "runner_3d" / "models" / "seljuk_tackapi_gate.glb"
+from seljuk_lightmap_baker import (  # noqa: E402
+    add_area_light,
+    add_point_light,
+    add_sun_light,
+    bake_cycles_lightmap,
+    pack_lightmap_uv2,
+    set_bake_world,
 )
+
+OUT_DIR = Path(__file__).resolve().parents[2] / "assets" / "runner_3d"
+OUT_PATH = str(OUT_DIR / "models" / "seljuk_tackapi_gate.glb")
+LIGHTMAP_PNG = str(OUT_DIR / "textures" / "_tackapi_gate_lightmap.png")
 
 
 def make_ribbed_dome(name, radius, segs, pos, mat_name, parent):
@@ -177,7 +185,31 @@ def build_tackapi_gate():
 def main():
     reset_scene()
     parts = build_tackapi_gate()
-    bake_vertex_ao(parts, samples=12, ao_floor=0.52, distance=2.4)
+    bake_vertex_ao(parts, samples=12, ao_floor=0.48, distance=2.4)
+    bake_objs = pack_lightmap_uv2(parts, island_margin=0.014)
+
+    set_bake_world((0.24, 0.42, 0.54), strength=0.48)
+    lights = [
+        add_sun_light("SunKey", (16.0, 20.0, -10.0), energy=3.4, color=(1.0, 0.82, 0.52), angle_deg=2.5),
+        add_point_light("GateLanternL", (-2.88, 4.25, 1.38), energy=175.0, color=(1.0, 0.60, 0.20), radius=0.20),
+        add_point_light("GateLanternR", (2.88, 4.25, 1.38), energy=175.0, color=(1.0, 0.60, 0.20), radius=0.20),
+        add_area_light(
+            "VestibuleGlow",
+            (0.0, 2.85, -3.55),
+            (0.0, 2.2, 1.5),
+            3.6,
+            4.4,
+            energy=440.0,
+            color=(1.0, 0.76, 0.36),
+            spread_deg=85.0,
+        ),
+        add_point_light("VestibuleSpill", (0.0, 2.8, -1.45), energy=130.0, color=(1.0, 0.72, 0.30), radius=0.45),
+    ]
+    bake_cycles_lightmap(bake_objs, LIGHTMAP_PNG, size=1024, samples=48, exposure=0.95, rolloff=0.38)
+    for lgt in lights:
+        import bpy
+
+        bpy.data.objects.remove(lgt, do_unlink=True)
     export_glb(OUT_PATH)
 
 

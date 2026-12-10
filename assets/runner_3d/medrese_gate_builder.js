@@ -19,7 +19,7 @@ export function createMedreseGate(bank) {
   interiorLightWall.position.set(0, 2.85, -3.88);
   g.add(interiorLightWall);
 
-  const gateLight = new THREE.PointLight(0xffcb68, 30, 28, 1.3);
+  const gateLight = new THREE.PointLight(0xffcb68, 14, 24, 1.3);
   gateLight.position.set(0, 3.2, -1.35);
   g.add(gateLight);
 
@@ -37,7 +37,13 @@ export function createMedreseGate(bank) {
 
     const modelRoot = tackapiGltf.scene.clone(true);
     modelRoot.name = 'TackapiGlbRoot';
-    bindSeljukMaterials(modelRoot, bank, { castShadow: true, receiveShadow: true });
+    bindSeljukMaterials(modelRoot, bank, {
+      castShadow: true,
+      receiveShadow: true,
+      lightMapKey: 'tackapiLightmap',
+      lightMapIntensity: 1.35,
+      keepVertexColors: true,
+    });
     g.add(modelRoot);
   };
 

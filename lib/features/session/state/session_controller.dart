@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/core_providers.dart';
 import '../../../core/services/sound_service.dart';
+import '../../../core/services/turkish_letter_audio.dart';
 import '../../../core/services/voice_narration_service.dart';
 import '../../../data/models/multi_quote_session.dart';
 import '../../../data/repositories/dictionary_repository.dart';
@@ -99,7 +100,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     );
     unawaited(_voice.prefetchWords(session.boardLevel.words.map((w) => w.word)));
     if (_voiceAutoOn && state.spotlightWordKey != null) {
-      unawaited(_voice.playClip(state.spotlightWordKey!, VoiceClipKind.meaning));
+      _speakMeaningWithInitial(state.spotlightWordKey!);
     }
     _ref.read(telemetryServiceProvider).track('session_start', {
       'packId': session.pack.id,
@@ -140,8 +141,20 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
 
   void speakMeaning(String wordKey) {
     if (_ref.read(progressControllerProvider).progress.soundEnabled) {
-      unawaited(_voice.playClip(wordKey, VoiceClipKind.meaning));
+      _speakMeaningWithInitial(wordKey);
     }
+  }
+
+  void _speakMeaningWithInitial(String wordKey) {
+    unawaited(
+      _voice.playSequence(
+        [
+          (wordKey, VoiceClipKind.meaning),
+          (wordKey, VoiceClipKind.initialLetter),
+        ],
+        gap: meaningToInitialLetterGap,
+      ),
+    );
   }
 
   @override
@@ -266,8 +279,11 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
 
   void _speakSpotlight(String wordKey) {
     if (!_voiceAutoOn) return;
-    final kind = state.foundWords.contains(wordKey) ? VoiceClipKind.word : VoiceClipKind.meaning;
-    unawaited(_voice.playClip(wordKey, kind));
+    if (state.foundWords.contains(wordKey)) {
+      unawaited(_voice.playClip(wordKey, VoiceClipKind.word));
+    } else {
+      _speakMeaningWithInitial(wordKey);
+    }
   }
 
   void selectSpotlightWord(String wordKey) {
@@ -287,7 +303,16 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     if (!_voiceAutoOn || echoKey == null) return;
     final nextSpot = next.spotlightWordKey;
     if (outcome == HuntCommitOutcome.foundTarget && nextSpot != null) {
-      unawaited(_voice.playSequence([(echoKey, VoiceClipKind.word), (nextSpot, VoiceClipKind.meaning)]));
+      unawaited(
+        _voice.playSequence(
+          [
+            (echoKey, VoiceClipKind.word),
+            (nextSpot, VoiceClipKind.meaning),
+            (nextSpot, VoiceClipKind.initialLetter),
+          ],
+          gap: meaningToInitialLetterGap,
+        ),
+      );
     } else {
       unawaited(_voice.playClip(echoKey, VoiceClipKind.word));
     }
@@ -399,7 +424,7 @@ class SessionController extends StateNotifier<MultiQuoteSessionState> {
     state = state.copyWith(showCluePeek: nextShow);
     final blank = state.currentBlankQuestion;
     if (nextShow && blank != null && _voiceAutoOn) {
-      unawaited(_voice.playClip(blank.wordKey, VoiceClipKind.meaning));
+      _speakMeaningWithInitial(blank.wordKey);
     }
   }
 

@@ -2,22 +2,97 @@ import { CORS_HEADERS, errorResponse, logInfo } from '../utils';
 
 const CORPUS_FILE_RE = /^risale_corpus_v\d+\.json\.gz$/;
 const AUDIO_ID_RE = /^[a-z0-9_]+_[0-9a-f]{8}$/;
-const AUDIO_BUNDLE_KEY = 'cuhela_audio_v1.bin';
-const AUDIO_INDEX_KEY = 'cuhela_audio_v1.idx.json';
+const AUDIO_BUNDLE_KEY_V1 = 'cuhela_audio_v1.bin';
+const AUDIO_INDEX_KEY_V1 = 'cuhela_audio_v1.idx.json';
+const AUDIO_INDEX_KEY_V2 = 'cuhela_audio_v2.idx.json';
+const AUDIO_INDEX_CACHE_URL = 'https://cuhela-internal.cache/audio-index-v2';
 
-let cachedAudioIndex: Record<string, [number, number]> | null = null;
+interface NormalizedAudioIndex {
+  version: number;
+  parts: string[];
+  clips: Record<string, [number, number, number]>;
+}
+
+let cachedAudioIndex: NormalizedAudioIndex | null = null;
+
+export function resetAudioIndexCacheForTest(): void {
+  cachedAudioIndex = null;
+}
+
+function getEdgeCache(): Cache | null {
+  return typeof caches !== 'undefined'
+    ? (caches as unknown as { default?: Cache }).default ?? null
+    : null;
+}
+
+function normalizeAudioIndex(raw: unknown): NormalizedAudioIndex | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const parsed = raw as {
+    v?: unknown;
+    p?: unknown;
+    c?: Record<string, unknown>;
+  };
+  if (!parsed.c || typeof parsed.c !== 'object') return null;
+
+  const parts =
+    Array.isArray(parsed.p) && parsed.p.length > 0
+      ? parsed.p.map((x) => String(x))
+      : [AUDIO_BUNDLE_KEY_V1];
+  const version = typeof parsed.v === 'number' ? parsed.v : 1;
+  const clips: Record<string, [number, number, number]> = {};
+  for (const [k, val] of Object.entries(parsed.c)) {
+    if (!Array.isArray(val)) continue;
+    if (val.length >= 3) {
+      clips[k] = [Number(val[0]), Number(val[1]), Number(val[2])];
+    } else if (val.length === 2) {
+      clips[k] = [0, Number(val[0]), Number(val[1])];
+    }
+  }
+  return { version, parts, clips };
+}
 
 async function loadAudioIndex(
   bucket: R2Bucket,
-): Promise<Record<string, [number, number]> | null> {
+  ctx: ExecutionContext,
+): Promise<NormalizedAudioIndex | null> {
   if (cachedAudioIndex) return cachedAudioIndex;
-  const obj = await bucket.get(AUDIO_INDEX_KEY);
+
+  const cache = getEdgeCache();
+  const idxCacheReq = new Request(AUDIO_INDEX_CACHE_URL, { method: 'GET' });
+  if (cache) {
+    const cached = await cache.match(idxCacheReq);
+    if (cached) {
+      const normalized = normalizeAudioIndex(await cached.json());
+      if (normalized) {
+        cachedAudioIndex = normalized;
+        return cachedAudioIndex;
+      }
+    }
+  }
+
+  const obj =
+    (await bucket.get(AUDIO_INDEX_KEY_V2)) ??
+    (await bucket.get(AUDIO_INDEX_KEY_V1));
   if (!obj) return null;
-  const parsed = (await obj.json()) as {
-    c?: Record<string, [number, number]>;
-  };
-  if (parsed.c) {
-    cachedAudioIndex = parsed.c;
+
+  const rawText = await obj.text();
+  const normalized = normalizeAudioIndex(JSON.parse(rawText));
+  if (!normalized) return null;
+
+  cachedAudioIndex = normalized;
+  if (cache) {
+    ctx.waitUntil(
+      cache.put(
+        idxCacheReq,
+        new Response(rawText, {
+          status: 200,
+          headers: {
+            'Content-Type': 'application/json; charset=utf-8',
+            'Cache-Control': 'public, max-age=86400',
+          },
+        }),
+      ),
+    );
   }
   return cachedAudioIndex;
 }
@@ -118,10 +193,10 @@ export async function handleAudioClip(
     return errorResponse('INVALID_FILE', 'Invalid audio clip id', 400);
   }
 
-  const cache = caches.default;
+  const cache = getEdgeCache();
   const cacheKey = new Request(request.url, { method: 'GET' });
   const ifNoneMatch = request.headers.get('If-None-Match');
-  const cached = await cache.match(cacheKey);
+  const cached = cache ? await cache.match(cacheKey) : undefined;
   if (cached) {
     const cachedEtag = cached.headers.get('ETag');
     if (ifNoneMatch && cachedEtag && ifNoneMatch === cachedEtag) {
@@ -130,14 +205,18 @@ export async function handleAudioClip(
     return cached;
   }
 
-  const idx = await loadAudioIndex(env.CONTENT_BUCKET);
-  const entry = idx?.[`${kind}/${audioId}`];
-  if (!entry) {
+  const idx = await loadAudioIndex(env.CONTENT_BUCKET, ctx);
+  const entry = idx?.clips[`${kind}/${audioId}`];
+  if (!entry || !idx) {
     return errorResponse('NOT_FOUND', 'Audio clip not found', 404);
   }
 
-  const [offset, length] = entry;
-  const etag = `"audio-v1-${kind}-${audioId}"`;
+  const [partIdx, offset, length] = entry;
+  const partKey = idx.parts[partIdx];
+  if (!partKey || length <= 0) {
+    return errorResponse('NOT_FOUND', 'Audio shard missing', 404);
+  }
+  const etag = `"audio-v${idx.version}-${kind}-${audioId}"`;
   if (ifNoneMatch && ifNoneMatch === etag) {
     return new Response(null, {
       status: 304,
@@ -145,7 +224,7 @@ export async function handleAudioClip(
     });
   }
 
-  const obj = await env.CONTENT_BUCKET.get(AUDIO_BUNDLE_KEY, {
+  const obj = await env.CONTENT_BUCKET.get(partKey, {
     range: { offset, length },
   });
   if (!obj) {
@@ -160,6 +239,8 @@ export async function handleAudioClip(
     ETag: etag,
   });
   const response = new Response(obj.body, { status: 200, headers });
-  ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  if (cache) {
+    ctx.waitUntil(cache.put(cacheKey, response.clone()));
+  }
   return response;
 }

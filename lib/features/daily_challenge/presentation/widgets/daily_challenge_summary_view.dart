@@ -77,6 +77,8 @@ class _DailyChallengeSummaryViewState
   Future<void> _maybeShowRankUp(DailyLeaderboardSummary? summary) async {
     if (_rankChecked || summary == null) return;
     _rankChecked = true;
+    ref.invalidate(scopedLeaderboardProvider);
+    ref.invalidate(weeklyLeagueProvider);
     final event = await ref
         .read(rankChangeTrackerProvider)
         .recordAndDetectChange(summary);

@@ -6,14 +6,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/providers/core_providers.dart';
 import '../../../../core/theme/app_palette.dart';
 import '../../../../core/utils/turkish_text.dart';
-import '../../../../core/widgets/tactile_game_button.dart';
 import '../../../../data/models/cloud_models.dart';
 import '../../../daily_challenge/presentation/screens/daily_challenge_screen.dart';
 import '../../../daily_challenge/presentation/widgets/challenge_share_sheet.dart';
 import '../../../leaderboard/domain/leaderboard_engine.dart';
-import '../../../leaderboard/domain/leaderboard_models.dart';
-import '../../../leaderboard/presentation/widgets/leaderboard_podium.dart';
-import '../../../leaderboard/presentation/widgets/leaderboard_rank_row.dart';
+import '../../../leaderboard/presentation/widgets/leaderboard_board_content.dart';
+import '../../../leaderboard/presentation/widgets/leaderboard_period_banner.dart';
 import '../../../leaderboard/presentation/widgets/leaderboard_scope_bar.dart';
 import '../../../progress/state/progress_controller.dart';
 
@@ -39,7 +37,8 @@ class _ProfileLeaderboardCardState
 
   @override
   Widget build(BuildContext context) {
-    final todayKey = TurkishText.dateKey(DateTime.now());
+    final now = DateTime.now();
+    final todayKey = TurkishText.dateKey(now);
     final nickname = ref.watch(playerNicknameProvider);
     final ledger = ref.watch(dailySessionLedgerProvider);
     final legacyScore = ref.watch(
@@ -53,9 +52,17 @@ class _ProfileLeaderboardCardState
       ),
     );
     final ledgerToday = ledger.todayPoints(todayKey);
-    final localTodayPoints =
-        ledgerToday > 0 ? ledgerToday : (legacyScore != null && legacyScore > 0 ? legacyScore : null);
+    final localTodayPoints = ledgerToday > 0
+        ? ledgerToday
+        : (legacyScore != null && legacyScore > 0 ? legacyScore : null);
+    final weeklyLedger = ledger.weeklyPoints(now);
+    final localWeeklyPoints = weeklyLedger > 0 ? weeklyLedger : null;
     final localTotalPoints = math.max(ledger.totalPoints(), legacyTotalScore);
+    final localScopePoints = switch (_scope) {
+      'weekly' => localWeeklyPoints,
+      'all' => localTotalPoints > 0 ? localTotalPoints : null,
+      _ => localTodayPoints,
+    };
 
     final asyncBoard = ref.watch(
       scopedLeaderboardProvider((dateKey: todayKey, scope: _scope)),
@@ -100,30 +107,40 @@ class _ProfileLeaderboardCardState
               if (next != _scope) setState(() => _scope = next);
             },
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          LeaderboardPeriodBanner(
+            scope: _scope,
+            summary: asyncBoard.valueOrNull,
+            now: now,
+          ),
+          const SizedBox(height: 10),
           asyncBoard.when(
-            loading: () => _RealBoardContent(
+            loading: () => LeaderboardBoardContent(
+              scope: _scope,
               entries: LeaderboardEngine.buildRealDailyEntries(
                 remoteSummary: null,
                 playerNickname: nickname,
-                localTodayScore: localTodayPoints,
+                localTodayScore: localScopePoints,
                 localTotalScore: localTotalPoints,
+                scope: _scope,
               ),
               nickname: nickname,
-              todayPoints: localTodayPoints,
+              scopePoints: localScopePoints,
               totalPoints: localTotalPoints,
               emptyMessage: 'Sıralama yükleniyor...',
               onPlayDaily: () => _openDaily(context),
             ),
-            error: (_, _) => _RealBoardContent(
+            error: (_, _) => LeaderboardBoardContent(
+              scope: _scope,
               entries: LeaderboardEngine.buildRealDailyEntries(
                 remoteSummary: null,
                 playerNickname: nickname,
-                localTodayScore: localTodayPoints,
+                localTodayScore: localScopePoints,
                 localTotalScore: localTotalPoints,
+                scope: _scope,
               ),
               nickname: nickname,
-              todayPoints: localTodayPoints,
+              scopePoints: localScopePoints,
               totalPoints: localTotalPoints,
               emptyMessage: 'Çevrimdışı mod — yerel puanın güvende',
               onPlayDaily: () => _openDaily(context),
@@ -133,20 +150,31 @@ class _ProfileLeaderboardCardState
                 localTotalPoints,
                 summary?.playerTotalScore ?? 0,
               );
-              final mergedToday = summary?.playerScore ?? localTodayPoints;
-              return _RealBoardContent(
+              final mergedScope = switch (_scope) {
+                'all' => summary?.playerScore ??
+                    summary?.playerTotalScore ??
+                    localScopePoints,
+                _ => summary?.playerScore ?? localScopePoints,
+              };
+              final remoteEmpty = summary != null && summary.topEntries.isEmpty;
+              final emptyMessage = _scope == 'weekly' && remoteEmpty
+                  ? 'Yeni hafta başladı! Bu haftanın tablosuna ilk giren sen ol!'
+                  : (mergedScope == null
+                      ? 'Bir oturum veya 27 Soru çözerek puan tablosuna ilk giren sen ol!'
+                      : 'Puanın kaydedildi');
+              return LeaderboardBoardContent(
+                scope: _scope,
                 entries: LeaderboardEngine.buildRealDailyEntries(
                   remoteSummary: summary,
                   playerNickname: nickname,
-                  localTodayScore: mergedToday,
+                  localTodayScore: mergedScope,
                   localTotalScore: mergedTotal,
+                  scope: _scope,
                 ),
                 nickname: nickname,
-                todayPoints: mergedToday,
+                scopePoints: mergedScope,
                 totalPoints: mergedTotal,
-                emptyMessage: mergedToday == null
-                    ? 'Bir oturum veya 27 Soru çözerek puan tablosuna ilk giren sen ol!'
-                    : 'Bugünkü puanın kaydedildi',
+                emptyMessage: emptyMessage,
                 onPlayDaily: () => _openDaily(context),
               );
             },
@@ -244,100 +272,6 @@ class _HeaderBar extends StatelessWidget {
             Icons.refresh_rounded,
             size: 19,
             color: palette.inkOutline,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _RealBoardContent extends StatelessWidget {
-  const _RealBoardContent({
-    required this.entries,
-    required this.nickname,
-    required this.todayPoints,
-    required this.totalPoints,
-    required this.emptyMessage,
-    required this.onPlayDaily,
-  });
-
-  final List<DivanCompetitor> entries;
-  final String nickname;
-  final int? todayPoints;
-  final int totalPoints;
-  final String emptyMessage;
-  final VoidCallback onPlayDaily;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = context.palette;
-    final podium = entries.take(3).toList(growable: false);
-    final rest = entries.skip(3).take(7).toList(growable: false);
-    final displayToday = todayPoints ?? 0;
-    final encouragement = entries.isEmpty
-        ? emptyMessage
-        : buildRankEncouragementText(
-            entries: entries,
-            displayTodayPoints: displayToday,
-          );
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        if (podium.isNotEmpty) ...[
-          LeaderboardPodium(entries: podium, scoreSuffix: ' P'),
-          const SizedBox(height: 10),
-        ],
-        if (rest.isNotEmpty) ...[
-          for (final entry in rest)
-            LeaderboardRankRow(entry: entry, scoreSuffix: ' P'),
-          const SizedBox(height: 4),
-        ],
-        Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: palette.surface,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: palette.inkOutline, width: 1.3),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      displayToday > 0
-                          ? '$nickname • $displayToday Puan'
-                          : (totalPoints > 0
-                              ? '$nickname • Toplam $totalPoints Puan'
-                              : '$nickname • İlk puanını kazan'),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w900,
-                        color: palette.ink,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      encouragement,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 11.5, color: palette.inkMuted),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              TactileGameButton(
-                compact: true,
-                color: palette.coral,
-                label: displayToday > 0 ? 'Yeni Oturum' : 'Yarış',
-                onPressed: onPlayDaily,
-              ),
-            ],
           ),
         ),
       ],

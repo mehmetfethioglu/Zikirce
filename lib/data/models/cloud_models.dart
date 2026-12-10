@@ -119,6 +119,10 @@ class DailyLeaderboardSummary {
     required this.dateKey,
     required this.totalPlayers,
     required this.topEntries,
+    this.scope = 'daily',
+    this.weekKey,
+    this.weekStartDate,
+    this.weekEndDate,
     this.playerRank,
     this.percentile,
     this.playerScore,
@@ -129,6 +133,10 @@ class DailyLeaderboardSummary {
     final rawTop = (json['topEntries'] as List<dynamic>?) ?? const [];
     return DailyLeaderboardSummary(
       dateKey: (json['dateKey'] as String?) ?? '',
+      scope: (json['scope'] as String?) ?? 'daily',
+      weekKey: json['weekKey'] as String?,
+      weekStartDate: json['weekStartDate'] as String?,
+      weekEndDate: json['weekEndDate'] as String?,
       totalPlayers: (json['totalPlayers'] as num?)?.toInt() ?? 0,
       playerRank: (json['playerRank'] as num?)?.toInt(),
       percentile: (json['percentile'] as num?)?.toInt(),
@@ -141,6 +149,10 @@ class DailyLeaderboardSummary {
   }
 
   final String dateKey;
+  final String scope;
+  final String? weekKey;
+  final String? weekStartDate;
+  final String? weekEndDate;
   final int totalPlayers;
   final int? playerRank;
   final int? percentile;

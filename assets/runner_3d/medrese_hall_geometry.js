@@ -26,11 +26,11 @@ export function createMedreseHallRoom(glowTex, _sandstoneTex) {
   sunBeam.rotation.set(-0.34, 0.0, -0.22);
   group.add(sunBeam);
 
-  // Cozy sunlit contrast matching concept render (soft shadows + warm lantern glow)
-  const hemi = new THREE.HemisphereLight(0xfde8c4, 0x4b3b2c, 0.92);
+  // Balanced against Cycles-baked Medrese lightmap: keeps Halil/books crisp & shadowed
+  const hemi = new THREE.HemisphereLight(0xfde8c4, 0x3b2d22, 0.28);
   group.add(hemi);
 
-  const keyLight = new THREE.DirectionalLight(0xffd28c, 1.55);
+  const keyLight = new THREE.DirectionalLight(0xffd28c, 0.80);
   keyLight.position.set(3.4, 7.2, 4.6);
   keyLight.target.position.set(-0.4, 0.8, -1.0);
   keyLight.castShadow = true;
@@ -45,17 +45,17 @@ export function createMedreseHallRoom(glowTex, _sandstoneTex) {
   keyLight.shadow.normalBias = 0.025;
   group.add(keyLight, keyLight.target);
 
-  const fillLight = new THREE.DirectionalLight(0xcbe2f5, 0.45);
+  const fillLight = new THREE.DirectionalLight(0xcbe2f5, 0.18);
   fillLight.position.set(-3.2, 3.8, 4.8);
   group.add(fillLight);
 
-  const shelfWarmLight = new THREE.PointLight(0xffb658, 3.8, 10.0, 1.35);
+  const shelfWarmLight = new THREE.PointLight(0xffb658, 1.45, 10.0, 1.35);
   shelfWarmLight.position.set(-1.35, 2.25, 0.65);
-  const shelfWarmRight = new THREE.PointLight(0xffb658, 3.8, 10.0, 1.35);
+  const shelfWarmRight = new THREE.PointLight(0xffb658, 1.45, 10.0, 1.35);
   shelfWarmRight.position.set(1.35, 2.25, 0.65);
   group.add(shelfWarmLight, shelfWarmRight);
 
-  const accentLight = new THREE.PointLight(0x3e8e7e, 0.7, 7.5, 1.4);
+  const accentLight = new THREE.PointLight(0x3e8e7e, 0.35, 7.5, 1.4);
   accentLight.position.set(0, 3.8, -0.9);
   group.add(accentLight);
 
@@ -84,7 +84,13 @@ export function createMedreseHallRoom(glowTex, _sandstoneTex) {
 
     const hallRoot = medreseHallGltf.scene.clone(true);
     hallRoot.name = 'MedreseHallGlbRoot';
-    bindSeljukMaterials(hallRoot, bank, { castShadow: true, receiveShadow: true });
+    bindSeljukMaterials(hallRoot, bank, {
+      castShadow: true,
+      receiveShadow: true,
+      lightMapKey: 'medreseLightmap',
+      lightMapIntensity: 1.95,
+      keepVertexColors: false,
+    });
     group.add(hallRoot);
   };
 

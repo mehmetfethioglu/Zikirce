@@ -128,7 +128,7 @@ export default {
       }
 
       if (path === '/v1/daily/score' && request.method === 'POST') {
-        return await handleSubmitDailyScore(request, env);
+        return await handleSubmitDailyScore(request, env, ctx);
       }
 
       if (path === '/v1/daily/leaderboard' && request.method === 'GET') {

@@ -74,16 +74,25 @@ class LeaderboardScopeBar extends StatelessWidget {
 String buildRankEncouragementText({
   required List<DivanCompetitor> entries,
   required int displayTodayPoints,
+  String scope = 'daily',
 }) {
   if (entries.isEmpty) {
-    return 'Herhangi bir oturumla İrfan sıralamasına katıl!';
+    return switch (scope) {
+      'weekly' => 'Yeni hafta başladı! Bu hafta ilk puanı sen kazan.',
+      'all' => 'Genel tabloya girmek için bir oturum tamamla!',
+      _ => 'Herhangi bir oturumla İrfan sıralamasına katıl!',
+    };
   }
   final me = entries.where((e) => e.isCurrentPlayer).firstOrNull;
   if (me == null) {
     return 'Medrese, Günün Vecizesi ve 27 Soru puanını yükseltir!';
   }
   if (me.rank <= 1) {
-    return 'Zirvedesin! Yeni oturumla puanını büyüt.';
+    return switch (scope) {
+      'weekly' => 'Bu haftanın zirvesindesin! Farkı koru.',
+      'all' => 'Genel sıralamanın zirvesindesin!',
+      _ => 'Zirvedesin! Yeni oturumla puanını büyüt.',
+    };
   }
   final prev = entries.where((e) => e.rank == me.rank - 1).firstOrNull;
   if (prev != null) {

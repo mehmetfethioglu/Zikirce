@@ -189,7 +189,15 @@ class _BlockingVoiceService implements VoiceNarrationService {
   Future<void> playSequence(
     List<(String wordKey, VoiceClipKind kind)> clips, {
     Duration gap = const Duration(milliseconds: 350),
-  }) async {}
+  }) async {
+    for (final (wordKey, kind) in clips) {
+      played.add((wordKey, kind, true));
+    }
+    if (clips.isNotEmpty) {
+      pendingMeaning = Completer<void>();
+      await pendingMeaning!.future;
+    }
+  }
 
   @override
   Future<void> stop() async {
@@ -328,8 +336,10 @@ void main() {
     addTearDown(ctrl.dispose);
 
     expect(ctrl.state.isNarratingClue, isTrue);
-    expect(voice.played.single.$2, VoiceClipKind.meaning);
-    expect(voice.played.single.$3, isTrue);
+    expect(voice.played.length, 2);
+    expect(voice.played[0].$2, VoiceClipKind.meaning);
+    expect(voice.played[1].$2, VoiceClipKind.initialLetter);
+    expect(voice.played[0].$3, isTrue);
 
     await Future<void>.delayed(const Duration(milliseconds: 280));
     expect(ctrl.state.remainingSeconds, DailyChallengeController.lapOneSeconds);
