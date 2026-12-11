@@ -5,7 +5,7 @@ import '../../../../core/widgets/game_ui_primitives.dart';
 import '../../../../data/models/player_progress.dart';
 import '../../../progress/state/progress_controller.dart';
 
-/// Settings card configuring the single daily gentle lantern reminder hour.
+/// Settings card configuring daily game reminder & Top-3 rank push alerts.
 class SettingsReminderCard extends StatelessWidget {
   const SettingsReminderCard({
     super.key,
@@ -31,11 +31,11 @@ class SettingsReminderCard extends StatelessWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text(
-              'Kandil Hatırlatması',
+              'Günlük Oyun Hatırlatması',
               style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
             ),
             subtitle: const Text(
-              'Günde en fazla 1 nazik hatırlatma',
+              'Günde en fazla 1 hatırlatma',
               style: TextStyle(fontSize: 12),
             ),
             value: progress.dailyReminderEnabled,
@@ -57,6 +57,20 @@ class SettingsReminderCard extends StatelessWidget {
               ],
             ),
           ],
+          const Divider(height: 20),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text(
+              'Sıralama Bildirimleri',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+            ),
+            subtitle: const Text(
+              'İlk 3’te biri seni geçtiğinde haber ver',
+              style: TextStyle(fontSize: 12),
+            ),
+            value: progress.rankAlertsEnabled,
+            onChanged: (v) => controller.setRankAlertsEnabled(v),
+          ),
         ],
       ),
     );

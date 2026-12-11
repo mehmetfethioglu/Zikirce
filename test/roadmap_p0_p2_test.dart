@@ -184,24 +184,32 @@ void main() {
     expect(afterJar.bonusJarCount, 2);
     expect(afterJar.coins, coinsBeforeJar + 25);
 
-    // Divan league scales up cleanly
-    expect(RetentionEngine.leagueFor(PlayerProgress.initial()).leagueName, 'Çırak Ligi');
+    // Weekly arena league scales up cleanly
+    expect(RetentionEngine.leagueFor(PlayerProgress.initial()).leagueName, 'Acemi Ligi');
     final highProg = afterJar.copyWith(totalStarsEarned: 100);
-    expect(RetentionEngine.leagueFor(highProg).leagueName, 'Allâme Ligi');
+    expect(RetentionEngine.leagueFor(highProg).leagueName, 'Efsane Ligi');
 
     // JSON round-trip preserves new fields & defaults safely on legacy JSON
     final roundTrip = PlayerProgress.fromJson(
-      afterJar.copyWith(dailyReminderHour: 9, dailyReminderEnabled: false).toJson(),
+      afterJar
+          .copyWith(
+            dailyReminderHour: 9,
+            dailyReminderEnabled: false,
+            rankAlertsEnabled: false,
+          )
+          .toJson(),
     );
     expect(roundTrip.dailyChestStreak, 7);
     expect(roundTrip.bonusJarCount, 2);
     expect(roundTrip.dailyReminderHour, 9);
     expect(roundTrip.dailyReminderEnabled, isFalse);
+    expect(roundTrip.rankAlertsEnabled, isFalse);
 
     final legacy = PlayerProgress.fromJson(const {'coins': 220});
     expect(legacy.coins, 220);
     expect(legacy.dailyReminderHour, 20);
     expect(legacy.dailyReminderEnabled, isTrue);
+    expect(legacy.rankAlertsEnabled, isTrue);
   });
 
   test('CompanionEvaluator evolves across all 5 vocabulary milestones', () {
@@ -322,18 +330,24 @@ void main() {
       await tester.pumpAndSettle();
       expect(lanternTapped, isTrue);
 
-      await tester.scrollUntilVisible(find.text('Çırak Ligi'), 150);
+      await tester.scrollUntilVisible(find.text('Acemi Ligi'), 150);
       await tester.pumpAndSettle();
-      expect(find.text('Çırak Ligi'), findsOneWidget);
+      expect(find.text('Acemi Ligi'), findsOneWidget);
 
-      await tester.scrollUntilVisible(find.text('Kandil Hatırlatması'), 150);
+      await tester.scrollUntilVisible(find.text('Günlük Oyun Hatırlatması'), 150);
       await tester.pumpAndSettle();
-      expect(find.text('Kandil Hatırlatması'), findsOneWidget);
+      expect(find.text('Günlük Oyun Hatırlatması'), findsOneWidget);
+      expect(find.text('Sıralama Bildirimleri'), findsOneWidget);
 
       await tester.scrollUntilVisible(find.text('09:00'), 150);
       await tester.tap(find.text('09:00'));
       await tester.pumpAndSettle();
       expect(ctrl.state.progress.dailyReminderHour, 9);
+
+      await tester.scrollUntilVisible(find.text('Sıralama Bildirimleri'), 150);
+      await tester.tap(find.text('Sıralama Bildirimleri'));
+      await tester.pumpAndSettle();
+      expect(ctrl.state.progress.rankAlertsEnabled, isFalse);
       expect(tester.takeException(), isNull);
     },
   );

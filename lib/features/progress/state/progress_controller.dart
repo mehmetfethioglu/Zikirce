@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/providers/core_providers.dart';
+import '../../../core/services/push_notification_service.dart';
 import '../../../core/services/reminder_notification_service.dart';
 import '../../../core/services/sound_service.dart';
 import '../../../core/utils/turkish_text.dart';
@@ -27,6 +28,7 @@ final progressControllerProvider =
     progressRepository: ref.watch(progressRepositoryProvider),
     soundService: ref.watch(soundServiceProvider),
     reminderService: ref.watch(reminderNotificationServiceProvider),
+    pushService: ref.watch(pushNotificationServiceProvider),
   );
 });
 
@@ -38,11 +40,13 @@ class ProgressController extends StateNotifier<ProgressState> {
     SoundService soundService = const NoopSoundService(),
     ReminderNotificationService reminderService =
         const NoopReminderNotificationService(),
+    PushNotificationService pushService = const NoopPushNotificationService(),
   })  : _levelRepo = levelRepository,
         _dictRepo = dictionaryRepository,
         _progressRepo = progressRepository,
         _sound = soundService,
         _reminder = reminderService,
+        _push = pushService,
         super(ProgressState.initial(progressRepository.loadProgress()));
 
   static const int recallBonusCoins = 15;
@@ -52,6 +56,7 @@ class ProgressController extends StateNotifier<ProgressState> {
   final ProgressRepository _progressRepo;
   final SoundService _sound;
   final ReminderNotificationService _reminder;
+  final PushNotificationService _push;
   ({bool sound, bool music, bool voice})? _preMuteAudio;
 
   bool get isAudioMuted =>
@@ -305,6 +310,13 @@ class ProgressController extends StateNotifier<ProgressState> {
       ),
     );
     await _reminder.syncDailyReminder(enabled: nextEnabled, hour: nextHour);
+  }
+
+  Future<void> setRankAlertsEnabled(bool enabled) async {
+    await _saveAndCommit(
+      state.progress.copyWith(rankAlertsEnabled: enabled),
+    );
+    await _push.syncRankAlertsPreference(enabled);
   }
 
   Future<bool> claimWeeklyLeagueBonus({

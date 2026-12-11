@@ -182,7 +182,7 @@ void main() {
       await tester.tap(find.byKey(const Key('onboarding_next_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('27 Soru & Divan Ligi'), findsOneWidget);
+      expect(find.text('27 Soru & Haftalık Lig'), findsOneWidget);
       await tester.tap(find.byKey(const Key('onboarding_next_button')));
       await tester.pumpAndSettle();
 

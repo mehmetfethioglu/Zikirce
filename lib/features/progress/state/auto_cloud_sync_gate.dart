@@ -30,7 +30,16 @@ class _AutoCloudSyncGateState extends ConsumerState<AutoCloudSyncGate>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     if (ref.read(cloudSyncServiceProvider).isEnabled) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _syncOnce());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _syncOnce();
+        final rankAlerts =
+            ref.read(progressControllerProvider).progress.rankAlertsEnabled;
+        unawaited(
+          ref
+              .read(pushNotificationServiceProvider)
+              .initAndSync(rankAlertsEnabled: rankAlerts),
+        );
+      });
     }
   }
 

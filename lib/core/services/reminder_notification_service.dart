@@ -3,7 +3,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/data/latest_all.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
-/// Günlük "Kandil Hatırlatması" yerel bildirim servisi.
+/// Günlük oyun ve sıralama hatırlatma yerel bildirim servisi.
 abstract interface class ReminderNotificationService {
   Future<void> init();
   Future<void> syncDailyReminder({required bool enabled, required int hour});
@@ -32,9 +32,9 @@ class LocalReminderNotificationService implements ReminderNotificationService {
 
   static const int dailyReminderId = 1027;
   static const String _channelId = 'cuhela_daily_reminder';
-  static const String _channelName = 'Günlük Kandil Hatırlatması';
+  static const String _channelName = 'Günlük Oyun Hatırlatması';
   static const String _channelDesc =
-      'Günlük vecize ve 27 Soru hatırlatması (en fazla günde 1 kez)';
+      'Günlük 27 Soru ve seri hatırlatması (en fazla günde 1 kez)';
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
@@ -141,8 +141,8 @@ class LocalReminderNotificationService implements ReminderNotificationService {
       );
       await _plugin.zonedSchedule(
         dailyReminderId,
-        'Cühela • Kandil Vakti',
-        'Bugünün vecizesi ve 27 Soru seni bekliyor.',
+        'Cühela • Günlük Tur Hazır!',
+        'Günün 27 Sorusu ve seri ödülün seni bekliyor.',
         scheduledAt,
         details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,

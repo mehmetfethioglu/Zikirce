@@ -57,6 +57,7 @@ class PlayerProgress {
         ShopCatalog.defaultCompanionAccessoryId,
     this.dailyReminderEnabled = true,
     this.dailyReminderHour = 20,
+    this.rankAlertsEnabled = true,
     this.sessionStars = const <String, int>{},
     this.lastClaimedLeagueWeekKey,
     this.lastSeenReleaseVersion = '',
@@ -113,6 +114,7 @@ class PlayerProgress {
       selectedCompanionAccessoryId: ShopCatalog.defaultCompanionAccessoryId,
       dailyReminderEnabled: true,
       dailyReminderHour: 20,
+      rankAlertsEnabled: true,
       sessionStars: <String, int>{},
       lastClaimedLeagueWeekKey: null,
       lastSeenReleaseVersion: '',
@@ -171,6 +173,7 @@ class PlayerProgress {
   final String selectedCompanionAccessoryId;
   final bool dailyReminderEnabled;
   final int dailyReminderHour;
+  final bool rankAlertsEnabled;
   final Map<String, int> sessionStars;
   final String? lastClaimedLeagueWeekKey;
   final String lastSeenReleaseVersion;
@@ -241,6 +244,7 @@ class PlayerProgress {
     String? selectedCompanionAccessoryId,
     bool? dailyReminderEnabled,
     int? dailyReminderHour,
+    bool? rankAlertsEnabled,
     Map<String, int>? sessionStars,
     String? lastClaimedLeagueWeekKey,
     String? lastSeenReleaseVersion,
@@ -305,6 +309,7 @@ class PlayerProgress {
           selectedCompanionAccessoryId ?? this.selectedCompanionAccessoryId,
       dailyReminderEnabled: dailyReminderEnabled ?? this.dailyReminderEnabled,
       dailyReminderHour: dailyReminderHour ?? this.dailyReminderHour,
+      rankAlertsEnabled: rankAlertsEnabled ?? this.rankAlertsEnabled,
       sessionStars: sessionStars ?? this.sessionStars,
       lastClaimedLeagueWeekKey:
           lastClaimedLeagueWeekKey ?? this.lastClaimedLeagueWeekKey,

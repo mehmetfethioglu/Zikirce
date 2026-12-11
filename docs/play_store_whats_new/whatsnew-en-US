@@ -1,4 +1,3 @@
-• Verified Deep Links: Challenge (/c/) and duel (/d/) links now verify via Play App Signing SHA-256 to open the app directly.
-• 18,544 Voiced Words: Natural Turkish word and clue narration expanded to 18,544 frequency-ranked entries.
-• Meaning + Initial Letter Clues: Word Hunt and 27-Question sessions speak each word's initial letter after its clue.
-• Baked Medrese Lighting: Medrese Library and Taçkapı scenes enhanced with Cycles lightmaps.
+• Realistic 3D Runner & Predators: Upgraded Halil’s sprint kinematics, arm swing, proportions/jump height, wolf/lion/tiger rotary gallops, and seamless curved stone tiles.
+• Real-Time Top-3 Rank Alerts: Instant push alerts when someone overtakes you in the weekly Top 3 (toggleable in Settings).
+• New Arena Leagues: Rebranded weekly tiers to Acemi, Kâşif, Usta, Şampiyon, and Efsane with livelier game copy.

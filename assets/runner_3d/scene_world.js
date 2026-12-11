@@ -1,15 +1,13 @@
 import * as THREE from './vendor/three.module.min.js';
 import { bindSeljukMaterials, getSeljukMaterialBank } from './seljuk_textures.js';
 import { createMedreseGate } from './medrese_gate_builder.js';
+import { createCurvedRoadRibbon, rawCurveX } from './curved_road_ribbon.js';
 
+export { rawCurveX };
 export const SEGMENT_LEN = 10;
 export const SEGMENT_COUNT = 18;
 export const LANE_WIDTH = 1.55;
 export const LANE_X = [-LANE_WIDTH, 0, LANE_WIDTH];
-
-export function rawCurveX(worldDist) {
-  return Math.sin(worldDist * 0.022) * 4.1 + Math.cos(worldDist * 0.011) * 2.2;
-}
 
 function buildInstancedPoolsFromSubtree(root, bank, scene, maxCount) {
   const pools = [];
@@ -20,6 +18,7 @@ function buildInstancedPoolsFromSubtree(root, bank, scene, maxCount) {
     if (!obj.isMesh || !obj.geometry) return;
     const rawName = (obj.material && obj.material.name) || 'MAT_LIMESTONE';
     const canonical = rawName.split('.')[0];
+    if (canonical === 'MAT_ROAD') return;
     const geo = obj.geometry.clone();
     geo.applyMatrix4(obj.matrixWorld);
     const mat = bank.getMaterial(canonical, Boolean(geo.attributes.color));
@@ -105,6 +104,7 @@ export function createWorldEnvironment(scene) {
   const gate = createMedreseGate(bank);
   gate.visible = false;
   scene.add(gate);
+  const roadRibbon = createCurvedRoadRibbon(bank, scene);
 
   let viaductPools = [];
   let harranPools = [];
@@ -142,6 +142,7 @@ export function createWorldEnvironment(scene) {
     bank,
     attachArchitectureKit,
     update(totalDist, _nowSec = 0) {
+      roadRibbon.update(totalDist);
       const baseAnchor = rawCurveX(totalDist);
       const baseIndex = Math.floor(totalDist / SEGMENT_LEN);
       let haloIdx = 0;
@@ -152,8 +153,9 @@ export function createWorldEnvironment(scene) {
         const segWorldDist = segIdx * SEGMENT_LEN;
         const localZ = totalDist - segWorldDist;
         const curveX = rawCurveX(segWorldDist) - baseAnchor;
-        const nextCurveX = rawCurveX(segWorldDist + SEGMENT_LEN) - baseAnchor;
-        const yaw = Math.atan2(curveX - nextCurveX, SEGMENT_LEN);
+        const prevCurveX = rawCurveX(segWorldDist - SEGMENT_LEN * 0.5) - baseAnchor;
+        const nextCurveX = rawCurveX(segWorldDist + SEGMENT_LEN * 0.5) - baseAnchor;
+        const yaw = Math.atan2(prevCurveX - nextCurveX, SEGMENT_LEN);
 
         dummy.position.set(curveX, 0, localZ);
         dummy.rotation.set(0, yaw, 0);

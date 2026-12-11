@@ -109,10 +109,10 @@ class DailyChallengeState {
 
   String get rankTitle {
     final score = correctCount;
-    if (score >= 25) return 'Allâme';
-    if (score >= 20) return 'Mütefekkir';
-    if (score >= 14) return 'Kâtip';
-    return 'Mübtedî';
+    if (score >= 25) return 'Efsane';
+    if (score >= 20) return 'Şampiyon';
+    if (score >= 14) return 'Usta';
+    return 'Kâşif';
   }
 
   DailyChallengeState copyWith({

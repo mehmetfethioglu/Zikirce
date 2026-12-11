@@ -10,6 +10,7 @@ interface __BaseEnv_Env {
 	APP_STORE_URL: "";
 	APPLE_CLIENT_IDS: "com.akarworks.cuhela";
 	GOOGLE_CLIENT_IDS: "896895765486-aq5hn2hcocc8k80i7pacpa3svihthfa1.apps.googleusercontent.com,896895765486-2nni4tg6jaoqk2p4fmamnni5hi4tld2f.apps.googleusercontent.com";
+	FCM_SERVICE_ACCOUNT_JSON?: string;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

@@ -199,7 +199,7 @@ class _StatsScreenState extends ConsumerState<StatsScreen> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'Sıralama & Divan Ligi',
+                      'Sıralama & Haftalık Lig',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w900,

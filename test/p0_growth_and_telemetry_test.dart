@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lugat/core/config/cloud_config.dart';
 import 'package:lugat/core/providers/core_providers.dart';
+import 'package:lugat/core/services/push_notification_service.dart';
 import 'package:lugat/core/services/reminder_notification_service.dart';
 import 'package:lugat/core/services/review_prompt_service.dart';
 import 'package:lugat/core/services/sound_service.dart';
@@ -130,6 +131,21 @@ class _SpyReminderService implements ReminderNotificationService {
 
   @override
   Future<void> cancelAll() async {}
+}
+
+class _SpyPushService implements PushNotificationService {
+  final List<bool> prefCalls = [];
+
+  @override
+  Future<void> initAndSync({required bool rankAlertsEnabled}) async {}
+
+  @override
+  Future<void> syncRankAlertsPreference(bool enabled) async {
+    prefCalls.add(enabled);
+  }
+
+  @override
+  void dispose() {}
 }
 
 void main() {
@@ -295,5 +311,34 @@ void main() {
 
     await notifier.setDailyReminder(enabled: false);
     expect(reminderSpy.calls.last, (false, 9));
+  });
+
+  test('ProgressController.setRankAlertsEnabled persists toggle and syncs PushNotificationService',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final pushSpy = _SpyPushService();
+
+    final container = ProviderContainer(
+      overrides: [
+        sharedPreferencesProvider.overrideWithValue(prefs),
+        levelRepositoryProvider.overrideWithValue(_TestLevelRepo()),
+        dictionaryRepositoryProvider.overrideWithValue(_TestDictRepo()),
+        soundServiceProvider.overrideWithValue(const NoopSoundService()),
+        pushNotificationServiceProvider.overrideWithValue(pushSpy),
+      ],
+    );
+    addTearDown(container.dispose);
+    final notifier = container.read(progressControllerProvider.notifier);
+    await notifier.init();
+    expect(container.read(progressControllerProvider).progress.rankAlertsEnabled, isTrue);
+
+    await notifier.setRankAlertsEnabled(false);
+    expect(container.read(progressControllerProvider).progress.rankAlertsEnabled, isFalse);
+    expect(pushSpy.prefCalls, [false]);
+
+    await notifier.setRankAlertsEnabled(true);
+    expect(container.read(progressControllerProvider).progress.rankAlertsEnabled, isTrue);
+    expect(pushSpy.prefCalls, [false, true]);
   });
 }

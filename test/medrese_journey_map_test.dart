@@ -270,7 +270,7 @@ void main() {
 
       await tester.tap(find.byTooltip('Sıralama'));
       await tester.pumpAndSettle();
-      expect(find.text('Sıralama & Divan Ligi'), findsOneWidget);
+      expect(find.text('Sıralama & Haftalık Lig'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
       await tester.tap(find.byIcon(Icons.close_rounded).last);

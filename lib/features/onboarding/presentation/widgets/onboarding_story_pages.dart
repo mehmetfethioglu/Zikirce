@@ -274,9 +274,9 @@ List<Widget> buildOnboardingStorySlides(AppPalette palette) {
     ),
     OnboardingStorySlide(
       eyebrow: 'GÜNLÜK MEYDAN OKUMA',
-      title: '27 Soru & Divan Ligi',
+      title: '27 Soru & Haftalık Lig',
       body:
-          'Her gün Balıklıgöl’de 27 harflik lügat turunu tamamla, serini koru ve 5 kademeli Divan Ligi’nde adını üst sıralara taşı.',
+          'Her gün 27 harflik lügat turunu tamamla, serini koru ve 5 kademeli Haftalık Lig’de adını üst sıralara taşı.',
       visual: GameTactileCard(
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 24),
         borderRadius: 24,
@@ -286,7 +286,7 @@ List<Widget> buildOnboardingStorySlides(AppPalette palette) {
           children: [
             for (final (idx, item) in [
               (Icons.water_rounded, '27 Soru', palette.accent),
-              (Icons.emoji_events_rounded, 'Divan Ligi', palette.arenaGold),
+              (Icons.emoji_events_rounded, 'Haftalık Lig', palette.arenaGold),
               (Icons.local_fire_department_rounded, 'Günlük Seri', palette.coral),
             ].indexed) ...[
               if (idx > 0) const SizedBox(width: 6),

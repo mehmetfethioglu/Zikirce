@@ -12,6 +12,11 @@ import { isoWeekRange } from '../week';
 import { resolveUniqueNickname } from './nickname';
 import { syncPlayerWeeklyCohort } from './league';
 import {
+  fetchWeeklyTop4,
+  notifyWeeklyTop3Overtakes,
+  type WeeklyTopEntry,
+} from './push';
+import {
   errorResponse,
   extractAuthHeaders,
   isDateKeyWithinWindow,
@@ -316,6 +321,13 @@ export async function handleSubmitDailyScore(
 
   const nickname = await resolveUniqueNickname(env.DB, body.nickname, auth.playerId);
   const nowMs = Date.now();
+  const weekMeta = isoWeekRange(dateKey);
+  let prevWeeklyTop: WeeklyTopEntry[] = [];
+  try {
+    prevWeeklyTop = await fetchWeeklyTop4(env.DB, weekMeta.startKey, weekMeta.endKey);
+  } catch {
+    prevWeeklyTop = [];
+  }
 
   await env.DB.prepare(
     `INSERT INTO daily_leaderboard (date_key, player_id, nickname, score, elapsed_ms, updated_at)
@@ -342,6 +354,31 @@ export async function handleSubmitDailyScore(
     await syncPlayerWeeklyCohort(env, { dateKey, playerId: auth.playerId, nickname });
   } catch {
     // Keep score submission resilient if cohort sync hits an edge case.
+  }
+
+  if (prevWeeklyTop.length > 0) {
+    const overtakeTask = (async () => {
+      try {
+        const nextWeeklyTop = await fetchWeeklyTop4(env.DB, weekMeta.startKey, weekMeta.endKey);
+        const submitterEntry = nextWeeklyTop.find((r) => r.player_id === auth.playerId);
+        if (!submitterEntry) return;
+        await notifyWeeklyTop3Overtakes(env, {
+          prevTop: prevWeeklyTop,
+          nextTop: nextWeeklyTop,
+          submitterPlayerId: auth.playerId,
+          submitterNickname: nickname,
+          submitterWeeklyScore: submitterEntry.score,
+          nowMs,
+        });
+      } catch {
+        // Never block score submission if push delivery encounters an error.
+      }
+    })();
+    if (ctx) {
+      ctx.waitUntil(overtakeTask);
+    } else {
+      await overtakeTask;
+    }
   }
 
   invalidateCacheByPrefix('lb:');

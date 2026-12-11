@@ -9,7 +9,7 @@ import { isoWeekRange, previousIsoWeekKey } from '../week';
 
 export { isoWeekRange } from '../week';
 
-const TIER_NAMES = ['Çırak Ligi', 'Kâtip Ligi', 'Müderris Ligi', 'Divan Ligi', 'Allâme Ligi'] as const;
+const TIER_NAMES = ['Acemi Ligi', 'Kâşif Ligi', 'Usta Ligi', 'Şampiyon Ligi', 'Efsane Ligi'] as const;
 const MAX_COHORT_SIZE = 20;
 const SETTLEMENT_SCAN_LIMIT = 50;
 

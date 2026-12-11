@@ -118,6 +118,7 @@ abstract final class PlayerProgressCodec {
       dailyReminderEnabled: (json['dailyReminderEnabled'] as bool?) ?? true,
       dailyReminderHour:
           ((json['dailyReminderHour'] as int?) ?? 20).clamp(0, 23),
+      rankAlertsEnabled: (json['rankAlertsEnabled'] as bool?) ?? true,
       sessionStars: Map<String, int>.unmodifiable(parsedSessionStars),
       lastClaimedLeagueWeekKey: json['lastClaimedLeagueWeekKey'] as String?,
       lastSeenReleaseVersion:
@@ -178,6 +179,7 @@ abstract final class PlayerProgressCodec {
       'selectedCompanionAccessoryId': p.selectedCompanionAccessoryId,
       'dailyReminderEnabled': p.dailyReminderEnabled,
       'dailyReminderHour': p.dailyReminderHour,
+      'rankAlertsEnabled': p.rankAlertsEnabled,
       'sessionStars': p.sessionStars,
       'lastClaimedLeagueWeekKey': p.lastClaimedLeagueWeekKey,
       'lastSeenReleaseVersion': p.lastSeenReleaseVersion,

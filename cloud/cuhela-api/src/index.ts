@@ -34,6 +34,10 @@ import {
 } from './handlers/leaderboard';
 import { handleGetWeeklyLeague } from './handlers/league';
 import { handleClaimNickname } from './handlers/nickname';
+import {
+  handleRegisterPushToken,
+  handleUpdatePushPreferences,
+} from './handlers/push';
 import { handleGetSync, handlePutSync } from './handlers/sync';
 import { handleTelemetryBatch } from './handlers/telemetry';
 import { CORS_HEADERS, errorResponse, jsonResponse, logError } from './utils';
@@ -137,6 +141,14 @@ export default {
 
       if (path === '/v1/league/weekly' && request.method === 'GET') {
         return await handleGetWeeklyLeague(request, env);
+      }
+
+      if (path === '/v1/push/register' && request.method === 'POST') {
+        return await handleRegisterPushToken(request, env);
+      }
+
+      if (path === '/v1/push/preferences' && request.method === 'PUT') {
+        return await handleUpdatePushPreferences(request, env);
       }
 
       if (path === '/v1/groups/create' && request.method === 'POST') {

@@ -32,6 +32,7 @@ import '../../features/release_notes/domain/release_notes_catalog.dart';
 import '../services/deep_link_service.dart';
 import '../services/offline_audio_pack_service.dart';
 import '../services/profile_avatar_service.dart';
+import '../services/push_notification_service.dart';
 import '../services/quote_share_service.dart';
 import '../services/reminder_notification_service.dart';
 import '../services/review_prompt_service.dart';
@@ -196,6 +197,20 @@ final reminderNotificationServiceProvider =
     Provider<ReminderNotificationService>((ref) {
   if (_isFlutterTestEnv) return const NoopReminderNotificationService();
   return LocalReminderNotificationService();
+});
+
+final pushNotificationServiceProvider =
+    Provider<PushNotificationService>((ref) {
+  if (_isFlutterTestEnv) return const NoopPushNotificationService();
+  final cloudSync = ref.watch(cloudSyncServiceProvider);
+  if (!cloudSync.isEnabled) return const NoopPushNotificationService();
+  final service = FcmPushNotificationService(
+    httpClient: ref.watch(httpClientProvider),
+    cloudSyncService: cloudSync,
+    cloudConfig: CloudConfig.production,
+  );
+  ref.onDispose(service.dispose);
+  return service;
 });
 
 final reviewPromptServiceProvider = Provider<ReviewPromptService>((ref) {

@@ -429,6 +429,7 @@ export async function handleDeleteAccount(
     env.DB.prepare('DELETE FROM study_group_members WHERE player_id = ?').bind(auth.playerId),
     env.DB.prepare('DELETE FROM study_groups WHERE owner_player_id = ?').bind(auth.playerId),
     env.DB.prepare('DELETE FROM daily_leaderboard WHERE player_id = ?').bind(auth.playerId),
+    env.DB.prepare('DELETE FROM player_push_tokens WHERE player_id = ?').bind(auth.playerId),
     env.DB.prepare('DELETE FROM app_events WHERE player_id = ?').bind(auth.playerId),
     env.DB.prepare('DELETE FROM app_crashes WHERE player_id = ?').bind(auth.playerId),
     env.DB.prepare('DELETE FROM player_sync WHERE player_id = ?').bind(auth.playerId),

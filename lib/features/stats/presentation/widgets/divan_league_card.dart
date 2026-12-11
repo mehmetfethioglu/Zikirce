@@ -42,7 +42,7 @@ class DivanLeagueCard extends StatelessWidget {
         : (localWeeklyPoints ?? league.weeklyScore);
     final subtitlePrefix = (remoteLeague != null || localWeeklyPoints != null)
         ? 'Haftalık Puan'
-        : 'Divan Puanı';
+        : 'Lig Puanı';
     final remaining = LeaderboardEngine.formatRemaining(
       LeaderboardEngine.timeUntilWeekEnd(DateTime.now()),
     );
@@ -123,7 +123,7 @@ class DivanLeagueCard extends StatelessWidget {
             child: OutlinedButton.icon(
               onPressed: () => showStudyGroupSheet(context),
               icon: const Icon(Icons.menu_book_rounded, size: 17),
-              label: const Text('Özel Ders Halkası / Arkadaş Ligi'),
+              label: const Text('Arkadaş Grubu / Özel Lig'),
             ),
           ),
           const SizedBox(height: 8),
@@ -163,7 +163,7 @@ class DivanLeagueCard extends StatelessWidget {
   }) {
     if (remoteLeague == null) {
       return league.nextLeagueName == null
-          ? 'Zirvedesin! Allâme Divanı\'nın önde gelenlerindensin.'
+          ? 'Zirvedesin! Efsane Ligi\'nin önde gelenlerindensin.'
           : '${league.nextLeagueName} için ${league.pointsToPromote} puan kaldı'
               '${league.inPromotionZone ? " • Yükselme Hattı!" : ""}';
     }
@@ -178,7 +178,7 @@ class DivanLeagueCard extends StatelessWidget {
         '$rankLabel • Düşme hattından çıkmak için puan kazan!',
       LeagueCohortZone.safe => remoteLeague.promotionCount > 0
           ? '$rankLabel • İlk ${remoteLeague.promotionCount} ile üst lige yüksel!'
-          : '$rankLabel • Zirve Divanı\'nda yerini koruyorsun.',
+          : '$rankLabel • Efsane Ligi\'nde zirvedesin!',
     };
   }
 }
@@ -213,7 +213,7 @@ class _RealTierShieldStrip extends StatelessWidget {
   final int activeTier;
   final AppPalette palette;
 
-  static const _labels = ['Çırak', 'Kâtip', 'Müderris', 'Divan', 'Allâme'];
+  static const _labels = ['Acemi', 'Kâşif', 'Usta', 'Şampiyon', 'Efsane'];
 
   @override
   Widget build(BuildContext context) {
@@ -332,7 +332,7 @@ class _LeagueHeaderRow extends StatelessWidget {
             borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
-            '🛡️ $freezeCount Mühür',
+            '🛡️ $freezeCount Kalkan',
             style: TextStyle(
               fontSize: 11,
               fontWeight: FontWeight.w800,

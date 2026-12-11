@@ -206,7 +206,7 @@ void main() {
     const freshRemoteLeague = WeeklyLeagueSummary(
       weekKey: '2026-W50',
       tier: 2,
-      tierName: 'Müderris Ligi',
+      tierName: 'Usta Ligi',
       cohortId: 1,
       cohortSize: 0,
       maxCohortSize: 20,
@@ -229,12 +229,12 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Müderris Ligi'), findsOneWidget);
+    expect(find.text('Usta Ligi'), findsOneWidget);
     expect(find.textContaining('Haftalık Puan: 0'), findsOneWidget);
     expect(
       find.text('Bu hafta henüz puanın yok • Bir oturumla 20\'li gruba katıl!'),
       findsOneWidget,
     );
-    expect(find.textContaining('Divan Puanı:'), findsNothing);
+    expect(find.textContaining('Lig Puanı:'), findsNothing);
   });
 }

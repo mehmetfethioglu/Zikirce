@@ -50,10 +50,10 @@ abstract final class ProfileEvaluator {
     );
 
     const tiers = [
-      (0, 'Mübtedî', 5, 'Kâtip'),
-      (5, 'Kâtip', 20, 'Edip'),
-      (20, 'Edip', 50, 'Mütefekkir'),
-      (50, 'Mütefekkir', 100, 'Allâme'),
+      (0, 'Acemi', 5, 'Kâşif'),
+      (5, 'Kâşif', 20, 'Usta'),
+      (20, 'Usta', 50, 'Şampiyon'),
+      (50, 'Şampiyon', 100, 'Efsane'),
     ];
 
     for (final (minStar, title, nextStar, nextTitle) in tiers) {
@@ -72,7 +72,7 @@ abstract final class ProfileEvaluator {
 
     return PlayerRankSummary(
       levelNumber: levelNumber,
-      rankTitle: 'Allâme',
+      rankTitle: 'Efsane',
       nextRankTitle: null,
       progressRatio: 1.0,
       starsNeeded: 0,
@@ -122,7 +122,7 @@ abstract final class ProfileEvaluator {
       ),
       AchievementBadge(
         id: 'daily_20',
-        title: '27 Soru Mütefekkiri',
+        title: '27 Soru Ustası',
         subtitle: 'Günlük çarkta 20+ bil',
         icon: Icons.donut_large_rounded,
         unlocked: bestDaily >= 20,
@@ -130,7 +130,7 @@ abstract final class ProfileEvaluator {
       ),
       AchievementBadge(
         id: 'daily_27',
-        title: '27’de 27 Allâme',
+        title: '27’de 27 Efsane',
         subtitle: 'Tüm 27 harfi doğru bil',
         icon: Icons.workspace_premium_rounded,
         unlocked: bestDaily >= 27,

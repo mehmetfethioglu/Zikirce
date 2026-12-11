@@ -142,10 +142,10 @@ abstract final class RetentionEngine {
         (progress.sessionsCompleted * 15);
 
     const tiers = [
-      (0, 'Çırak Ligi', 120, 'Kâtip Ligi'),
-      (120, 'Kâtip Ligi', 320, 'Müderris Ligi'),
-      (320, 'Müderris Ligi', 650, 'Divan Ligi'),
-      (650, 'Divan Ligi', 1100, 'Allâme Ligi'),
+      (0, 'Acemi Ligi', 120, 'Kâşif Ligi'),
+      (120, 'Kâşif Ligi', 320, 'Usta Ligi'),
+      (320, 'Usta Ligi', 650, 'Şampiyon Ligi'),
+      (650, 'Şampiyon Ligi', 1100, 'Efsane Ligi'),
     ];
 
     for (var i = 0; i < tiers.length; i++) {
@@ -167,7 +167,7 @@ abstract final class RetentionEngine {
 
     return DivanLeagueSummary(
       tierIndex: 4,
-      leagueName: 'Allâme Ligi',
+      leagueName: 'Efsane Ligi',
       weeklyScore: weeklyScore,
       nextLeagueName: null,
       pointsToPromote: 0,

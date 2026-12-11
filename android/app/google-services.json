@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "263590330811",
+    "project_id": "cuhela",
+    "storage_bucket": "cuhela.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:263590330811:android:6051415c517bfb3256449e",
+        "android_client_info": {
+          "package_name": "com.akarworks.cuhela"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDgGmDO6BmunYERNcbOVxRRsu0m_QFeVXo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

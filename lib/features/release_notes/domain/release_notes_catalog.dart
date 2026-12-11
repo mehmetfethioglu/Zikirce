@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const String kCurrentAppVersion = '4.9.4';
-const int kCurrentBuildNumber = 24;
+const String kCurrentAppVersion = '4.9.5';
+const int kCurrentBuildNumber = 25;
 
 @immutable
 class ReleaseNoteHighlight {
@@ -37,6 +37,32 @@ class ReleaseNotesCatalog {
   static ReleaseNoteEntry get latest => entries.first;
 
   static const List<ReleaseNoteEntry> entries = [
+    ReleaseNoteEntry(
+      version: '4.9.5',
+      dateLabel: 'Aralık 2026',
+      headline:
+          'Gerçekçi 3B Koşu Animasyonları, Yeni Arena Ligleri & Anlık Sıralama Bildirimleri',
+      highlights: [
+        ReleaseNoteHighlight(
+          icon: Icons.directions_run_rounded,
+          title: 'Gerçekçi 3B Koşu & Yırtıcı Animasyonları',
+          detail:
+              'Halil’in boyu, zıplama yüksekliği ve koşu/kol salınımı yenilendi; kurt, aslan ve kaplan dörtnal animasyonları ile virajlı taş zemin dokusu pürüzsüzleştirildi.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.notifications_active_rounded,
+          title: 'Anlık İlk 3 Sıralama Bildirimleri',
+          detail:
+              'Haftalık İlk 3’te biri seni geçtiğinde Android ve iOS’ta anlık bildirim gelir; Ayarlar’dan tek dokunuşla açıp kapatabilirsin.',
+        ),
+        ReleaseNoteHighlight(
+          icon: Icons.emoji_events_rounded,
+          title: 'Yeni Arena Ligleri & Oyun Dili',
+          detail:
+              'Haftalık ligler Acemi, Kâşif, Usta, Şampiyon ve Efsane kademeleriyle yenilendi.',
+        ),
+      ],
+    ),
     ReleaseNoteEntry(
       version: '4.9.4',
       dateLabel: 'Aralık 2026',

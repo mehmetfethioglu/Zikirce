@@ -286,7 +286,7 @@ void main() {
     final summary = WeeklyLeagueSummary.fromJson({
       'weekKey': '2026-W49',
       'tier': 1,
-      'tierName': 'Kâtip Ligi',
+      'tierName': 'Kâşif Ligi',
       'cohortId': 3,
       'cohortSize': 12,
       'maxCohortSize': 20,
@@ -336,7 +336,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.textContaining('Kâtip Ligi • Grup #3'), findsOneWidget);
+    expect(find.textContaining('Kâşif Ligi • Grup #3'), findsOneWidget);
     expect(find.text('12 / 20 Oyuncu'), findsOneWidget);
     expect(find.text('▲ Yükselme Hattı (İlk 5)'), findsOneWidget);
     expect(find.text('▼ Düşme Hattı'), findsOneWidget);

@@ -151,11 +151,11 @@ export class RunnerAssetBank {
       }
     });
 
-    const halilGroup = normalizeModel(halilGltf.scene, 2.2, 'y', Math.PI);
-    halilGroup.add(createContactShadow(this.glowTex, 0.72));
+    const halilGroup = normalizeModel(halilGltf.scene, 1.74, 'y', Math.PI);
+    halilGroup.add(createContactShadow(this.glowTex, 0.58));
 
     const portraitLight = new THREE.PointLight(0xfff4e6, 1.35, 6.5, 1.25);
-    portraitLight.position.set(0.0, 1.78, -1.75);
+    portraitLight.position.set(0.0, 1.42, -1.55);
     halilGroup.add(portraitLight);
 
     const halilMixer = new THREE.AnimationMixer(halilGltf.scene);
@@ -204,11 +204,11 @@ export class RunnerAssetBank {
     this.coinProto = coinGroup;
 
     // Yaw verified so all 5 chasers face forward (-Z) chasing Halil's back.
-    this._registerPredator('wolf', wolfGltf, 1.08, 'y', Math.PI, ['Gallop', 'Attack']);
-    this._registerPredator('lion', lionGltf, 1.18, 'y', Math.PI, ['Gallop']);
-    this._registerPredator('tiger', tigerGltf, 1.12, 'y', Math.PI, ['Gallop']);
-    this._registerPredator('eagle', eagleGltf, 1.45, 'x', Math.PI, ['eagle_flyA']);
-    this._registerPredator('dragon', dragonGltf, 1.62, 'x', Math.PI, ['DragonArmature|Dragon_Flying', 'DragonArmature|Dragon_Attack']);
+    this._registerPredator('wolf', wolfGltf, 0.94, 'y', Math.PI, ['Gallop', 'Attack']);
+    this._registerPredator('lion', lionGltf, 1.02, 'y', Math.PI, ['Gallop']);
+    this._registerPredator('tiger', tigerGltf, 0.98, 'y', Math.PI, ['Gallop']);
+    this._registerPredator('eagle', eagleGltf, 1.32, 'x', Math.PI, ['eagle_flyA']);
+    this._registerPredator('dragon', dragonGltf, 1.48, 'x', Math.PI, ['DragonArmature|Dragon_Flying', 'DragonArmature|Dragon_Attack']);
   }
 
   async loadSecondaryPredators() {}
@@ -249,6 +249,8 @@ export class RunnerAssetBank {
     wrapped.add(createContactShadow(this.glowTex, kind === 'dragon' || kind === 'eagle' ? 0.72 : 0.9));
 
     let mixer = null;
+    let action = null;
+    let clipDuration = 0.8;
     if (entry.animations.length > 0) {
       mixer = new THREE.AnimationMixer(clonedRoot);
       let chosen = null;
@@ -258,10 +260,12 @@ export class RunnerAssetBank {
       }
       chosen = chosen || entry.animations[0];
       if (chosen) {
-        mixer.clipAction(chosen).play();
+        action = mixer.clipAction(chosen);
+        action.play();
+        clipDuration = chosen.duration || 0.8;
       }
     }
-    return { group: wrapped, mixer, kind };
+    return { group: wrapped, mixer, action, clipDuration, kind };
   }
 
   spawnCoinMesh() {

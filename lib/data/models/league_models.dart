@@ -84,7 +84,7 @@ class WeeklyLeagueSummary {
     return WeeklyLeagueSummary(
       weekKey: (json['weekKey'] as String?) ?? '',
       tier: (json['tier'] as num?)?.toInt() ?? 0,
-      tierName: (json['tierName'] as String?) ?? 'Çırak Ligi',
+      tierName: (json['tierName'] as String?) ?? 'Acemi Ligi',
       cohortId: (json['cohortId'] as num?)?.toInt() ?? 1,
       cohortSize: (json['cohortSize'] as num?)?.toInt() ?? 0,
       maxCohortSize: (json['maxCohortSize'] as num?)?.toInt() ?? 20,
