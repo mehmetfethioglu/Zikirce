@@ -5,11 +5,14 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqlite3/sqlite3.dart';
 
 import '../../features/pdks/data/workplace_seed_data.dart';
-import '../../features/pdks/domain/accounting_models.dart';
 import '../../features/pdks/domain/pdks_models.dart';
 import '../security/hasibu_security_service.dart';
 import '../security/license_guard_service.dart';
 import 'hasibu_accounting_dao.dart';
+import 'hasibu_app_users_audit_dao.dart';
+import 'hasibu_cloud_export_dao.dart';
+import 'hasibu_cloud_restore_dao.dart';
+import 'hasibu_hr_records_dao.dart';
 import 'hasibu_kiosk_face_dao.dart';
 import 'hasibu_pdks_schedule_dao.dart';
 import 'hasibu_terminals_dao.dart';
@@ -20,6 +23,53 @@ class HasibuDatabase {
   final Database _db;
   bool _isDisposed = false;
   Database get rawDb => _db;
+
+  late final HasibuHrRecordsDao _hrRecordsDao = HasibuHrRecordsDao(_db);
+  late final HasibuAppUsersAuditDao _appUsersAuditDao =
+      HasibuAppUsersAuditDao(_db);
+  late final HasibuCloudExportDao _cloudExportDao = HasibuCloudExportDao(
+    _db,
+    mapAttendanceLogRow: _mapAttendanceLogRow,
+    mapLeaveRecordRow: _hrRecordsDao.mapLeaveRecordRow,
+    getCompanySettings: getCompanySettings,
+    getBranches: getBranches,
+    getShifts: getShifts,
+    getDepartments: getDepartments,
+    getEmployees: getEmployees,
+    getAppUsers: getAppUsers,
+    getPublicHolidays: getPublicHolidays,
+    getShiftAssignments: getShiftAssignments,
+    getAllPersonnelDocuments: getAllPersonnelDocuments,
+    getAllHrRequests: getAllHrRequests,
+    getAuditLogs: getAuditLogs,
+    getAccountingAccounts: getAccountingAccounts,
+    getAccountingTransactions: getAccountingTransactions,
+    getContainerMovements: getContainerMovements,
+    getStockBurnItems: getStockBurnItems,
+    getChecksAndNotes: getChecksAndNotes,
+  );
+  late final HasibuCloudRestoreDao _cloudRestoreDao = HasibuCloudRestoreDao(
+    _db,
+    getCompanySettings: getCompanySettings,
+    saveCompanySettings: saveCompanySettings,
+    upsertBranch: upsertBranch,
+    upsertShift: upsertShift,
+    upsertDepartment: upsertDepartment,
+    upsertEmployee: upsertEmployee,
+    upsertAppUser: upsertAppUser,
+    upsertAttendanceLog: upsertAttendanceLog,
+    upsertLeaveRecord: upsertLeaveRecord,
+    upsertPublicHoliday: upsertPublicHoliday,
+    upsertShiftAssignment: upsertShiftAssignment,
+    upsertPersonnelDocument: upsertPersonnelDocument,
+    upsertHrRequest: upsertHrRequest,
+    upsertAccountingAccount: upsertAccountingAccount,
+    upsertAccountingTransaction: upsertAccountingTransaction,
+    upsertContainerMovement: upsertContainerMovement,
+    upsertStockBurnItem: upsertStockBurnItem,
+    upsertCheckOrNote: upsertCheckOrNote,
+    appendAuditLog: appendAuditLog,
+  );
 
   HasibuDatabase._(this._db, {String? encryptionKeyHex}) {
     // [DB-02] & [DB-03] SQLCipher AES-256 PRAGMA key bağlantısı
@@ -735,7 +785,7 @@ class HasibuDatabase {
       autoCloudBackupEnabled:
           ((r['auto_cloud_backup_enabled'] as int?) ?? 1) == 1,
       autoCloudBackupMinutes:
-          ((r['auto_cloud_backup_minutes'] as int?) ?? 30).clamp(5, 1440),
+          ((r['auto_cloud_backup_minutes'] as int?) ?? 30).clamp(1, 1440),
       autoCloudBackupOnChange:
           ((r['auto_cloud_backup_on_change'] as int?) ?? 1) == 1,
       cloudProfileId: rawProfileId.isEmpty ? 'default' : rawProfileId,
@@ -809,7 +859,7 @@ class HasibuDatabase {
       effectiveVerifiedTs,
       effectiveHw,
       settings.autoCloudBackupEnabled ? 1 : 0,
-      settings.autoCloudBackupMinutes.clamp(5, 1440),
+      settings.autoCloudBackupMinutes.clamp(1, 1440),
       settings.autoCloudBackupOnChange ? 1 : 0,
       cleanProfileId,
       cleanProfileLabel,
@@ -1793,219 +1843,47 @@ class HasibuDatabase {
     }
   }
 
-  LeaveRecord _mapLeaveRecordRow(Map<String, Object?> r) => LeaveRecord(
-        id: r['id'] as String,
-        employeeId: r['employee_id'] as int,
-        date: r['date_key'] as String,
-        leaveType: LeaveType.fromCode(r['leave_code'] as int),
-        note: r['note'] as String,
-        isHalfDay: (r['is_half_day'] as int? ?? 0) == 1,
-        durationHours: (r['duration_hours'] as num?)?.toDouble(),
-        startTime: r['start_time'] as String?,
-        endTime: r['end_time'] as String?,
-      );
-
-  List<LeaveRecord> getLeaveRecordsForDate(String dateKey) {
-    final stmt = _db.prepare('''
-      SELECT * FROM leave_records WHERE date_key = ?
-    ''');
-    try {
-      final rows = stmt.select([dateKey]);
-      return rows.map(_mapLeaveRecordRow).toList(growable: false);
-    } finally {
-      stmt.dispose();
-    }
-  }
+  List<LeaveRecord> getLeaveRecordsForDate(String dateKey) =>
+      _hrRecordsDao.getLeaveRecordsForDate(dateKey);
 
   List<LeaveRecord> getLeaveRecordsInDateRange(
     String startDateKey,
     String endDateKey,
-  ) {
-    final stmt = _db.prepare('''
-      SELECT * FROM leave_records
-      WHERE date_key >= ? AND date_key <= ?
-      ORDER BY date_key ASC
-    ''');
-    try {
-      final rows = stmt.select([startDateKey, endDateKey]);
-      return rows.map(_mapLeaveRecordRow).toList(growable: false);
-    } finally {
-      stmt.dispose();
-    }
-  }
+  ) =>
+      _hrRecordsDao.getLeaveRecordsInDateRange(startDateKey, endDateKey);
 
-  List<LeaveRecord> getAllLeaveRecords({int? limit}) {
-    final sql = limit != null && limit > 0
-        ? 'SELECT * FROM leave_records ORDER BY date_key DESC LIMIT $limit'
-        : 'SELECT * FROM leave_records ORDER BY date_key DESC';
-    final rows = _db.select(sql);
-    return rows.map(_mapLeaveRecordRow).toList(growable: false);
-  }
+  List<LeaveRecord> getAllLeaveRecords({int? limit}) =>
+      _hrRecordsDao.getAllLeaveRecords(limit: limit);
 
-  void upsertLeaveRecord(LeaveRecord record) {
-    final stmt = _db.prepare('''
-      INSERT OR REPLACE INTO leave_records
-      (id, employee_id, date_key, leave_code, note, is_half_day, duration_hours, start_time, end_time)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''');
-    stmt.execute([
-      record.id,
-      record.employeeId,
-      record.date,
-      record.leaveType.code,
-      record.note,
-      record.isHalfDay ? 1 : 0,
-      record.durationHours,
-      record.startTime?.trim().isEmpty == true ? null : record.startTime?.trim(),
-      record.endTime?.trim().isEmpty == true ? null : record.endTime?.trim(),
-    ]);
-    stmt.dispose();
-  }
+  void upsertLeaveRecord(LeaveRecord record) =>
+      _hrRecordsDao.upsertLeaveRecord(record);
 
-  void deleteLeaveRecord(String id) {
-    final stmt = _db.prepare('DELETE FROM leave_records WHERE id = ?');
-    stmt.execute([id]);
-    stmt.dispose();
-  }
+  void deleteLeaveRecord(String id) => _hrRecordsDao.deleteLeaveRecord(id);
 
-  List<LeaveRecord> getLeaveRecordsForEmployee(int employeeId, {int? limit}) {
-    final sql = limit != null && limit > 0
-        ? 'SELECT * FROM leave_records WHERE employee_id = ? ORDER BY date_key DESC LIMIT $limit'
-        : 'SELECT * FROM leave_records WHERE employee_id = ? ORDER BY date_key DESC';
-    final stmt = _db.prepare(sql);
-    try {
-      final rows = stmt.select([employeeId]);
-      return rows.map(_mapLeaveRecordRow).toList(growable: false);
-    } finally {
-      stmt.dispose();
-    }
-  }
+  List<LeaveRecord> getLeaveRecordsForEmployee(int employeeId, {int? limit}) =>
+      _hrRecordsDao.getLeaveRecordsForEmployee(employeeId, limit: limit);
 
-  PersonnelDocument _mapPersonnelDocumentRow(Map<String, Object?> r) =>
-      PersonnelDocument(
-        id: r['id'] as String,
-        employeeId: r['employee_id'] as int,
-        category: PersonnelDocumentCategory.fromName(r['category'] as String?),
-        title: r['title'] as String,
-        filePath: r['file_path'] as String,
-        uploadDate: r['upload_date'] as String,
-        notes: r['notes'] as String? ?? '',
-        expiryDate: Employee.normalizeDateKey(r['expiry_date'] as String?),
-      );
+  List<PersonnelDocument> getAllPersonnelDocuments() =>
+      _hrRecordsDao.getAllPersonnelDocuments();
 
-  List<PersonnelDocument> getAllPersonnelDocuments() {
-    final rows = _db.select(
-      'SELECT * FROM employee_documents ORDER BY upload_date DESC, id DESC',
-    );
-    return rows.map(_mapPersonnelDocumentRow).toList(growable: false);
-  }
+  List<PersonnelDocument> getDocumentsForEmployee(int employeeId) =>
+      _hrRecordsDao.getDocumentsForEmployee(employeeId);
 
-  List<PersonnelDocument> getDocumentsForEmployee(int employeeId) {
-    final stmt = _db.prepare('''
-      SELECT * FROM employee_documents
-      WHERE employee_id = ?
-      ORDER BY upload_date DESC, id DESC
-    ''');
-    try {
-      final rows = stmt.select([employeeId]);
-      return rows.map(_mapPersonnelDocumentRow).toList(growable: false);
-    } finally {
-      stmt.dispose();
-    }
-  }
+  void upsertPersonnelDocument(PersonnelDocument doc) =>
+      _hrRecordsDao.upsertPersonnelDocument(doc);
 
-  void upsertPersonnelDocument(PersonnelDocument doc) {
-    // [DB-05] Özlük evraklarını diske kaydederken AES ile şifrelenmiş .hasibu_doc formatında sakla
-    final encryptedDocPath =
-        HasibuSecurityService.normalizeAndEncryptDocumentOnDisk(doc.filePath);
-    final stmt = _db.prepare('''
-      INSERT OR REPLACE INTO employee_documents
-      (id, employee_id, category, title, file_path, upload_date, notes, expiry_date)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ''');
-    stmt.execute([
-      doc.id.trim(),
-      doc.employeeId,
-      doc.category.name,
-      doc.title.trim(),
-      encryptedDocPath,
-      doc.uploadDate.trim(),
-      doc.notes.trim(),
-      Employee.normalizeDateKey(doc.expiryDate),
-    ]);
-    stmt.dispose();
-  }
+  void deletePersonnelDocument(String id) =>
+      _hrRecordsDao.deletePersonnelDocument(id);
 
-  void deletePersonnelDocument(String id) {
-    final stmt = _db.prepare('DELETE FROM employee_documents WHERE id = ?');
-    stmt.execute([id]);
-    stmt.dispose();
-  }
+  List<HrRequest> getAllHrRequests() => _hrRecordsDao.getAllHrRequests();
 
-  List<HrRequest> getAllHrRequests() {
-    final rows = _db.select(
-      'SELECT * FROM hr_requests ORDER BY CASE WHEN status = \'pending\' THEN 0 ELSE 1 END, created_at DESC',
-    );
-    return rows
-        .map(
-          (r) => HrRequest(
-            id: r['id'] as String,
-            employeeId: r['employee_id'] as int,
-            employeeCardNo: r['employee_card_no'] as String,
-            employeeName: r['employee_name'] as String,
-            type: HrRequestType.fromName(r['request_type'] as String?),
-            status: HrRequestStatus.fromName(r['status'] as String?),
-            targetDate: r['target_date'] as String,
-            endDate: r['end_date'] as String?,
-            requestedTime: r['requested_time'] as String?,
-            isCheckInCorrection: (r['is_checkin_correction'] as int? ?? 0) == 1,
-            overtimeMinutes: r['overtime_minutes'] as int? ?? 0,
-            leaveType: LeaveType.fromCode(r['leave_code'] as int? ?? 5),
-            reason: r['reason'] as String? ?? '',
-            createdAt: r['created_at'] as String? ?? '',
-            reviewerNote: r['reviewer_note'] as String?,
-          ),
-        )
-        .toList(growable: false);
-  }
+  void upsertHrRequest(HrRequest req) => _hrRecordsDao.upsertHrRequest(req);
 
-  void upsertHrRequest(HrRequest req) {
-    final stmt = _db.prepare('''
-      INSERT OR REPLACE INTO hr_requests
-      (id, employee_id, employee_card_no, employee_name, request_type, status, target_date, end_date, requested_time, is_checkin_correction, overtime_minutes, leave_code, reason, created_at, reviewer_note)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''');
-    stmt.execute([
-      req.id.trim(),
-      req.employeeId,
-      req.employeeCardNo.trim().padLeft(5, '0'),
-      req.employeeName.trim().toUpperCase(),
-      req.type.name,
-      req.status.name,
-      req.targetDate.trim(),
-      req.endDate?.trim(),
-      req.requestedTime?.trim(),
-      req.isCheckInCorrection ? 1 : 0,
-      req.overtimeMinutes,
-      req.leaveType.code,
-      req.reason.trim(),
-      req.createdAt.trim(),
-      req.reviewerNote?.trim(),
-    ]);
-    stmt.dispose();
-  }
-
-  void deleteHrRequest(String id) {
-    final stmt = _db.prepare('DELETE FROM hr_requests WHERE id = ?');
-    stmt.execute([id]);
-    stmt.dispose();
-  }
+  void deleteHrRequest(String id) => _hrRecordsDao.deleteHrRequest(id);
 
   // ---------------------------------------------------------------------------
   // [AUD-01] & [AUD-02] Silinemez Denetim İzi (`audit_logs`) Yöntemleri
   // ---------------------------------------------------------------------------
-
-  static int _auditSeq = 0;
 
   AuditLogEntry appendAuditLog({
     required String actorEmployeeId,
@@ -2015,610 +1893,64 @@ class HasibuDatabase {
     required String newValue,
     DateTime? timestamp,
     String? customId,
-  }) {
-    final now = timestamp ?? DateTime.now();
-    _auditSeq++;
-    final id = customId ??
-        'AUD-${now.microsecondsSinceEpoch}-$_auditSeq-${targetRecordId.hashCode.abs() % 10000}';
-    final prevRows = _db.select(
-      'SELECT hash FROM audit_logs ORDER BY timestamp_iso DESC, rowid DESC LIMIT 1',
-    );
-    final prevHash = prevRows.isNotEmpty
-        ? ((prevRows.first['hash'] as String?) ?? 'GENESIS')
-        : 'GENESIS';
-    final hash = HasibuSecurityService.computeAuditLogHash(
-      id: id,
-      actorEmployeeId: actorEmployeeId.trim(),
-      actionType: actionType.trim(),
-      targetRecordId: targetRecordId.trim(),
-      oldValue: oldValue,
-      newValue: newValue,
-      timestamp: now,
-      previousHash: prevHash,
-    );
+  }) =>
+      _appUsersAuditDao.appendAuditLog(
+        actorEmployeeId: actorEmployeeId,
+        actionType: actionType,
+        targetRecordId: targetRecordId,
+        oldValue: oldValue,
+        newValue: newValue,
+        timestamp: timestamp,
+        customId: customId,
+      );
 
-    final stmt = _db.prepare('''
-      INSERT INTO audit_logs
-      (id, actor_employee_id, action_type, target_record_id, old_value, new_value, timestamp_iso, hash)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ''');
-    stmt.execute([
-      id,
-      actorEmployeeId.trim(),
-      actionType.trim(),
-      targetRecordId.trim(),
-      oldValue,
-      newValue,
-      now.toIso8601String(),
-      hash,
-    ]);
-    stmt.dispose();
-
-    return AuditLogEntry(
-      id: id,
-      actorEmployeeId: actorEmployeeId.trim(),
-      actionType: actionType.trim(),
-      targetRecordId: targetRecordId.trim(),
-      oldValue: oldValue,
-      newValue: newValue,
-      timestamp: now,
-      hash: hash,
-    );
-  }
-
-  List<AuditLogEntry> getAuditLogs({int limit = 200}) {
-    final stmt = _db.prepare('''
-      SELECT * FROM audit_logs
-      ORDER BY timestamp_iso DESC, rowid DESC
-      LIMIT ?
-    ''');
-    final rows = stmt.select([limit]);
-    final list = rows
-        .map(
-          (r) => AuditLogEntry(
-            id: r['id'] as String,
-            actorEmployeeId: r['actor_employee_id'] as String,
-            actionType: r['action_type'] as String,
-            targetRecordId: r['target_record_id'] as String,
-            oldValue: r['old_value'] as String? ?? '',
-            newValue: r['new_value'] as String? ?? '',
-            timestamp:
-                DateTime.tryParse(r['timestamp_iso'] as String? ?? '') ??
-                    DateTime.now(),
-            hash: r['hash'] as String? ?? '',
-          ),
-        )
-        .toList(growable: false);
-    stmt.dispose();
-    return list;
-  }
+  List<AuditLogEntry> getAuditLogs({int limit = 200}) =>
+      _appUsersAuditDao.getAuditLogs(limit: limit);
 
   // ---------------------------------------------------------------------------
   // Çoklu Yetkili Kullanıcı (`app_users`) CRUD İşlemleri
   // ---------------------------------------------------------------------------
 
-  AppUserAccount _mapAppUserRow(Row r) {
-    final role = AppUserRole.fromName(r['role'] as String?);
-    final rawModules = r['allowed_modules'] as String?;
-    final legacyBranchId = (r['allowed_branch_id'] as num?)?.toInt();
-    final branchIds = AppUserAccount.parseBranchIdsCsv(
-      r['allowed_branch_ids'] as String?,
-      legacyBranchId: legacyBranchId,
-    );
-    return AppUserAccount(
-      id: r['id'] as String,
-      username: (r['username'] as String? ?? '').trim().toLowerCase(),
-      displayName: r['display_name'] as String? ?? '',
-      passwordHash: r['password_hash'] as String? ?? '',
-      role: role,
-      allowedModules: rawModules == null || rawModules.trim().isEmpty
-          ? role.defaultModules
-          : HasibuModule.parseCsv(rawModules),
-      allowedBranchId: branchIds.isNotEmpty ? branchIds.first : null,
-      allowedBranchIds: branchIds,
-      linkedGmail: r['linked_gmail'] as String?,
-      isActive: ((r['is_active'] as int?) ?? 1) == 1,
-      themeMode: HasibuThemeMode.fromName(r['theme_mode'] as String?),
-      createdAtIso: r['created_at'] as String? ?? '',
-    );
-  }
+  List<AppUserAccount> getAppUsers() => _appUsersAuditDao.getAppUsers();
 
-  List<AppUserAccount> getAppUsers() {
-    final rows = _db.select(
-      'SELECT * FROM app_users ORDER BY LOWER(display_name) ASC, LOWER(username) ASC',
-    );
-    return rows.map(_mapAppUserRow).toList(growable: false);
-  }
+  AppUserAccount? findAppUserByUsername(String username) =>
+      _appUsersAuditDao.findAppUserByUsername(username);
 
-  AppUserAccount? findAppUserByUsername(String username) {
-    final clean = username.trim().toLowerCase();
-    if (clean.isEmpty) return null;
-    final stmt = _db.prepare(
-      'SELECT * FROM app_users WHERE LOWER(username) = LOWER(?) LIMIT 1',
-    );
-    final rows = stmt.select([clean]);
-    final user = rows.isEmpty ? null : _mapAppUserRow(rows.first);
-    stmt.dispose();
-    return user;
-  }
+  void upsertAppUser(AppUserAccount user) =>
+      _appUsersAuditDao.upsertAppUser(user);
 
-  void upsertAppUser(AppUserAccount user) {
-    final cleanUsername = user.username.trim().toLowerCase();
-    final rawPass = user.passwordHash.trim().isEmpty
-        ? '1234'
-        : user.passwordHash.trim();
-    final hashedPwd = HasibuSecurityService.hashPassword(rawPass);
-    final cleanDisplay = user.displayName.trim().isEmpty
-        ? cleanUsername
-        : user.displayName.trim();
-    final cleanModules = user.allowedModules.isEmpty
-        ? user.role.defaultModules
-        : user.allowedModules;
-    final branchIds = user.effectiveAllowedBranchIds;
+  void deleteAppUser(String userId) => _appUsersAuditDao.deleteAppUser(userId);
 
-    final stmt = _db.prepare('''
-      INSERT OR REPLACE INTO app_users
-      (id, username, display_name, password_hash, role, allowed_modules, allowed_branch_id, allowed_branch_ids, linked_gmail, is_active, theme_mode, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ''');
-    stmt.execute([
-      user.id.trim(),
-      cleanUsername,
-      cleanDisplay,
-      hashedPwd,
-      user.role.name,
-      HasibuModule.toCsv(cleanModules),
-      branchIds.isNotEmpty ? branchIds.first : null,
-      AppUserAccount.toBranchIdsCsv(branchIds),
-      user.linkedGmail?.trim().isEmpty == true ? null : user.linkedGmail?.trim(),
-      user.isActive ? 1 : 0,
-      user.themeMode.name,
-      user.createdAtIso.trim().isEmpty
-          ? DateTime.now().toIso8601String()
-          : user.createdAtIso.trim(),
-    ]);
-    stmt.dispose();
-  }
-
-  void deleteAppUser(String userId) {
-    final stmt = _db.prepare('DELETE FROM app_users WHERE id = ?');
-    stmt.execute([userId.trim()]);
-    stmt.dispose();
-  }
-
-  void updateAppUserThemeMode(String userId, HasibuThemeMode mode) {
-    final stmt = _db.prepare('UPDATE app_users SET theme_mode = ? WHERE id = ?');
-    stmt.execute([mode.name, userId.trim()]);
-    stmt.dispose();
-  }
+  void updateAppUserThemeMode(String userId, HasibuThemeMode mode) =>
+      _appUsersAuditDao.updateAppUserThemeMode(userId, mode);
 
   /// [SYNC-02] Personel Portalı (`hasibu_portal_queue.enc`) için yalnızca ilgili personelin
   /// kendi `hr_requests` kayıtlarını ve maskelenmiş vardiya bilgisini içeren kısıtlı paket.
   Map<String, dynamic> exportPortalQueueSnapshot({
     required String deviceName,
     String? employeeCardNo,
-  }) {
-    final normalizedCard = employeeCardNo?.trim().padLeft(5, '0');
-    final allRequests = getAllHrRequests();
-    final filteredRequests = (normalizedCard == null || normalizedCard.isEmpty)
-        ? allRequests
-        : allRequests
-            .where((r) => r.employeeCardNo == normalizedCard)
-            .toList(growable: false);
-
-    final shiftsById = <int, ShiftPlan>{
-      for (final s in getShifts()) s.id: s,
-    };
-    final employees = getEmployees();
-    final targetEmployees = (normalizedCard == null || normalizedCard.isEmpty)
-        ? employees
-        : employees
-            .where((e) => e.cardNo == normalizedCard)
-            .toList(growable: false);
-
-    final maskedShifts = targetEmployees.map((e) {
-      final shift = shiftsById[e.shiftId];
-      final parts = e.fullName.split(' ');
-      final maskedName = parts
-          .map((p) => p.isEmpty ? '' : '${p[0]}***')
-          .join(' ');
-      return <String, dynamic>{
-        'employeeCardNo': e.cardNo,
-        'maskedName': maskedName,
-        'branchId': e.branchId,
-        'shiftId': e.shiftId,
-        'hireDate': e.hireDate,
-        'exitDate': e.normalizedExitDate,
-        'shiftWindow': shift != null
-            ? '${shift.startTime} - ${shift.endTime}'
-            : '08:00 - 18:00',
-      };
-    }).toList(growable: false);
-
-    return <String, dynamic>{
-      'schemaVersion': 4,
-      'vaultRole': 'portal_queue',
-      'exportedAt': DateTime.now().toIso8601String(),
-      'deviceName': deviceName,
-      'employeeCardNo': normalizedCard ?? '*',
-      'hrRequests':
-          filteredRequests.map((e) => e.toJson()).toList(growable: false),
-      'maskedShifts': maskedShifts,
-    };
-  }
+  }) =>
+      _cloudExportDao.exportPortalQueueSnapshot(
+        deviceName: deviceName,
+        employeeCardNo: employeeCardNo,
+      );
 
   /// Zikirce_ Bulut Senkronizasyon standardında tüm yerel durumu JSON paketi olarak dışa aktarır
   /// (`hasibu_master_vault.enc` / `hasibu_sync.enc`).
-  Map<String, dynamic> exportCloudSnapshot({required String deviceName}) {
-    final allLogsRows = _db.select(
-      'SELECT * FROM attendance_logs ORDER BY timestamp_iso DESC LIMIT 5000',
-    );
-    final allLeavesRows = _db.select('SELECT * FROM leave_records');
-
-    final logs = allLogsRows
-        .map((r) => _mapAttendanceLogRow(r).toJson())
-        .toList(growable: false);
-
-    final leaves = allLeavesRows
-        .map((r) => _mapLeaveRecordRow(r).toJson())
-        .toList(growable: false);
-
-    final companySettings = getCompanySettings();
-    return <String, dynamic>{
-      'schemaVersion': 6,
-      'vaultRole': 'master_vault',
-      'exportedAt': DateTime.now().toIso8601String(),
-      'deviceName': deviceName,
-      'cloudProfileId': companySettings.cloudProfileId,
-      'cloudProfileLabel': companySettings.cloudProfileLabel,
-      'companySettings': companySettings.toJson(),
-      'branches': getBranches().map((e) => e.toJson()).toList(growable: false),
-      'shifts': getShifts().map((e) => e.toJson()).toList(growable: false),
-      'departments':
-          getDepartments().map((e) => e.toJson()).toList(growable: false),
-      'employees':
-          getEmployees().map((e) => e.toJson()).toList(growable: false),
-      'appUsers': getAppUsers().map((e) => e.toJson()).toList(growable: false),
-      'attendanceLogs': logs,
-      'leaveRecords': leaves,
-      'publicHolidays':
-          getPublicHolidays().map((e) => e.toJson()).toList(growable: false),
-      'shiftAssignments':
-          getShiftAssignments().map((e) => e.toJson()).toList(growable: false),
-      'personnelDocuments': getAllPersonnelDocuments()
-          .map((e) => e.toJson())
-          .toList(growable: false),
-      'hrRequests':
-          getAllHrRequests().map((e) => e.toJson()).toList(growable: false),
-      'auditLogs':
-          getAuditLogs(limit: 500).map((e) => e.toJson()).toList(growable: false),
-      'accountingAccounts': getAccountingAccounts()
-          .map((e) => e.toJson())
-          .toList(growable: false),
-      'accountingTransactions': getAccountingTransactions()
-          .map((e) => e.toJson())
-          .toList(growable: false),
-      'containerMovements': getContainerMovements()
-          .map((e) => e.toJson())
-          .toList(growable: false),
-      'stockBurnItems':
-          getStockBurnItems().map((e) => e.toJson()).toList(growable: false),
-      'checksAndNotes':
-          getChecksAndNotes().map((e) => e.toJson()).toList(growable: false),
-    };
-  }
+  Map<String, dynamic> exportCloudSnapshot({required String deviceName}) =>
+      _cloudExportDao.exportCloudSnapshot(deviceName: deviceName);
 
   /// Google Drive'dan gelen bulut yedeğini yerel veritabanı ile birleştirir (`merge`)
   /// veya eksiksiz Yönetici yedeği ile birebir geri yükler (`replace`).
   CloudRestoreSummary restoreCloudSnapshot(
     Map<String, dynamic> snapshot, {
     CloudRestoreMode mode = CloudRestoreMode.merge,
-  }) {
-    if (mode == CloudRestoreMode.replace &&
-        (snapshot['vaultRole'] == 'portal_queue' ||
-            (!snapshot.containsKey('companySettings') &&
-                !snapshot.containsKey('branches') &&
-                !snapshot.containsKey('employees')))) {
-      throw StateError(
-        'Tam geri yükleme yalnızca eksiksiz Yönetici (master_vault) bulut yedeği ile yapılabilir.',
-      );
-    }
-
-    int branchesCount = 0;
-    int shiftsCount = 0;
-    int departmentsCount = 0;
-    int employeesCount = 0;
-    int appUsersCount = 0;
-    int attendanceLogsCount = 0;
-    int leaveRecordsCount = 0;
-    int documentsCount = 0;
-    int hrRequestsCount = 0;
-    int accountingCount = 0;
-
-    final sourceDeviceName =
-        (snapshot['deviceName'] as String? ?? 'Bulut Yedeği').trim();
-    final exportedAtIso = snapshot['exportedAt'] as String?;
-    String resolvedProfileId =
-        (snapshot['cloudProfileId'] as String? ?? '').trim();
-
-    _db.execute('BEGIN TRANSACTION;');
-    try {
-      if (mode == CloudRestoreMode.replace) {
-        // [AUD-01] Güvenlik: audit_logs tablosuna ASLA DELETE çalıştırılmaz (trigger korumalı).
-        for (final table in const <String>[
-          'attendance_logs',
-          'leave_records',
-          'public_holidays',
-          'employee_shift_assignments',
-          'employee_documents',
-          'hr_requests',
-          'employees',
-          'departments',
-          'shifts',
-          'branches',
-          'app_users',
-          'accounting_accounts',
-          'accounting_transactions',
-          'container_movements',
-          'stock_burn_items',
-          'checks_and_notes',
-        ]) {
-          _db.execute('DELETE FROM $table;');
-        }
-      }
-
-      final rawCompany = snapshot['companySettings'];
-      if (rawCompany is Map) {
-        final incoming = CompanySettings.fromJson(
-          Map<String, dynamic>.from(rawCompany),
-        );
-        final existing = getCompanySettings();
-        final incomingFolder = incoming.syncFolderPath.trim();
-        final isIncomingWindowsPath =
-            RegExp(r'^[a-zA-Z]:[\\/]').hasMatch(incomingFolder) ||
-                incomingFolder.startsWith(r'\\');
-        final preserveFolder = incomingFolder.isEmpty ||
-            (!Platform.isWindows && isIncomingWindowsPath);
-        final effectiveProfileId = incoming.cloudProfileId.trim().isEmpty
-            ? existing.cloudProfileId
-            : incoming.cloudProfileId.trim();
-        if (resolvedProfileId.isEmpty) {
-          resolvedProfileId = effectiveProfileId;
-        }
-        final mergedSettings = incoming.copyWith(
-          adminPasswordUpdated: incoming.adminPasswordUpdated ||
-              !incoming.isUsingDefaultAdminPassword,
-          logoDataBase64: () =>
-              (incoming.logoDataBase64?.trim().isNotEmpty == true)
-                  ? incoming.logoDataBase64
-                  : existing.logoDataBase64,
-          hardwareFingerprint: existing.hardwareFingerprint.trim().isNotEmpty
-              ? existing.hardwareFingerprint.trim()
-              : incoming.hardwareFingerprint,
-          licenseToken: existing.licenseToken.trim().isNotEmpty
-              ? existing.licenseToken.trim()
-              : incoming.licenseToken,
-          syncGmailAccount: incoming.syncGmailAccount.trim().isEmpty
-              ? existing.syncGmailAccount
-              : incoming.syncGmailAccount,
-          syncFolderPath:
-              preserveFolder ? existing.syncFolderPath : incomingFolder,
-          cloudProfileId: effectiveProfileId,
-        );
-        saveCompanySettings(mergedSettings);
-      }
-
-      final rawBranches = snapshot['branches'] as List<dynamic>? ?? const [];
-      for (final item in rawBranches) {
-        if (item is Map) {
-          upsertBranch(Branch.fromJson(Map<String, dynamic>.from(item)));
-          branchesCount++;
-        }
-      }
-
-      final rawShifts = snapshot['shifts'] as List<dynamic>? ?? const [];
-      for (final item in rawShifts) {
-        if (item is Map) {
-          upsertShift(ShiftPlan.fromJson(Map<String, dynamic>.from(item)));
-          shiftsCount++;
-        }
-      }
-
-      final rawDepts = snapshot['departments'] as List<dynamic>? ?? const [];
-      for (final item in rawDepts) {
-        if (item is Map) {
-          upsertDepartment(
-            Department.fromJson(Map<String, dynamic>.from(item)),
-          );
-          departmentsCount++;
-        }
-      }
-
-      final rawEmployees = snapshot['employees'] as List<dynamic>? ?? const [];
-      for (final item in rawEmployees) {
-        if (item is Map) {
-          upsertEmployee(Employee.fromJson(Map<String, dynamic>.from(item)));
-          employeesCount++;
-        }
-      }
-
-      final rawAppUsers = snapshot['appUsers'] as List<dynamic>? ?? const [];
-      for (final item in rawAppUsers) {
-        if (item is Map) {
-          upsertAppUser(
-            AppUserAccount.fromJson(Map<String, dynamic>.from(item)),
-          );
-          appUsersCount++;
-        }
-      }
-
-      final rawLogs = snapshot['attendanceLogs'] as List<dynamic>? ?? const [];
-      for (final item in rawLogs) {
-        if (item is Map) {
-          final log = AttendanceLog.fromJson(Map<String, dynamic>.from(item));
-          if (upsertAttendanceLog(log)) {
-            attendanceLogsCount++;
-          }
-        }
-      }
-
-      final rawLeaves = snapshot['leaveRecords'] as List<dynamic>? ?? const [];
-      for (final item in rawLeaves) {
-        if (item is Map) {
-          upsertLeaveRecord(
-            LeaveRecord.fromJson(Map<String, dynamic>.from(item)),
-          );
-          leaveRecordsCount++;
-        }
-      }
-
-      final rawHolidays =
-          snapshot['publicHolidays'] as List<dynamic>? ?? const [];
-      for (final item in rawHolidays) {
-        if (item is Map) {
-          upsertPublicHoliday(
-            PublicHoliday.fromJson(Map<String, dynamic>.from(item)),
-          );
-        }
-      }
-
-      final rawAssignments =
-          snapshot['shiftAssignments'] as List<dynamic>? ?? const [];
-      for (final item in rawAssignments) {
-        if (item is Map) {
-          upsertShiftAssignment(
-            ShiftAssignment.fromJson(Map<String, dynamic>.from(item)),
-          );
-        }
-      }
-
-      final rawDocs =
-          snapshot['personnelDocuments'] as List<dynamic>? ?? const [];
-      for (final item in rawDocs) {
-        if (item is Map) {
-          upsertPersonnelDocument(
-            PersonnelDocument.fromJson(Map<String, dynamic>.from(item)),
-          );
-          documentsCount++;
-        }
-      }
-
-      final rawReqs = snapshot['hrRequests'] as List<dynamic>? ?? const [];
-      for (final item in rawReqs) {
-        if (item is Map) {
-          upsertHrRequest(HrRequest.fromJson(Map<String, dynamic>.from(item)));
-          hrRequestsCount++;
-        }
-      }
-
-      final rawAccounts =
-          snapshot['accountingAccounts'] as List<dynamic>? ?? const [];
-      for (final item in rawAccounts) {
-        if (item is Map) {
-          upsertAccountingAccount(
-            AccountingAccount.fromJson(Map<String, dynamic>.from(item)),
-          );
-          accountingCount++;
-        }
-      }
-
-      final rawTransactions =
-          snapshot['accountingTransactions'] as List<dynamic>? ?? const [];
-      for (final item in rawTransactions) {
-        if (item is Map) {
-          upsertAccountingTransaction(
-            AccountingTransaction.fromJson(Map<String, dynamic>.from(item)),
-          );
-          accountingCount++;
-        }
-      }
-
-      final rawContainers =
-          snapshot['containerMovements'] as List<dynamic>? ?? const [];
-      for (final item in rawContainers) {
-        if (item is Map) {
-          upsertContainerMovement(
-            ContainerMovement.fromJson(Map<String, dynamic>.from(item)),
-          );
-          accountingCount++;
-        }
-      }
-
-      final rawStocks =
-          snapshot['stockBurnItems'] as List<dynamic>? ?? const [];
-      for (final item in rawStocks) {
-        if (item is Map) {
-          upsertStockBurnItem(
-            StockBurnItem.fromJson(Map<String, dynamic>.from(item)),
-          );
-          accountingCount++;
-        }
-      }
-
-      final rawChecks =
-          snapshot['checksAndNotes'] as List<dynamic>? ?? const [];
-      for (final item in rawChecks) {
-        if (item is Map) {
-          upsertCheckOrNote(
-            CheckOrAlertNote.fromJson(Map<String, dynamic>.from(item)),
-          );
-          accountingCount++;
-        }
-      }
-      _db.execute('COMMIT;');
-    } catch (_) {
-      _db.execute('ROLLBACK;');
-      rethrow;
-    }
-
-    final totalApplied = branchesCount +
-        shiftsCount +
-        departmentsCount +
-        employeesCount +
-        appUsersCount +
-        attendanceLogsCount +
-        leaveRecordsCount +
-        documentsCount +
-        hrRequestsCount +
-        accountingCount;
-    final finalProfileId =
-        resolvedProfileId.isEmpty ? getCompanySettings().cloudProfileId : resolvedProfileId;
-    final summary = CloudRestoreSummary(
-      mode: mode,
-      totalAppliedRecords: totalApplied,
-      branchesCount: branchesCount,
-      shiftsCount: shiftsCount,
-      departmentsCount: departmentsCount,
-      employeesCount: employeesCount,
-      attendanceLogsCount: attendanceLogsCount,
-      leaveRecordsCount: leaveRecordsCount,
-      hrRequestsCount: hrRequestsCount,
-      documentsCount: documentsCount,
-      appUsersCount: appUsersCount,
-      accountingCount: accountingCount,
-      sourceDeviceName: sourceDeviceName,
-      cloudProfileId: finalProfileId,
-      exportedAtIso: exportedAtIso,
-    );
-
-    appendAuditLog(
-      actorEmployeeId: 'CLOUD_SYNC',
-      actionType: mode == CloudRestoreMode.replace
-          ? 'CLOUD_RESTORE_REPLACE'
-          : 'CLOUD_RESTORE_MERGE',
-      targetRecordId: finalProfileId,
-      oldValue: 'device=$sourceDeviceName',
-      newValue: summary.toTurkishSummary(),
-    );
-
-    return summary;
-  }
+  }) =>
+      _cloudRestoreDao.restoreCloudSnapshot(snapshot, mode: mode);
 
   /// Google Drive'dan gelen bulut yedeğini yerel veritabanı ile kayıpsız (Union Merge) uzlaştırır.
-  int reconcileCloudSnapshot(Map<String, dynamic> snapshot) {
-    return restoreCloudSnapshot(snapshot, mode: CloudRestoreMode.merge)
-        .totalAppliedRecords;
-  }
+  int reconcileCloudSnapshot(Map<String, dynamic> snapshot) =>
+      _cloudRestoreDao.reconcileCloudSnapshot(snapshot);
 
   /// Farklı bir Google (Gmail) hesabına geçildiğinde önceki hesabın yerel verilerini,
   /// yetkili kullanıcılarını ve yönetici parolasını yeni hesaptan izole etmek için
@@ -2627,55 +1959,12 @@ class HasibuDatabase {
     required String newGmailAccount,
     required String syncFolderPath,
     String previousGmailAccount = '',
-  }) {
-    final existing = getCompanySettings();
-    _db.execute('BEGIN TRANSACTION;');
-    try {
-      for (final table in const <String>[
-        'public_holidays',
-        'employee_shift_assignments',
-        'attendance_logs',
-        'leave_records',
-        'employee_documents',
-        'hr_requests',
-        'employees',
-        'departments',
-        'shifts',
-        'branches',
-        'app_users',
-        'accounting_accounts',
-        'accounting_transactions',
-        'container_movements',
-        'stock_burn_items',
-        'checks_and_notes',
-      ]) {
-        _db.execute('DELETE FROM $table;');
-      }
-      _db.execute('COMMIT;');
-    } catch (_) {
-      _db.execute('ROLLBACK;');
-      rethrow;
-    }
-
-    saveCompanySettings(
-      const CompanySettings().copyWith(
-        hardwareFingerprint: existing.hardwareFingerprint,
-        licenseToken: existing.licenseToken,
-        lastVerifiedTimestamp: existing.lastVerifiedTimestamp,
-        adminThemeMode: existing.adminThemeMode,
-        syncGmailAccount: newGmailAccount.trim(),
-        syncFolderPath: syncFolderPath.trim(),
-      ),
-    );
-
-    appendAuditLog(
-      actorEmployeeId: 'CLOUD_SYNC',
-      actionType: 'CLOUD_ACCOUNT_SWITCH_RESET',
-      targetRecordId: newGmailAccount.trim(),
-      oldValue: previousGmailAccount.trim(),
-      newValue: newGmailAccount.trim(),
-    );
-  }
+  }) =>
+      _cloudRestoreDao.resetForCloudAccountSwitch(
+        newGmailAccount: newGmailAccount,
+        syncFolderPath: syncFolderPath,
+        previousGmailAccount: previousGmailAccount,
+      );
 
   /// Tek bir şube/cihaz gelen kutusu (`hasibu_branch_inbox_<slug>.enc`) paketini
   /// mevcut şirket ayarları, kullanıcılar veya diğer şubeleri ezmeden atomik olarak birleştirir.

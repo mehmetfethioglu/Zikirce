@@ -6,14 +6,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   group('Hasibu Release Notes Registry & Tracker', () {
-    test('latest release entry aligns with version 1.0.19 build 20', () {
+    test('latest release entry aligns with version 1.0.20 build 21', () {
       expect(hasibuReleaseNotesRegistry, isNotEmpty);
 
       final latest = hasibuReleaseNotesRegistry.first;
       expect(latest.version, equals(hasibuAppVersion));
-      expect(latest.version, equals('1.0.19'));
+      expect(latest.version, equals('1.0.20'));
       expect(latest.buildNumber, equals(hasibuAppBuildNumber));
-      expect(latest.buildNumber, equals(20));
+      expect(latest.buildNumber, equals(21));
       expect(latest.versionLabel, equals(hasibuFullVersionLabel));
 
       for (final entry in hasibuReleaseNotesRegistry) {

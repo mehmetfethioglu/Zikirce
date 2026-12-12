@@ -1,5 +1,4 @@
-v1.0.19 Yenilikleri:
-• Çoklu Terminal & Sağlık: Şube başına 1-N terminal, %85+ kapasite uyarısı ve güvenli temizleme.
-• Çift Yönlü Köprü: Şifreli Drive komut kuyruğuyla uzaktan saat/kadro eşitleme ve gece vardiyası + 4 okutma iyileştirmesi.
-• Kiosk & KVKK: Kart/PIN Tablet Kiosk yoklama, açık rıza kalkanı ve şifreli yüz vektörü imhası.
-• Yeni Tasarım & Kılavuz: Minimalist logo, 7 tema ve 20 başlıklı sayfa içi kullanım kılavuzu.
+v1.0.20 Yenilikleri:
+• Açılışta Otomatik Bulut Senkronizasyonu: Uygulama açıldığında Google Drive yedeği kontrol edilir ve daha güncel veri varsa otomatik birleştirilerek çekilir.
+• Ayarlanabilir Kontrol Sıklığı: Otomatik Senkronizasyon açıldığında hemen yanında çıkan menüden 1–1440 dk hazır veya özel süre seçebilirsiniz.
+• Kararlılık & Mimari: Sessiz OAuth token yenileme, cihaz bazlı sıklık korunumu ve modüler Strangler Fig altyapısı.

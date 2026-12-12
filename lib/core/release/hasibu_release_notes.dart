@@ -2,9 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Uygulamanın güncel sürüm sabitleri (`pubspec.yaml` ile eşgüdümlü).
-const String hasibuAppVersion = '1.0.19';
-const int hasibuAppBuildNumber = 20;
-const String hasibuFullVersionLabel = 'v1.0.19 (Build 20)';
+const String hasibuAppVersion = '1.0.20';
+const int hasibuAppBuildNumber = 21;
+const String hasibuFullVersionLabel = 'v1.0.20 (Build 21)';
 
 /// Tekil sürüm notu kaydı.
 @immutable
@@ -30,6 +30,18 @@ class HasibuReleaseNoteEntry {
 
 /// Kronolojik olarak güncelden eskiye Hasibu sürüm notları listesi.
 const List<HasibuReleaseNoteEntry> hasibuReleaseNotesRegistry = [
+  HasibuReleaseNoteEntry(
+    version: '1.0.20',
+    buildNumber: 21,
+    releaseDate: '12.12.2026',
+    title: 'Açılışta Otomatik Bulut Senkronizasyonu, Özel Kontrol Sıklığı & Modüler Mimari',
+    categoryTag: 'Bulut & Mimari',
+    highlights: [
+      'Açılışta Otomatik Bulut Kontrolü & Çekimi: Google bulut oturumu geri yüklendiğinde Drive üzerindeki yedek denetlenir; yerel filigrandan daha güncel sürüm varsa kayıpsız birleştirme (CloudRestoreMode.merge) ile otomatik çekilir, çevrimdışı durumda oturum bozulmaz.',
+      'Otomatik Senkronizasyon Yanı Kontrol Sıklığı: Anahtar açıldığında hemen yanında beliren kontrol sıklığı seçicisiyle 1–1440 dk arası hazır değerler veya "Özel süre belirle..." ile cihaz bazlı dakika ayarı yapılabilir.',
+      'Sessiz OAuth Yenileme & Strangler Fig Modülerleştirme: Listeleme sırasında süresi dolan belirteçler sessiz yenilenir; Google Drive taşıma/OAuth servisleri, veritabanı DAO katmanı, Bulut Merkezi UI bileşenleri ve PDKS denetleyicileri temiz modüllere ayrıldı.',
+    ],
+  ),
   HasibuReleaseNoteEntry(
     version: '1.0.19',
     buildNumber: 20,

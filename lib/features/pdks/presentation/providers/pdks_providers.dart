@@ -10,6 +10,7 @@ import '../../../../core/database/hasibu_pdks_schedule_dao.dart';
 import '../../../../core/database/hasibu_terminals_dao.dart';
 import '../../../../core/security/hasibu_security_service.dart';
 import '../../../../core/security/license_guard_service.dart';
+import '../../../../core/services/cloud_auto_sync_coordinator.dart';
 import '../../../../core/services/company_logo_service.dart';
 import '../../../../core/services/google_auth_adapter.dart';
 import '../../../../core/services/google_drive_sync_service.dart';
@@ -24,7 +25,11 @@ import '../../domain/branch_terminal_models.dart';
 import '../../domain/employee_bulk_import_engine.dart';
 import '../../domain/mobile_checkin_gateway.dart';
 import '../../domain/pdks_models.dart';
+import 'pdks_cloud_auth_controller.dart';
+import 'pdks_cloud_sync_controller.dart';
 import 'pdks_dashboard_state.dart';
+import 'pdks_password_recovery_controller.dart';
+import 'pdks_report_export_controller.dart';
 
 export 'pdks_dashboard_state.dart';
 
@@ -77,8 +82,12 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   final GoogleDriveSyncService _syncService;
   final GoogleAuthAdapter _googleAuthAdapter;
   final PasswordRecoveryService _passwordRecoveryService;
+  late final CloudAutoSyncCoordinator _autoSyncCoordinator;
+  late final PdksPasswordRecoveryController _passwordRecoveryController;
+  late final PdksCloudAuthController _cloudAuthController;
+  late final PdksCloudSyncController _cloudSyncController;
+  late final PdksReportExportController _reportExportController;
   Timer? _autoPollTimer;
-  Timer? _autoCloudBackupTimer;
   Timer? _branchInboxPullTimer;
   Timer? _realtimeUploadDebounce;
   bool _isPullingBranchInboxes = false;
@@ -105,6 +114,44 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
             selectedDate: initialSelectedDate ?? todayDateKey(),
           ),
         ) {
+    _autoSyncCoordinator = CloudAutoSyncCoordinator(syncService: _syncService);
+    _passwordRecoveryController = PdksPasswordRecoveryController(
+      db: _db,
+      syncService: _syncService,
+      googleAuthAdapter: _googleAuthAdapter,
+      passwordRecoveryService: _passwordRecoveryService,
+      readState: () => state,
+      refreshDashboard: refreshDashboard,
+      pushAutoBackupOnChange: (deviceName) => _pushAutoBackupOnChange(deviceName),
+    );
+    _cloudAuthController = PdksCloudAuthController(
+      db: _db,
+      syncService: _syncService,
+      googleAuthAdapter: _googleAuthAdapter,
+      readState: () => state,
+      writeState: (next) => state = next,
+      isMounted: () => mounted,
+      refreshDashboard: refreshDashboard,
+      syncWithGoogleDriveNow: syncWithGoogleDriveNow,
+    );
+    _cloudSyncController = PdksCloudSyncController(
+      syncService: _syncService,
+      autoSyncCoordinator: _autoSyncCoordinator,
+      readState: () => state,
+      writeState: (next) => state = next,
+      isMounted: () => mounted,
+      refreshDashboard: refreshDashboard,
+      configureAutoPollTimer: _configureAutoPollTimer,
+      configureAutoCloudBackupTimer: _configureAutoCloudBackupTimer,
+    );
+    _reportExportController = PdksReportExportController(
+      db: _db,
+      readState: () => state,
+      isBranchAllowed: _isBranchAllowed,
+      scopedBranchIds: () => _scopedBranchIds,
+      formatDateKey: formatDateKey,
+      formatDisplayDate: formatDisplayDate,
+    );
     refreshDashboard();
     if (_googleAuthAdapter.isNativePlatform) {
       _syncService.setMobileTokenRefresher(
@@ -307,110 +354,11 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   PasswordRecoveryAccountLookup lookupRecoverableAccount({
     required String identifier,
     UserRole? role,
-  }) {
-    final companyGmail = state.companySettings.syncGmailAccount.trim();
-    final maskedGmail = PasswordRecoveryService.maskEmail(companyGmail);
-    final hasGmail = companyGmail.isNotEmpty && companyGmail.contains('@');
-    final rawIdentifier = identifier.trim();
-    final cleanUser = rawIdentifier.toLowerCase();
-
-    if (rawIdentifier.isEmpty) {
-      return PasswordRecoveryAccountLookup(
-        found: false,
-        errorMessage: role == UserRole.employee
-            ? 'Lütfen personel kart / sicil numaranızı girin.'
-            : 'Lütfen kullanıcı adınızı veya personel kart numaranızı girin.',
+  }) =>
+      _passwordRecoveryController.lookupRecoverableAccount(
+        identifier: identifier,
+        role: role,
       );
-    }
-
-    if (role == null || role == UserRole.admin) {
-      final adminUser = state.companySettings.adminUsername.trim().toLowerCase();
-      if (cleanUser == adminUser) {
-        return PasswordRecoveryAccountLookup(
-          found: true,
-          hasCompanyGmail: hasGmail,
-          normalizedUsername: cleanUser,
-          displayName: state.companySettings.adminUsername,
-          kind: RecoverableAccountKind.rootAdmin,
-          resolvedRole: UserRole.admin,
-          companyGmail: companyGmail,
-          maskedCompanyGmail: maskedGmail,
-          errorMessage: hasGmail
-              ? null
-              : 'Şirket Gmail hesabı henüz bağlı değil. Lütfen sağ üstteki bulut simgesinden veya Ayarlar bölümünden şirketin Gmail hesabını bağlayın.',
-        );
-      }
-
-      final appUser = _db.findAppUserByUsername(cleanUser);
-      if (appUser != null) {
-        if (!appUser.isActive) {
-          return PasswordRecoveryAccountLookup(
-            found: false,
-            errorMessage:
-                'Kullanıcı hesabınız ($cleanUser) pasif durumda olduğu için parola sıfırlanamaz.',
-          );
-        }
-        return PasswordRecoveryAccountLookup(
-          found: true,
-          hasCompanyGmail: hasGmail,
-          normalizedUsername: appUser.username,
-          displayName: appUser.displayName,
-          kind: RecoverableAccountKind.appUser,
-          resolvedRole: appUser.role.baseRole,
-          companyGmail: companyGmail,
-          maskedCompanyGmail: maskedGmail,
-          errorMessage: hasGmail
-              ? null
-              : 'Şirket Gmail hesabı henüz bağlı değil. Lütfen sağ üstteki bulut simgesinden veya Ayarlar bölümünden şirketin Gmail hesabını bağlayın.',
-        );
-      }
-
-      if (role == UserRole.admin) {
-        return const PasswordRecoveryAccountLookup(
-          found: false,
-          errorMessage: 'Bu kullanıcı adına ait kayıtlı bir hesap bulunamadı.',
-        );
-      }
-    }
-
-    final isNumericCard = RegExp(r'^\d+$').hasMatch(rawIdentifier);
-    final paddedCard = isNumericCard ? rawIdentifier.padLeft(5, '0') : rawIdentifier;
-    Employee? matchedEmp;
-    for (final e in _db.getEmployees()) {
-      if (e.cardNo.toLowerCase() == cleanUser || e.cardNo == paddedCard) {
-        matchedEmp = e;
-        break;
-      }
-    }
-    if (matchedEmp == null) {
-      return PasswordRecoveryAccountLookup(
-        found: false,
-        errorMessage: role == UserRole.employee
-            ? 'Personel Kart No (#$paddedCard) bulunamadı.'
-            : 'Bu kullanıcı adı veya kart numarasına ait kayıtlı bir hesap bulunamadı.',
-      );
-    }
-    if (matchedEmp.isSeparatedNow) {
-      return PasswordRecoveryAccountLookup(
-        found: false,
-        errorMessage:
-            'Personel #${matchedEmp.cardNo} için işten ayrılış kaydı bulunduğu için parola sıfırlanamaz.',
-      );
-    }
-    return PasswordRecoveryAccountLookup(
-      found: true,
-      hasCompanyGmail: hasGmail,
-      normalizedUsername: matchedEmp.cardNo,
-      displayName: matchedEmp.fullName,
-      kind: RecoverableAccountKind.employee,
-      resolvedRole: UserRole.employee,
-      companyGmail: companyGmail,
-      maskedCompanyGmail: maskedGmail,
-      errorMessage: hasGmail
-          ? null
-          : 'Şirket Gmail hesabı henüz bağlı değil. Parola sıfırlama için yöneticinizden şirket Gmail hesabını bağlamasını isteyin.',
-    );
-  }
 
   /// Kullanıcı adı doğrulandıktan sonra şirketin kayıtlı Gmail hesabına 6 haneli tek kullanımlık
   /// doğrulama kodu gönderir; Gmail API kapalı veya yetki eksikse Google OAuth sahiplik doğrulaması önerir.
@@ -418,224 +366,23 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     required String identifier,
     UserRole? role,
     bool allowIncrementalConsent = true,
-  }) async {
-    final lookup = lookupRecoverableAccount(identifier: identifier, role: role);
-    if (!lookup.found || !lookup.hasCompanyGmail) {
-      return PasswordRecoverySendOutcome(
-        success: false,
-        maskedEmail: lookup.maskedCompanyGmail,
-        message: lookup.errorMessage ?? 'Hesap veya şirket Gmail adresi bulunamadı.',
+  }) =>
+      _passwordRecoveryController.sendPasswordResetCodeToCompanyGmail(
+        identifier: identifier,
+        role: role,
+        allowIncrementalConsent: allowIncrementalConsent,
       );
-    }
-    final effectiveRole = role ?? lookup.resolvedRole ?? UserRole.admin;
-
-    final challenge = _passwordRecoveryService.createChallenge(
-      username: lookup.normalizedUsername,
-      role: effectiveRole,
-      targetEmail: lookup.companyGmail,
-    );
-    if (!challenge.ok) {
-      return PasswordRecoverySendOutcome(
-        success: false,
-        maskedEmail: lookup.maskedCompanyGmail,
-        message: challenge.message,
-      );
-    }
-
-    String? accessToken;
-    try {
-      accessToken = await _syncService.getAccessToken();
-      if (accessToken == null || accessToken.trim().isEmpty) {
-        accessToken = await _syncService.refreshAccessToken();
-      }
-    } catch (e) {
-      debugPrint('PdksProviders: şifre kurtarma token okuma uyarısı: $e');
-    }
-
-    PasswordResetEmailResult? emailResult;
-    if (accessToken != null && accessToken.trim().isNotEmpty) {
-      emailResult = await _passwordRecoveryService.sendChallengeEmail(
-        accessToken: accessToken.trim(),
-        recipientEmail: lookup.companyGmail,
-        companyName: state.companySettings.displayCompanyNameForLogin,
-        targetUsername: lookup.normalizedUsername,
-        verificationCode: challenge.code,
-      );
-
-      if (emailResult.errorCode == PasswordResetEmailErrorCode.unauthorized) {
-        try {
-          final refreshed = await _syncService.refreshAccessToken();
-          if (refreshed != null && refreshed.trim().isNotEmpty) {
-            emailResult = await _passwordRecoveryService.sendChallengeEmail(
-              accessToken: refreshed.trim(),
-              recipientEmail: lookup.companyGmail,
-              companyName: state.companySettings.displayCompanyNameForLogin,
-              targetUsername: lookup.normalizedUsername,
-              verificationCode: challenge.code,
-            );
-          }
-        } catch (e) {
-          debugPrint('PdksProviders: şifre kurtarma token yenileme uyarısı: $e');
-        }
-      }
-    }
-
-    final needsIncrementalConsent = emailResult == null ||
-        emailResult.errorCode == PasswordResetEmailErrorCode.unauthorized ||
-        emailResult.errorCode == PasswordResetEmailErrorCode.insufficientScope;
-
-    if (needsIncrementalConsent && allowIncrementalConsent) {
-      final authRes = await _googleAuthAdapter.signIn(
-        loginHintEmail: lookup.companyGmail,
-        extraScopes: const <String>[PasswordRecoveryService.gmailSendScope],
-      );
-      if (!authRes.success) {
-        _passwordRecoveryService.clearChallenge();
-        return PasswordRecoverySendOutcome(
-          success: false,
-          canUseGoogleIdentityFallback: true,
-          maskedEmail: lookup.maskedCompanyGmail,
-          message: authRes.message,
-        );
-      }
-
-      final signedEmail = authRes.email.trim().toLowerCase();
-      if (signedEmail.isNotEmpty &&
-          signedEmail != lookup.companyGmail.toLowerCase()) {
-        _passwordRecoveryService.clearChallenge();
-        return PasswordRecoverySendOutcome(
-          success: false,
-          maskedEmail: lookup.maskedCompanyGmail,
-          message:
-              'Şirket Gmail hesabı (${lookup.maskedCompanyGmail}) ile eşleşen Google hesabıyla oturum açmalısınız.',
-        );
-      }
-
-      if (authRes.accessToken.trim().isNotEmpty) {
-        try {
-          await _syncService.saveOAuthTokens(
-            accessToken: authRes.accessToken,
-            refreshToken: authRes.refreshToken.trim().isEmpty
-                ? null
-                : authRes.refreshToken,
-          );
-        } catch (e) {
-          debugPrint('PdksProviders: saveOAuthTokens kurtarma uyarısı: $e');
-        }
-        emailResult = await _passwordRecoveryService.sendChallengeEmail(
-          accessToken: authRes.accessToken.trim(),
-          recipientEmail: lookup.companyGmail,
-          companyName: state.companySettings.displayCompanyNameForLogin,
-          targetUsername: lookup.normalizedUsername,
-          verificationCode: challenge.code,
-        );
-      }
-    }
-
-    if (emailResult == null || !emailResult.success) {
-      _passwordRecoveryService.clearChallenge();
-      final code = emailResult?.errorCode ?? PasswordResetEmailErrorCode.networkOrOther;
-      final allowFallback = code == PasswordResetEmailErrorCode.apiDisabled ||
-          code == PasswordResetEmailErrorCode.insufficientScope ||
-          code == PasswordResetEmailErrorCode.unauthorized;
-      return PasswordRecoverySendOutcome(
-        success: false,
-        canUseGoogleIdentityFallback: allowFallback,
-        maskedEmail: lookup.maskedCompanyGmail,
-        message: emailResult?.message ??
-            'Doğrulama kodu e-postası gönderilemedi.',
-      );
-    }
-
-    _db.appendAuditLog(
-      actorEmployeeId: lookup.normalizedUsername,
-      actionType: 'PASSWORD_RESET_CODE_SENT',
-      targetRecordId: lookup.normalizedUsername,
-      oldValue: 'requested',
-      newValue: 'email=${lookup.maskedCompanyGmail}',
-    );
-    refreshDashboard();
-
-    return PasswordRecoverySendOutcome(
-      success: true,
-      maskedEmail: lookup.maskedCompanyGmail,
-      expiresInMinutes: PasswordRecoveryService.codeValidity.inMinutes,
-      message:
-          '6 haneli doğrulama kodu şirketin Gmail hesabına (${lookup.maskedCompanyGmail}) gönderildi.',
-    );
-  }
 
   /// Gmail API etkin olmayan durumlarda şirketin kayıtlı Gmail hesabını canlı Google OAuth ile doğrular.
   Future<PasswordRecoveryVerifyOutcome>
       verifyCompanyGmailOwnershipViaGoogleOAuth({
     required String identifier,
     UserRole? role,
-  }) async {
-    final lookup = lookupRecoverableAccount(identifier: identifier, role: role);
-    if (!lookup.found || !lookup.hasCompanyGmail) {
-      return PasswordRecoveryVerifyOutcome(
-        success: false,
-        maskedEmail: lookup.maskedCompanyGmail,
-        message: lookup.errorMessage ?? 'Hesap veya şirket Gmail adresi bulunamadı.',
+  }) =>
+      _passwordRecoveryController.verifyCompanyGmailOwnershipViaGoogleOAuth(
+        identifier: identifier,
+        role: role,
       );
-    }
-    final effectiveRole = role ?? lookup.resolvedRole ?? UserRole.admin;
-
-    final authRes = await _googleAuthAdapter.signIn(
-      loginHintEmail: lookup.companyGmail,
-    );
-    if (!authRes.success) {
-      return PasswordRecoveryVerifyOutcome(
-        success: false,
-        maskedEmail: lookup.maskedCompanyGmail,
-        message: authRes.message,
-      );
-    }
-
-    final verifiedEmail = authRes.email.trim().toLowerCase();
-    if (verifiedEmail.isEmpty ||
-        verifiedEmail != lookup.companyGmail.toLowerCase()) {
-      return PasswordRecoveryVerifyOutcome(
-        success: false,
-        maskedEmail: lookup.maskedCompanyGmail,
-        message:
-            'Doğrulanan Google hesabı şirketin kayıtlı Gmail adresi (${lookup.maskedCompanyGmail}) ile eşleşmiyor.',
-      );
-    }
-
-    if (authRes.accessToken.trim().isNotEmpty) {
-      try {
-        await _syncService.saveOAuthTokens(
-          accessToken: authRes.accessToken,
-          refreshToken:
-              authRes.refreshToken.trim().isEmpty ? null : authRes.refreshToken,
-        );
-      } catch (e) {
-        debugPrint('PdksProviders: OAuth sahiplik doğrulama token uyarısı: $e');
-      }
-    }
-
-    _passwordRecoveryService.markVerifiedByGoogleOAuth(
-      username: lookup.normalizedUsername,
-      role: effectiveRole,
-      verifiedEmail: verifiedEmail,
-    );
-    _db.appendAuditLog(
-      actorEmployeeId: lookup.normalizedUsername,
-      actionType: 'PASSWORD_RESET_GOOGLE_VERIFIED',
-      targetRecordId: lookup.normalizedUsername,
-      oldValue: 'unverified',
-      newValue: 'email=${lookup.maskedCompanyGmail}',
-    );
-    refreshDashboard();
-
-    return PasswordRecoveryVerifyOutcome(
-      success: true,
-      maskedEmail: lookup.maskedCompanyGmail,
-      message:
-          'Şirket Gmail hesabı (${lookup.maskedCompanyGmail}) doğrulandı. Yeni parolanızı belirleyebilirsiniz.',
-    );
-  }
 
   /// Doğrulama kodu veya Google OAuth doğrulaması onaylandıktan sonra yeni parolayı kaydeder.
   Future<String?> completePasswordReset({
@@ -643,88 +390,13 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     UserRole? role,
     String? verificationCode,
     required String newPassword,
-  }) async {
-    final lookup = lookupRecoverableAccount(identifier: identifier, role: role);
-    if (!lookup.found) {
-      return lookup.errorMessage ?? 'Hesap bulunamadı.';
-    }
-    final effectiveRole = role ?? lookup.resolvedRole ?? UserRole.admin;
-
-    final cleanPass = newPassword.trim();
-    if (effectiveRole == UserRole.admin) {
-      if (cleanPass.length < 6) {
-        return 'Yeni parola en az 6 karakter olmalıdır.';
-      }
-      if (lookup.kind == RecoverableAccountKind.rootAdmin &&
-          cleanPass == CompanySettings.defaultAdminPassword) {
-        return 'Güvenliğiniz için varsayılan başlangıç parolası (123) kullanılamaz.';
-      }
-      if (cleanPass.toLowerCase() == lookup.normalizedUsername) {
-        return 'Yeni parola kullanıcı adı ile aynı olamaz.';
-      }
-    } else {
-      if (cleanPass.length < 4) {
-        return 'Yeni personel parolası en az 4 karakter olmalıdır.';
-      }
-    }
-
-    final check = _passwordRecoveryService.verifyChallenge(
-      username: lookup.normalizedUsername,
-      role: effectiveRole,
-      code: verificationCode,
-    );
-    if (!check.verified) {
-      return check.message;
-    }
-
-    final hashed = HasibuSecurityService.hashPassword(cleanPass);
-    switch (lookup.kind!) {
-      case RecoverableAccountKind.rootAdmin:
-        _db.saveCompanySettings(
-          state.companySettings.copyWith(
-            adminPassword: hashed,
-            adminPasswordUpdated: true,
-          ),
-        );
-        break;
-      case RecoverableAccountKind.appUser:
-        final user = _db.findAppUserByUsername(lookup.normalizedUsername);
-        if (user == null) {
-          return 'Yetkili kullanıcı hesabı bulunamadı.';
-        }
-        _db.upsertAppUser(user.copyWith(passwordHash: hashed));
-        break;
-      case RecoverableAccountKind.employee:
-        Employee? targetEmp;
-        for (final emp in _db.getEmployees()) {
-          if (emp.cardNo == lookup.normalizedUsername) {
-            targetEmp = emp;
-            break;
-          }
-        }
-        if (targetEmp == null) {
-          return 'Personel kaydı bulunamadı.';
-        }
-        _db.upsertEmployee(targetEmp.copyWith(password: hashed));
-        break;
-    }
-
-    _passwordRecoveryService.clearChallenge();
-    _db.appendAuditLog(
-      actorEmployeeId: lookup.normalizedUsername,
-      actionType: 'PASSWORD_RESET_COMPLETED',
-      targetRecordId: lookup.normalizedUsername,
-      oldValue: 'recovery_verified',
-      newValue: 'updated_pbkdf2',
-    );
-    refreshDashboard();
-
-    if (state.isGoogleCloudConnected ||
-        state.companySettings.syncFolderPath.trim().isNotEmpty) {
-      unawaited(_pushAutoBackupOnChange('Parola Sıfırlama'));
-    }
-    return null;
-  }
+  }) =>
+      _passwordRecoveryController.completePasswordReset(
+        identifier: identifier,
+        role: role,
+        verificationCode: verificationCode,
+        newPassword: newPassword,
+      );
 
   /// Tekil giriş: Girilen kullanıcı adı veya personel kart numarasına göre
   /// Ana Yönetici, Yetkili Kullanıcı veya Personel hesabını otomatik algılayıp oturum açar.
@@ -1398,18 +1070,11 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     );
   }
 
-  void _configureAutoCloudBackupTimer() {
-    _autoCloudBackupTimer?.cancel();
-    _autoCloudBackupTimer = null;
-    if (!state.companySettings.autoCloudBackupEnabled) return;
-
-    _autoCloudBackupTimer = Timer.periodic(
-      Duration(
-        minutes: state.companySettings.autoCloudBackupMinutes.clamp(5, 1440),
-      ),
-      (_) => unawaited(runAutomaticCloudBackup()),
-    );
-  }
+  void _configureAutoCloudBackupTimer() => _autoSyncCoordinator.configurePeriodicTimer(
+        enabled: state.companySettings.autoCloudBackupEnabled,
+        minutes: state.companySettings.autoCloudBackupMinutes,
+        onTick: () => unawaited(runPeriodicCloudSync()),
+      );
 
   void _configureBranchInboxPullTimer() {
     _branchInboxPullTimer?.cancel();
@@ -1573,59 +1238,21 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   }
 
   /// Zamanlayıcı tarafından tetiklenen periyodik otomatik bulut yedeklemesi.
-  Future<DriveSyncStatus> runAutomaticCloudBackup() async {
-    if (!mounted ||
-        state.isCommercialWriteLocked ||
-        state.isCloudBusy ||
-        !state.companySettings.autoCloudBackupEnabled) {
-      return state.syncStatus;
-    }
-    try {
-      final isEmployeePortal = state.authSession.role == UserRole.employee;
-      final status = await _syncService.pushToCloud(
-        deviceName: 'Hasibu Otomatik Bulut Yedekleme',
-        force: false,
-        isEmployeePortalOnly: isEmployeePortal,
-        employeeCardNo: state.authSession.employeeCardNo,
-        operationLabel: 'auto_backup',
-      );
-      if (mounted) {
-        state = state.copyWith(syncStatus: status);
-      }
-      return status;
-    } catch (e) {
-      debugPrint('Otomatik bulut yedekleme uyarısı: $e');
-      return state.syncStatus;
-    }
-  }
+  Future<DriveSyncStatus> runAutomaticCloudBackup() =>
+      _cloudSyncController.runAutomaticCloudBackup();
 
   Future<void> _pushAutoBackupOnChange(
     String deviceName, {
     bool force = true,
     bool isEmployeePortalOnly = false,
     String? employeeCardNo,
-  }) async {
-    if (!mounted ||
-        state.isCommercialWriteLocked ||
-        !state.companySettings.autoCloudBackupEnabled ||
-        !state.companySettings.autoCloudBackupOnChange) {
-      return;
-    }
-    try {
-      final result = await _syncService.pushToCloud(
-        deviceName: deviceName,
+  }) =>
+      _cloudSyncController.pushAutoBackupOnChange(
+        deviceName,
         force: force,
         isEmployeePortalOnly: isEmployeePortalOnly,
         employeeCardNo: employeeCardNo,
-        operationLabel: 'auto_backup',
       );
-      if (mounted) {
-        state = state.copyWith(syncStatus: result);
-      }
-    } catch (e) {
-      debugPrint('$deviceName bulut senkronizasyon uyarısı: $e');
-    }
-  }
 
   /// Doğrudan Tenfei D35 (192.168.9.150:4370 ve aktif şube terminalleri) üzerinden
   /// TCP 4370 protokolüyle giriş-çıkış kayıtlarını çeker, Google Drive'a yedekler ve özet rapor döndürür.
@@ -2531,141 +2158,13 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     required String syncFolderPath,
     String? accessToken,
     bool syncAfterVerify = false,
-  }) async {
-    String cleanGmail = gmailAccount.trim();
-    if (cleanGmail.isNotEmpty && !cleanGmail.contains('@')) {
-      cleanGmail = '$cleanGmail@gmail.com';
-    }
-    String cleanFolder = syncFolderPath.trim();
-    if (cleanFolder.isEmpty) {
-      cleanFolder = GoogleDriveSyncService.detectDefaultGoogleDrivePath();
-    }
-
-    state = state.copyWith(
-      isCloudBusy: true,
-      syncStatus: state.syncStatus.copyWith(
-        stage: DriveSyncStage.syncing,
-        message: 'Google OAuth 2.0 & Drive bağlantısı doğrulanıyor...',
-      ),
-    );
-
-    try {
-      bool tokenPreVerified = false;
-      if (accessToken != null) {
-        final cleanToken = accessToken.trim();
-        if (cleanToken.isEmpty) {
-          try {
-            await _syncService.clearTokens();
-          } catch (e) {
-            debugPrint('PdksProviders: clearTokens uyarısı: $e');
-            if (mounted) {
-              state = state.copyWith(
-                syncStatus: state.syncStatus.copyWith(
-                  message: 'Token temizleme uyarısı: $e',
-                ),
-              );
-            }
-          }
-        } else {
-          if (mounted) {
-            state = state.copyWith(
-              syncStatus: state.syncStatus.copyWith(
-                stage: DriveSyncStage.syncing,
-                message: 'Google OAuth 2.0 erişim anahtarı doğrulanıyor...',
-              ),
-            );
-          }
-          final verification =
-              await _syncService.verifyGoogleAccessToken(cleanToken);
-          if (!verification.isValid) {
-            final errStatus = DriveSyncStatus(
-              stage: DriveSyncStage.error,
-              lastSyncTime: DateTime.now(),
-              connectedGmail: cleanGmail,
-              isCloudApiVerified: false,
-              isDriveFolderMirrored: false,
-              message: verification.errorMessage,
-            );
-            if (mounted) {
-              state = state.copyWith(syncStatus: errStatus);
-            }
-            return errStatus;
-          }
-          tokenPreVerified = true;
-          if (verification.email.isNotEmpty) {
-            cleanGmail = verification.email;
-          }
-          try {
-            await _syncService.saveOAuthTokens(accessToken: cleanToken);
-          } catch (e) {
-            debugPrint('PdksProviders: saveOAuthTokens uyarısı: $e');
-            if (mounted) {
-              state = state.copyWith(
-                syncStatus: state.syncStatus.copyWith(
-                  message: 'Token saklama uyarısı: $e',
-                ),
-              );
-            }
-          }
-        }
-      }
-
-      if (!mounted) return state.syncStatus;
-      final updated = state.companySettings.copyWith(
-        syncGmailAccount: cleanGmail,
-        syncFolderPath: cleanFolder,
+  }) =>
+      _cloudAuthController.saveGmailSyncAccount(
+        gmailAccount: gmailAccount,
+        syncFolderPath: syncFolderPath,
+        accessToken: accessToken,
+        syncAfterVerify: syncAfterVerify,
       );
-      _db.saveCompanySettings(updated);
-      if (cleanGmail.isNotEmpty) {
-        await _syncService.setLastSyncedGmailAccount(cleanGmail);
-      }
-      refreshDashboard();
-
-      if (syncAfterVerify) {
-        await syncWithGoogleDriveNow();
-        return state.syncStatus;
-      }
-
-      final verifiedStatus = await _syncService.verifyCloudConnection(
-        previousStatus: state.syncStatus,
-        tokenAlreadyVerified: tokenPreVerified,
-      );
-      if (!mounted) return verifiedStatus;
-
-      final resolvedEmail = verifiedStatus.connectedGmail.trim();
-      if (resolvedEmail.isNotEmpty) {
-        await _syncService.setLastSyncedGmailAccount(resolvedEmail);
-        if (resolvedEmail != state.companySettings.syncGmailAccount.trim()) {
-          _db.saveCompanySettings(
-            state.companySettings.copyWith(syncGmailAccount: resolvedEmail),
-          );
-          refreshDashboard();
-        }
-      }
-      if (mounted) {
-        state = state.copyWith(syncStatus: verifiedStatus);
-      }
-      return verifiedStatus;
-    } catch (e) {
-      debugPrint('PdksProviders: saveGmailSyncAccount hatası: $e');
-      final errStatus = DriveSyncStatus(
-        stage: DriveSyncStage.error,
-        lastSyncTime: DateTime.now(),
-        connectedGmail: cleanGmail,
-        isCloudApiVerified: false,
-        isDriveFolderMirrored: false,
-        message: 'Google bağlantı doğrulama hatası: $e',
-      );
-      if (mounted) {
-        state = state.copyWith(syncStatus: errStatus);
-      }
-      return errStatus;
-    } finally {
-      if (mounted) {
-        state = state.copyWith(isCloudBusy: false);
-      }
-    }
-  }
 
   /// Platforma uygun Google OAuth 2.0 akışını (Masaüstünde Edge PKCE, Mobilde Google Sign-In) başlatır.
   /// `authenticateAppSession` true ise doğrulanmış Google e-postası ile Hasibu oturumunu da açar.
@@ -2675,241 +2174,14 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     String? customClientSecret,
     String? syncFolderPath,
     bool authenticateAppSession = false,
-  }) async {
-    state = state.copyWith(
-      syncStatus: state.syncStatus.copyWith(
-        stage: DriveSyncStage.syncing,
-        message: _googleAuthAdapter.isNativePlatform
-            ? 'Google oturumu açılıyor, cihaz onayı bekleniyor...'
-            : 'Edge tarayıcıda Google OAuth 2.0 oturumu açıldı, onay bekleniyor...',
-      ),
-    );
-
-    final result = await _googleAuthAdapter.signIn(
-      loginHintEmail: emailHint,
-      customClientId: customClientId,
-      customClientSecret: customClientSecret,
-    );
-
-    if (!result.success) {
-      state = state.copyWith(
-        syncStatus: state.syncStatus.copyWith(
-          stage: DriveSyncStage.error,
-          message: result.message,
-        ),
-        authSession: authenticateAppSession
-            ? state.authSession.copyWith(
-                isAuthenticated: false,
-                errorMessage: () => result.message,
-              )
-            : state.authSession,
+  }) =>
+      _cloudAuthController.signInWithGoogleViaBrowser(
+        emailHint: emailHint,
+        customClientId: customClientId,
+        customClientSecret: customClientSecret,
+        syncFolderPath: syncFolderPath,
+        authenticateAppSession: authenticateAppSession,
       );
-      return result;
-    }
-
-    if (result.accessToken.trim().isNotEmpty) {
-      try {
-        await _syncService.saveOAuthTokens(
-          accessToken: result.accessToken,
-          refreshToken:
-              result.refreshToken.trim().isEmpty ? null : result.refreshToken,
-        );
-      } catch (e) {
-        debugPrint('PdksProviders: saveOAuthTokens oturum uyarısı: $e');
-        state = state.copyWith(
-          syncStatus:
-              state.syncStatus.copyWith(message: 'OAuth token saklama hatası: $e'),
-        );
-      }
-    }
-
-    final resolvedGmail = result.email.isNotEmpty
-        ? result.email
-        : (emailHint?.trim() ?? state.companySettings.syncGmailAccount);
-    final resolvedFolder = (syncFolderPath != null &&
-            syncFolderPath.trim().isNotEmpty)
-        ? syncFolderPath.trim()
-        : (state.companySettings.syncFolderPath.isNotEmpty
-            ? state.companySettings.syncFolderPath
-            : GoogleDriveSyncService.detectDefaultGoogleDrivePath());
-
-    final prevSettingsGmail =
-        state.companySettings.syncGmailAccount.trim().toLowerCase();
-    final prevStoredGmail =
-        (await _syncService.getLastSyncedGmailAccount()).trim().toLowerCase();
-    final effectivePrevGmail =
-        prevSettingsGmail.isNotEmpty ? prevSettingsGmail : prevStoredGmail;
-    final normalizedNewGmail = resolvedGmail.trim().toLowerCase();
-    final bool isSwitchingToDifferentAccount = effectivePrevGmail.isNotEmpty &&
-        normalizedNewGmail.isNotEmpty &&
-        effectivePrevGmail != normalizedNewGmail;
-
-    if (isSwitchingToDifferentAccount) {
-      await _syncService.resetWorkspaceEncryptionToAccountAuto();
-      await _syncService.clearLocalAppSupportMirrors();
-      _syncService.clearRuntimeSyncCaches();
-      _db.resetForCloudAccountSwitch(
-        newGmailAccount: resolvedGmail,
-        syncFolderPath: resolvedFolder,
-        previousGmailAccount: effectivePrevGmail,
-      );
-      if (!mounted) return result;
-      state = state.copyWith(
-        branchInboxStatuses: const <BranchInboxDeviceStatus>[],
-        lastRestoreSummary: () => null,
-        authSession: authenticateAppSession
-            ? const AuthSession()
-            : state.authSession,
-      );
-      refreshDashboard();
-    } else {
-      final updated = state.companySettings.copyWith(
-        syncGmailAccount: resolvedGmail,
-        syncFolderPath: resolvedFolder,
-      );
-      _db.saveCompanySettings(updated);
-      refreshDashboard();
-    }
-
-    if (resolvedGmail.trim().isNotEmpty) {
-      await _syncService.setLastSyncedGmailAccount(resolvedGmail);
-    }
-
-    final pullRes = await _syncService.restoreFromCloud(
-      mode: CloudRestoreMode.merge,
-      isEmployeePortalOnly: false,
-      cloudOnly: isSwitchingToDifferentAccount,
-      skipDriveFolderFallback: isSwitchingToDifferentAccount &&
-          (syncFolderPath == null || syncFolderPath.trim().isEmpty),
-    );
-    if (!mounted) return result;
-    refreshDashboard();
-
-    final bool isMissingRemoteOnSwitch = isSwitchingToDifferentAccount &&
-        pullRes.summary == null &&
-        !pullRes.status.isDecryptionKeyMismatch &&
-        pullRes.status.stage == DriveSyncStage.error &&
-        pullRes.status.message.contains('bulunamadı');
-
-    if (pullRes.status.stage == DriveSyncStage.error &&
-        !isMissingRemoteOnSwitch) {
-      if (mounted) {
-        state = state.copyWith(syncStatus: pullRes.status);
-      }
-      if (authenticateAppSession) {
-        if (mounted) {
-          state = state.copyWith(
-            authSession: state.authSession.copyWith(
-              isAuthenticated: false,
-              errorMessage: () => null,
-            ),
-          );
-        }
-        return BrowserGoogleSignInResult(
-          success: true,
-          accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
-          email: resolvedGmail,
-          displayName: result.displayName,
-          requiresUserLogin: true,
-          message: pullRes.status.message,
-        );
-      }
-      return BrowserGoogleSignInResult(
-        success: true,
-        accessToken: result.accessToken,
-        refreshToken: result.refreshToken,
-        email: resolvedGmail,
-        displayName: result.displayName,
-        message: pullRes.status.message,
-      );
-    }
-
-    DriveSyncStatus finalSyncStatus = pullRes.status;
-    if (pullRes.summary == null) {
-      if (isSwitchingToDifferentAccount) {
-        finalSyncStatus = DriveSyncStatus(
-          stage: DriveSyncStage.synced,
-          lastSyncTime: DateTime.now(),
-          connectedGmail: resolvedGmail,
-          isCloudApiVerified: result.accessToken.trim().isNotEmpty,
-          isDriveFolderMirrored: false,
-          cloudProfileId: state.companySettings.cloudProfileId,
-          lastOperation: 'account_switch',
-          message:
-              'Google bulut oturumu açıldı ($resolvedGmail). Bulutta henüz yedek bulunamadı; temiz çalışma alanı hazır.',
-        );
-      } else {
-        finalSyncStatus = await _syncService.pushToCloud(
-          deviceName: 'Hasibu İlk Bulut Eşitleme',
-          force: true,
-          operationLabel: 'sync',
-        );
-      }
-    }
-    if (finalSyncStatus.connectedGmail.trim().isEmpty &&
-        resolvedGmail.isNotEmpty) {
-      finalSyncStatus = finalSyncStatus.copyWith(connectedGmail: resolvedGmail);
-    }
-    if (mounted) {
-      state = state.copyWith(syncStatus: finalSyncStatus);
-    }
-
-    if (authenticateAppSession) {
-      final activeAppUsers =
-          state.appUsers.where((u) => u.isActive).toList(growable: false);
-      if (activeAppUsers.isNotEmpty) {
-        AppUserAccount? matched;
-        final targetEmail = resolvedGmail.trim().toLowerCase();
-        if (targetEmail.isNotEmpty) {
-          for (final u in activeAppUsers) {
-            if ((u.linkedGmail ?? '').trim().toLowerCase() == targetEmail) {
-              matched = u;
-              break;
-            }
-          }
-        }
-        if (mounted) {
-          state = state.copyWith(
-            authSession: state.authSession.copyWith(
-              isAuthenticated: false,
-              errorMessage: () => null,
-            ),
-          );
-        }
-        return BrowserGoogleSignInResult(
-          success: true,
-          accessToken: result.accessToken,
-          refreshToken: result.refreshToken,
-          email: resolvedGmail,
-          displayName: result.displayName,
-          requiresUserLogin: true,
-          suggestedUsername: matched?.username,
-          message:
-              'Google bulut oturumu açık ($resolvedGmail). Devam etmek için kullanıcı adınız ve parolanızla giriş yapın.',
-        );
-      }
-
-      HasibuSecurityService.setFlagSecureEnabled(true);
-      final disp = result.displayName.trim().isNotEmpty
-          ? '${result.displayName.trim()} ($resolvedGmail)'
-          : (resolvedGmail.isNotEmpty ? resolvedGmail : 'Google Yönetici');
-      state = state.copyWith(
-        authSession: AuthSession(
-          isAuthenticated: true,
-          username: resolvedGmail.isNotEmpty ? resolvedGmail : 'google_admin',
-          displayName: disp,
-          role: UserRole.admin,
-          allowedModules: HasibuModule.activePhaseModules,
-        ),
-        activeModule: HasibuModule.pdksHr,
-        selectedBranchId: () => null,
-      );
-      refreshDashboard();
-    }
-
-    return result;
-  }
 
   /// Aktif bulut/yerel yedek klasörünü Windows Gezgini'nde (Explorer) açar.
   Future<String> openCloudSyncFolder([String? customFolder]) {
@@ -2917,42 +2189,8 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   }
 
   /// Bağlı Google (Gmail) hesabının bağlantısını keser.
-  Future<void> disconnectGmailSyncAccount() async {
-    final previousGmail = state.companySettings.syncGmailAccount.trim();
-    if (previousGmail.isNotEmpty) {
-      await _syncService.setLastSyncedGmailAccount(previousGmail);
-    }
-    final updated = state.companySettings.copyWith(
-      syncGmailAccount: '',
-    );
-    _db.saveCompanySettings(updated);
-    try {
-      await _googleAuthAdapter.signOut();
-    } catch (e) {
-      debugPrint('PdksProviders: disconnect signOut uyarısı: $e');
-    }
-    try {
-      await _syncService.clearTokens();
-    } catch (e) {
-      debugPrint('PdksProviders: disconnect clearTokens uyarısı: $e');
-      if (mounted) {
-        state = state.copyWith(
-          syncStatus: state.syncStatus.copyWith(message: 'Token silme uyarısı: $e'),
-        );
-      }
-    }
-    _syncService.clearRuntimeSyncCaches();
-    if (!mounted) return;
-    refreshDashboard();
-    state = state.copyWith(
-      branchInboxStatuses: const <BranchInboxDeviceStatus>[],
-      syncStatus: const DriveSyncStatus(
-        stage: DriveSyncStage.idle,
-        connectedGmail: '',
-        message: 'Google hesap bağlantısı kaldırıldı.',
-      ),
-    );
-  }
+  Future<void> disconnectGmailSyncAccount() =>
+      _cloudAuthController.disconnectGmailSyncAccount();
 
   /// Cihaz olmayan şubelerde Konum (GPS Geofence + Sahte GPS Kontrolü) doğrulaması ile
   /// personel giriş-çıkış kaydı oluşturur (QR kod yoklama güvenlik nedeniyle kaldırılmıştır).
@@ -3570,18 +2808,10 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   }
 
   /// Seçili tarihteki resmi PDKS & Puantaj çizelgesini Excel uyumlu (; ayraçlı) CSV metni olarak üretir.
-  String generateDailyPuantajCsv({bool onlyVisible = false}) {
-    // [LIC-05] Salt-Okunur (Read-Only) Abonelik Sonu Modunda resmi Excel/CSV Puantaj dışa aktarımını kilitle
-    if (state.isCommercialWriteLocked) {
-      return '';
-    }
-    final rows =
-        onlyVisible ? state.visibleStatuses : state.filteredByBranch;
-    return AttendanceReportEngine.generateDailyPuantajCsv(
-      selectedDate: state.selectedDate,
-      rows: rows,
-    );
-  }
+  String generateDailyPuantajCsv({bool onlyVisible = false}) =>
+      _reportExportController.generateDailyPuantajCsv(
+        onlyVisible: onlyVisible,
+      );
 
   /// Seçili tarih aralığı için tüm personellerin devam, geç kalma, izin, rapor ve devamsızlık özetini hesaplar.
   List<EmployeeAttendancePeriodSummary> buildAttendancePeriodReport({
@@ -3593,72 +2823,17 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     bool onlyWithAbsences = false,
     bool onlyWithLates = false,
     bool excludeSundays = false,
-  }) {
-    final parsedStart = DateTime.tryParse(startDateKey) ??
-        DateTime.tryParse(state.selectedDate) ??
-        DateTime.now();
-    final parsedEnd = DateTime.tryParse(endDateKey) ?? parsedStart;
-    var rangeStart =
-        DateTime(parsedStart.year, parsedStart.month, parsedStart.day);
-    var rangeEnd = DateTime(parsedEnd.year, parsedEnd.month, parsedEnd.day);
-    if (rangeStart.isAfter(rangeEnd)) {
-      final tmp = rangeStart;
-      rangeStart = rangeEnd;
-      rangeEnd = tmp;
-    }
-    if (rangeEnd.difference(rangeStart).inDays > 365) {
-      rangeStart = rangeEnd.subtract(const Duration(days: 365));
-    }
-
-    final startKey = formatDateKey(rangeStart);
-    final endKey = formatDateKey(rangeEnd);
-    final prevStartKey = AttendanceEvaluationEngine.previousDateKey(startKey);
-    final nextEndKey = AttendanceEvaluationEngine.nextDateKey(endKey);
-
-    final employees = _db
-        .getEmployees()
-        .where((e) => _isBranchAllowed(e.branchId))
-        .toList(growable: false);
-    final branches = _db.getBranches();
-    final departments = _db.getDepartments();
-    final shifts = _db.getShifts();
-    final shiftAssignments = _db.getShiftAssignments();
-    final logs = _db.getAttendanceLogsInDateRange(prevStartKey, nextEndKey);
-    final leaves = _db.getLeaveRecordsInDateRange(startKey, endKey);
-    final holidayByDate = {
-      for (final h in _db.getPublicHolidaysInDateRange(startKey, endKey))
-        h.dateKey: h,
-    };
-
-    final int? effectiveFilterBranchId =
-        (branchId != null && _isBranchAllowed(branchId))
-            ? branchId
-            : (_scopedBranchIds.length == 1 ? _scopedBranchIds.first : null);
-
-    return AttendanceReportEngine.buildAttendancePeriodReport(
-      startDateKey: startKey,
-      endDateKey: endKey,
-      employees: employees,
-      branchMap: {for (final b in branches) b.id: b},
-      deptMap: {for (final d in departments) d.id: d},
-      shiftMap: {for (final s in shifts) s.id: s},
-      fallbackBranch: branches.isNotEmpty
-          ? branches.first
-          : WorkplaceSeedData.branches.first,
-      fallbackShift:
-          shifts.isNotEmpty ? shifts.first : WorkplaceSeedData.shifts.first,
-      logsWithBoundaryDays: logs,
-      leaves: leaves,
-      holidayByDate: holidayByDate,
-      shiftAssignments: shiftAssignments,
-      filterBranchId: effectiveFilterBranchId,
-      departmentId: departmentId,
-      searchQuery: searchQuery,
-      onlyWithAbsences: onlyWithAbsences,
-      onlyWithLates: onlyWithLates,
-      excludeSundays: excludeSundays,
-    );
-  }
+  }) =>
+      _reportExportController.buildAttendancePeriodReport(
+        startDateKey: startDateKey,
+        endDateKey: endDateKey,
+        branchId: branchId,
+        departmentId: departmentId,
+        searchQuery: searchQuery,
+        onlyWithAbsences: onlyWithAbsences,
+        onlyWithLates: onlyWithLates,
+        excludeSundays: excludeSundays,
+      );
 
   /// Seçili ay için 1–31 günlük PDKS puantaj matrisini üretir.
   List<MonthlyPuantajRow> buildMonthlyPuantajMatrix({
@@ -3667,54 +2842,14 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     int? branchId,
     int? departmentId,
     String searchQuery = '',
-  }) {
-    final daysInMonth = DateTime(year, month + 1, 0).day;
-    final startKey = formatDateKey(DateTime(year, month, 1));
-    final endKey = formatDateKey(DateTime(year, month, daysInMonth));
-    final prevStartKey = AttendanceEvaluationEngine.previousDateKey(startKey);
-    final nextEndKey = AttendanceEvaluationEngine.nextDateKey(endKey);
-
-    final employees = _db
-        .getEmployees()
-        .where((e) => _isBranchAllowed(e.branchId))
-        .toList(growable: false);
-    final branches = _db.getBranches();
-    final departments = _db.getDepartments();
-    final shifts = _db.getShifts();
-    final shiftAssignments = _db.getShiftAssignments();
-    final logs = _db.getAttendanceLogsInDateRange(prevStartKey, nextEndKey);
-    final leaves = _db.getLeaveRecordsInDateRange(startKey, endKey);
-    final holidayByDate = {
-      for (final h in _db.getPublicHolidaysInDateRange(startKey, endKey))
-        h.dateKey: h,
-    };
-
-    final int? effectiveFilterBranchId =
-        (branchId != null && _isBranchAllowed(branchId))
-            ? branchId
-            : (_scopedBranchIds.length == 1 ? _scopedBranchIds.first : null);
-
-    return AttendanceReportEngine.buildMonthlyPuantajMatrix(
-      year: year,
-      month: month,
-      employees: employees,
-      branchMap: {for (final b in branches) b.id: b},
-      deptMap: {for (final d in departments) d.id: d},
-      shiftMap: {for (final s in shifts) s.id: s},
-      fallbackBranch: branches.isNotEmpty
-          ? branches.first
-          : WorkplaceSeedData.branches.first,
-      fallbackShift:
-          shifts.isNotEmpty ? shifts.first : WorkplaceSeedData.shifts.first,
-      logsWithBoundaryDays: logs,
-      leaves: leaves,
-      holidayByDate: holidayByDate,
-      shiftAssignments: shiftAssignments,
-      filterBranchId: effectiveFilterBranchId,
-      departmentId: departmentId,
-      searchQuery: searchQuery,
-    );
-  }
+  }) =>
+      _reportExportController.buildMonthlyPuantajMatrix(
+        year: year,
+        month: month,
+        branchId: branchId,
+        departmentId: departmentId,
+        searchQuery: searchQuery,
+      );
 
   String generateMonthlyPuantajCsv({
     required int year,
@@ -3722,21 +2857,14 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     int? branchId,
     int? departmentId,
     String searchQuery = '',
-  }) {
-    if (state.isCommercialWriteLocked) return '';
-    final rows = buildMonthlyPuantajMatrix(
-      year: year,
-      month: month,
-      branchId: branchId,
-      departmentId: departmentId,
-      searchQuery: searchQuery,
-    );
-    return AttendanceReportEngine.generateMonthlyPuantajCsv(
-      rows,
-      year: year,
-      month: month,
-    );
-  }
+  }) =>
+      _reportExportController.generateMonthlyPuantajCsv(
+        year: year,
+        month: month,
+        branchId: branchId,
+        departmentId: departmentId,
+        searchQuery: searchQuery,
+      );
 
   /// Seçili tarih aralığındaki Devam / Devamsızlık Raporunu Excel uyumlu (; ayraçlı) CSV olarak üretir.
   String generatePeriodAttendanceReportCsv({
@@ -3748,56 +2876,17 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     bool onlyWithAbsences = false,
     bool onlyWithLates = false,
     bool excludeSundays = false,
-  }) {
-    if (state.isCommercialWriteLocked) {
-      return '';
-    }
-    final rows = buildAttendancePeriodReport(
-      startDateKey: startDateKey,
-      endDateKey: endDateKey,
-      branchId: branchId,
-      departmentId: departmentId,
-      searchQuery: searchQuery,
-      onlyWithAbsences: onlyWithAbsences,
-      onlyWithLates: onlyWithLates,
-      excludeSundays: excludeSundays,
-    );
-    final rangeLabel = '${formatDisplayDate(startDateKey, includeTodayBadge: false)} - ${formatDisplayDate(endDateKey, includeTodayBadge: false)}';
-    final buf = StringBuffer();
-    buf.writeln(
-      'Tarih Aralığı;Kart No;Ad Soyad;Şube;Bölüm;Toplam Gün;Devam (Gün);Zamanında;Geç Kalma (Gün);Toplam Gecikme (Dk);Devamsızlık (Gün);İzinli (Gün);Raporlu (Gün);Eksik Çıkış (Gün);Net Çalışma (Saat);Fazla Mesai (Dk);Devam Oranı (%);Devamsız Tarihler',
-    );
-    for (final row in rows) {
-      final workedHours = (row.totalWorkedMinutes / 60.0).toStringAsFixed(1);
-      final rateStr = row.attendanceRatePercent.toStringAsFixed(1);
-      final absentDatesStr = row.absentDateKeys.isEmpty
-          ? '-'
-          : row.absentDateKeys
-              .map((d) => formatDisplayDate(d, includeTodayBadge: false))
-              .join(', ');
-      buf.writeln(
-        '${AttendanceReportEngine.sanitizeCsvCell(rangeLabel)};'
-        '${AttendanceReportEngine.sanitizeCsvCell(row.employee.cardNo)};'
-        '${AttendanceReportEngine.sanitizeCsvCell(row.employee.fullName)};'
-        '${AttendanceReportEngine.sanitizeCsvCell(row.branch.name)};'
-        '${AttendanceReportEngine.sanitizeCsvCell(row.department.name)};'
-        '${row.totalDays};'
-        '${row.presentDays};'
-        '${row.onTimeDays};'
-        '${row.lateDays};'
-        '${row.totalLateMinutes};'
-        '${row.absentDays};'
-        '${row.onLeaveDays};'
-        '${row.sickReportDays};'
-        '${row.missingCheckOutDays};'
-        '$workedHours;'
-        '${row.totalOvertimeMinutes};'
-        '%$rateStr;'
-        '${AttendanceReportEngine.sanitizeCsvCell(absentDatesStr)}',
+  }) =>
+      _reportExportController.generatePeriodAttendanceReportCsv(
+        startDateKey: startDateKey,
+        endDateKey: endDateKey,
+        branchId: branchId,
+        departmentId: departmentId,
+        searchQuery: searchQuery,
+        onlyWithAbsences: onlyWithAbsences,
+        onlyWithLates: onlyWithLates,
+        excludeSundays: excludeSundays,
       );
-    }
-    return buf.toString();
-  }
 
   /// Personelin özlük dosyasına resmi evrak dijital kopyası ekler veya günceller.
   Future<void> savePersonnelDocument(PersonnelDocument doc) async {
@@ -3862,122 +2951,12 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   }
 
   /// Manuel Google Drive Yedekleme & Cihazlar Arası Uzlaştırma (Zikirce_ modeli)
-  Future<void> syncWithGoogleDriveNow() async {
-    // [LIC-05] Salt-Okunur (Read-Only) Abonelik Sonu / Saat Manipülasyonu Kilidi
-    if (state.isCommercialWriteLocked) {
-      state = state.copyWith(
-        syncStatus: state.syncStatus.copyWith(
-          stage: DriveSyncStage.error,
-          message:
-              'KİLİTLİ (Salt-Okunur Mod): ${state.licenseStatusMessage} — Google Drive senkronizasyonu devre dışı bırakıldı.',
-        ),
-      );
-      return;
-    }
-
-    final isEmployeePortal = state.authSession.role == UserRole.employee;
-    state = state.copyWith(
-      isCloudBusy: true,
-      syncStatus: state.syncStatus.copyWith(
-        stage: DriveSyncStage.syncing,
-        message: 'Google Drive (AES-256-GCM) ile eşitleniyor...',
-      ),
-    );
-    try {
-      final pullStatus = await _syncService.pullAndReconcile(
-        isEmployeePortalOnly: isEmployeePortal,
-      );
-      if (!mounted) return;
-      if (pullStatus.stage == DriveSyncStage.error) {
-        refreshDashboard();
-        if (mounted) {
-          state = state.copyWith(syncStatus: pullStatus);
-        }
-        return;
-      }
-      final pushStatus = await _syncService.pushToCloud(
-        deviceName: 'Hasibu Cihaz Senkronizasyonu',
-        force: true,
-        isEmployeePortalOnly: isEmployeePortal,
-        employeeCardNo: state.authSession.employeeCardNo,
-        operationLabel: 'sync',
-      );
-      if (!mounted) return;
-      refreshDashboard();
-      if (mounted) {
-        state = state.copyWith(syncStatus: pushStatus);
-      }
-    } catch (e) {
-      debugPrint('PdksProviders: syncWithGoogleDriveNow hatası: $e');
-      if (mounted) {
-        state = state.copyWith(
-          syncStatus: state.syncStatus.copyWith(
-            stage: DriveSyncStage.error,
-            lastSyncTime: DateTime.now(),
-            message: 'Google Drive eşitleme hatası: $e',
-          ),
-        );
-      }
-    } finally {
-      if (mounted) {
-        state = state.copyWith(isCloudBusy: false);
-      }
-    }
-  }
+  Future<void> syncWithGoogleDriveNow() =>
+      _cloudSyncController.syncWithGoogleDriveNow();
 
   /// Buluta anında manuel şifreli yedekleme yapar (Buluta Yedekle).
-  Future<DriveSyncStatus> backupToCloudNow({String? profileId}) async {
-    if (state.isCommercialWriteLocked) {
-      final errStatus = state.syncStatus.copyWith(
-        stage: DriveSyncStage.error,
-        message:
-            'KİLİTLİ (Salt-Okunur Mod): ${state.licenseStatusMessage} — Buluta yedekleme devre dışı bırakıldı.',
-      );
-      state = state.copyWith(syncStatus: errStatus);
-      return errStatus;
-    }
-
-    final isEmployeePortal = state.authSession.role == UserRole.employee;
-    state = state.copyWith(
-      isCloudBusy: true,
-      syncStatus: state.syncStatus.copyWith(
-        stage: DriveSyncStage.syncing,
-        message: 'Bulut yedeği hazırlanıp yükleniyor...',
-      ),
-    );
-    try {
-      final status = await _syncService.pushToCloud(
-        deviceName: 'Hasibu Manuel Bulut Yedekleme',
-        force: true,
-        isEmployeePortalOnly: isEmployeePortal,
-        employeeCardNo: state.authSession.employeeCardNo,
-        profileId: profileId,
-        operationLabel: 'backup',
-      );
-      if (mounted) {
-        state = state.copyWith(syncStatus: status);
-      }
-      if (mounted && status.isTrulySynced) {
-        await refreshAvailableCloudBackups();
-      }
-      return status;
-    } catch (e) {
-      debugPrint('PdksProviders: backupToCloudNow hatası: $e');
-      final errStatus = state.syncStatus.copyWith(
-        stage: DriveSyncStage.error,
-        lastSyncTime: DateTime.now(),
-        message: 'Buluta yedekleme hatası: $e',
-      );
-      if (mounted) {
-        state = state.copyWith(syncStatus: errStatus);
-      }
-      return errStatus;
-    } finally {
-      if (mounted) {
-        state = state.copyWith(isCloudBusy: false);
-      }
-    }
-  }
+  Future<DriveSyncStatus> backupToCloudNow({String? profileId}) =>
+      _cloudSyncController.backupToCloudNow(profileId: profileId);
 
   /// Buluttan şifreli yedeği indirir ve seçilen stratejiye göre geri yükler (Buluttan Yükle).
   Future<({DriveSyncStatus status, CloudRestoreSummary? summary})>
@@ -3986,72 +2965,17 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     CloudRestoreMode mode = CloudRestoreMode.merge,
     bool cloudOnly = false,
     String? overrideWorkspaceKey,
-  }) async {
-    if (state.isCommercialWriteLocked) {
-      final errStatus = state.syncStatus.copyWith(
-        stage: DriveSyncStage.error,
-        message:
-            'KİLİTLİ (Salt-Okunur Mod): ${state.licenseStatusMessage} — Buluttan geri yükleme devre dışı bırakıldı.',
-      );
-      state = state.copyWith(syncStatus: errStatus);
-      return (status: errStatus, summary: null);
-    }
-
-    final isEmployeePortal = state.authSession.role == UserRole.employee;
-    state = state.copyWith(
-      isCloudBusy: true,
-      syncStatus: state.syncStatus.copyWith(
-        stage: DriveSyncStage.syncing,
-        message: 'Bulut yedeği indiriliyor ve uygulanıyor...',
-      ),
-    );
-    try {
-      final res = await _syncService.restoreFromCloud(
+  }) =>
+      _cloudSyncController.restoreFromCloudNow(
         profileId: profileId,
         mode: mode,
-        isEmployeePortalOnly: isEmployeePortal,
         cloudOnly: cloudOnly,
         overrideWorkspaceKey: overrideWorkspaceKey,
       );
-      if (!mounted) return res;
-      if (res.summary != null || res.status.isTrulySynced) {
-        refreshDashboard();
-        _configureAutoPollTimer();
-        _configureAutoCloudBackupTimer();
-      }
-      if (mounted) {
-        state = state.copyWith(
-          syncStatus: res.status,
-          lastRestoreSummary: res.summary != null ? () => res.summary : null,
-        );
-      }
-      return res;
-    } catch (e) {
-      debugPrint('PdksProviders: restoreFromCloudNow hatası: $e');
-      final errStatus = state.syncStatus.copyWith(
-        stage: DriveSyncStage.error,
-        lastSyncTime: DateTime.now(),
-        message: 'Buluttan yükleme hatası: $e',
-      );
-      if (mounted) {
-        state = state.copyWith(syncStatus: errStatus);
-      }
-      return (status: errStatus, summary: null);
-    } finally {
-      if (mounted) {
-        state = state.copyWith(isCloudBusy: false);
-      }
-    }
-  }
 
   /// Bağlı Google Drive hesabındaki ve klasöründeki tüm yedek profillerini tarar.
-  Future<List<CloudBackupProfileInfo>> refreshAvailableCloudBackups() async {
-    final list = await _syncService.listAvailableCloudBackups();
-    if (mounted) {
-      state = state.copyWith(availableCloudBackups: list);
-    }
-    return list;
-  }
+  Future<List<CloudBackupProfileInfo>> refreshAvailableCloudBackups() =>
+      _cloudSyncController.refreshAvailableCloudBackups();
 
   /// Otomatik bulut yedekleme ve aktif yedek profili (kasa) ayarlarını günceller.
   Future<void> updateCloudBackupSettings({
@@ -4066,7 +2990,7 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
         : null;
     final updated = state.companySettings.copyWith(
       autoCloudBackupEnabled: autoCloudBackupEnabled,
-      autoCloudBackupMinutes: autoCloudBackupMinutes?.clamp(5, 1440),
+      autoCloudBackupMinutes: autoCloudBackupMinutes == null ? null : CloudSyncIntervalPresets.normalize(autoCloudBackupMinutes),
       autoCloudBackupOnChange: autoCloudBackupOnChange,
       cloudProfileId: normalizedProfile,
       cloudProfileLabel: cloudProfileLabel?.trim().isNotEmpty == true
@@ -4078,13 +3002,23 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
     _configureAutoCloudBackupTimer();
   }
 
+  Future<CloudAutoPullCheckResult> checkAndPullNewerCloudBackup({
+    String trigger = 'startup',
+    bool forceCheck = false,
+  }) =>
+      _cloudSyncController.checkAndPullNewerCloudBackup(
+        trigger: trigger,
+        forceCheck: forceCheck,
+      );
+
+  Future<void> runPeriodicCloudSync() =>
+      _cloudSyncController.runPeriodicCloudSync();
+
   /// Uygulama yeniden açıldığında kalıcı Google Bulut oturumunu geri yükler.
-  Future<void> restorePersistedGoogleSession() async {
-    final restored = await _syncService.restorePersistedGoogleSession();
-    if (mounted && restored != null) {
-      state = state.copyWith(syncStatus: restored);
-    }
-  }
+  Future<void> restorePersistedGoogleSession({bool autoPullIfNewer = true}) =>
+      _cloudSyncController.restorePersistedGoogleSession(
+        autoPullIfNewer: autoPullIfNewer,
+      );
 
   Future<String> getCloudWorkspaceKey() => _syncService.getWorkspaceKey();
 
@@ -4295,7 +3229,7 @@ class PdksDashboardNotifier extends StateNotifier<PdksDashboardState> {
   @override
   void dispose() {
     _autoPollTimer?.cancel();
-    _autoCloudBackupTimer?.cancel();
+    _autoSyncCoordinator.dispose();
     _branchInboxPullTimer?.cancel();
     _realtimeUploadDebounce?.cancel();
     for (final sub in _realtimeSubs) {

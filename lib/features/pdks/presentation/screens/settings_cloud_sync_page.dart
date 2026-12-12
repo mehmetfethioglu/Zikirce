@@ -186,8 +186,9 @@ class _CloudSyncFormCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          const CloudBackupQuickCard(
+          CloudBackupQuickCard(
             onPickFolder: EmployeeProfileAvatar.pickFolderFromDesktop,
+            onOpenCenter: onOpenSyncCenter,
           ),
         ],
       ),

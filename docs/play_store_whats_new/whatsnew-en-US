@@ -1,5 +1,4 @@
-What's new in v1.0.19:
-• Multi-Terminal & Health: 1-N branch terminals, 85%+ capacity alerts & safe log purge.
-• Two-Way Bridge: Encrypted Drive command queue for remote clock/staff sync, plus 4-punch & night-shift fixes.
-• Kiosk & Privacy: Card/PIN Tablet Kiosk, biometric consent guard & one-click template wipe.
-• New Design & Guide: Minimalist icon, 7 themes & 20-topic in-app user guide.
+What's new in v1.0.20:
+• Startup Cloud Auto-Sync: Automatically checks Google Drive on launch and pulls newer backups using lossless merge.
+• Custom Check Interval: Adjust sync/check frequency (1–1440 min presets or custom) directly beside the Auto-Sync toggle.
+• Reliability & Architecture: Silent OAuth token refresh, per-device interval preservation, and Strangler Fig modularization.

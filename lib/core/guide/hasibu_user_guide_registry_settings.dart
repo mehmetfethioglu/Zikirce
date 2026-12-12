@@ -136,6 +136,7 @@ const List<HasibuUserGuideSection> hasibuSettingsGuideSections =
       'Google OAuth 2.0 oturumu açma, Doğrula & Kaydet ve bağlı Gmail hesabı göstergesi.',
       'AES-256-GCM uçtan uca şifreleme anahtarı yönetimi ve anahtar kopyalama/doğrulama.',
       'Kayıpsız Birleştir veya Tam Geri Yükle (Üzerine Yaz) seçenekleriyle buluttan veri indirme.',
+      'Açılışta ve belirlenen kontrol sıklığında (1–1440 dk / Özel) buluttaki güncel yedeği otomatik çekme.',
       'Şube kutusu (branch inbox) ve çift yönlü şube komut kuyruğu (branch commands) senkronizasyonu.',
       'Uzaktan komut kuyruğuyla yerel ağda olmadan şube terminallerine Saat Eşitle, Kadro Gönder ve Sağlık Kontrolü gönderme.',
     ],
@@ -145,6 +146,7 @@ const List<HasibuUserGuideSection> hasibuSettingsGuideSections =
       'Google hesabınızı bağlayıp Doğrula & Kaydet ile Drive erişimini onaylayın.',
       'Şifreleme anahtarınızı güvenli bir yerde yedekleyin; başka cihazda açarken aynı anahtar gerekecektir.',
       'Merkezde Buluta Yedekle, diğer cihazlarda ise Buluttan Yükle ile verileri senkronize edin.',
+      'Otomatik Senkronizasyon anahtarını açtığınızda hemen yanında çıkan kontrol sıklığı menüsünden 1–1440 dk arası veya özel bir süre belirleyin; açılışta güncel yedek otomatik çekilir.',
     ],
     tips: <String>[
       'Farklı bir Google hesabına geçerseniz yerel veriler yeni hesapla karışmaması için otomatik izole edilir.',
