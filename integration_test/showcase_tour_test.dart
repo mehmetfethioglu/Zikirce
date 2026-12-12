@@ -14,6 +14,7 @@ class _ShowcaseChapter {
   final bool tapCounter;
   final bool closeSheetAfter;
   final bool scrollDown;
+  final String customFlow;
 
   const _ShowcaseChapter({
     required this.id,
@@ -22,6 +23,7 @@ class _ShowcaseChapter {
     this.tapCounter = false,
     this.closeSheetAfter = false,
     this.scrollDown = true,
+    this.customFlow = '',
   });
 }
 
@@ -106,7 +108,105 @@ const List<_ShowcaseChapter> _chapters = [
     title: 'Ayarlar, Tema & Widgetlar',
     route: '/settings',
   ),
+  _ShowcaseChapter(
+    id: '15_kaza_manager',
+    title: 'Oruç ve Namaz Kaza Yönetimi',
+    route: '/namaz',
+    scrollDown: false,
+    customFlow: 'kaza_manager',
+  ),
+  _ShowcaseChapter(
+    id: '16_oruc_takibi',
+    title: 'Ramazan Oruç & Nafile Takibi',
+    route: '/namaz?tab=2',
+    scrollDown: false,
+    customFlow: 'oruc_takibi',
+  ),
 ];
+
+Future<void> _scrollVerticalUntilFound(
+  WidgetTester tester,
+  Finder target, {
+  int maxDrags = 6,
+}) async {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  for (var i = 0; i < maxDrags; i++) {
+    if (target.hitTestable().evaluate().isNotEmpty) {
+      break;
+    }
+    await tester.dragFrom(
+      Offset(size.width / 2, size.height * 0.72),
+      Offset(0, -size.height * 0.42),
+    );
+    await _pumpFrames(tester, 3);
+  }
+}
+
+Future<void> _runKazaManagerFlow(WidgetTester tester, String chapterId) async {
+  final settingsFinder = find.byIcon(Icons.settings_rounded);
+  await _scrollVerticalUntilFound(tester, settingsFinder);
+  if (settingsFinder.evaluate().isNotEmpty) {
+    await tester.tap(settingsFinder.first);
+    await _pumpFrames(tester, 8);
+  }
+  _emit('SHOWCASE_SHOT:$chapterId');
+  await _pumpFrames(tester, 4);
+
+  final addFinder = find.byIcon(Icons.add_circle_rounded);
+  for (var i = 0; i < 3; i++) {
+    if (addFinder.evaluate().isNotEmpty) {
+      await tester.tap(addFinder.first);
+      await _pumpFrames(tester, 4);
+    }
+  }
+  final removeFinder = find.byIcon(Icons.remove_circle_outline_rounded);
+  if (removeFinder.evaluate().isNotEmpty) {
+    await tester.tap(removeFinder.first);
+    await _pumpFrames(tester, 5);
+  }
+  final navContext = appRootNavigatorKey.currentContext;
+  if (navContext != null && navContext.mounted) {
+    await Navigator.of(navContext).maybePop();
+    await _pumpFrames(tester, 4);
+  }
+}
+
+Future<void> _runOrucTakibiFlow(WidgetTester tester, String chapterId) async {
+  final ramadanPill = find.textContaining('Ramazan');
+  if (ramadanPill.evaluate().isNotEmpty) {
+    await _scrollVerticalUntilFound(tester, ramadanPill, maxDrags: 3);
+    if (ramadanPill.hitTestable().evaluate().isNotEmpty) {
+      await tester.tap(ramadanPill.first);
+      await _pumpFrames(tester, 5);
+    }
+  }
+  final excusedFinder = find.text('Mazeretli');
+  await _scrollVerticalUntilFound(tester, excusedFinder, maxDrags: 5);
+  if (excusedFinder.hitTestable().evaluate().isNotEmpty) {
+    await tester.tap(excusedFinder.first);
+    await _pumpFrames(tester, 6);
+  }
+  _emit('SHOWCASE_SHOT:$chapterId');
+  await _pumpFrames(tester, 5);
+
+  final fastedFinder = find.text('Tutuldu');
+  if (fastedFinder.hitTestable().evaluate().isNotEmpty) {
+    await tester.tap(fastedFinder.first);
+    await _pumpFrames(tester, 5);
+  }
+
+  final ucAylarPill = find.textContaining('Üç Aylar');
+  if (ucAylarPill.evaluate().isNotEmpty) {
+    await tester.tap(ucAylarPill.first);
+    await _pumpFrames(tester, 5);
+  }
+  final nafileFinder = find.text('Bugün Nafile Oruç Tuttum');
+  await _scrollVerticalUntilFound(tester, nafileFinder, maxDrags: 5);
+  if (nafileFinder.hitTestable().evaluate().isNotEmpty) {
+    await tester.tap(nafileFinder.first);
+    await _pumpFrames(tester, 7);
+  }
+}
 
 void _emit(String line) {
   // ignore: avoid_print
@@ -213,36 +313,42 @@ void main() {
               await _dismissOverlayPrompts(tester);
             }
 
-            _emit('SHOWCASE_SHOT:${chapter.id}');
-            await _pumpFrames(tester, 4);
-
-            if (chapter.tapCounter) {
-              final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-              final center = Offset(size.width / 2, size.height * 0.54);
-              for (var i = 0; i < 3; i++) {
-                await tester.tapAt(center);
-                await _pumpFrames(
-                  tester,
-                  3,
-                  step: const Duration(milliseconds: 220),
-                );
-              }
-            } else if (chapter.scrollDown) {
-              final size = tester.view.physicalSize / tester.view.devicePixelRatio;
-              await tester.dragFrom(
-                Offset(size.width / 2, size.height * 0.72),
-                Offset(0, -size.height * 0.25),
-              );
-              await _pumpFrames(tester, 4);
+            if (chapter.customFlow == 'kaza_manager') {
+              await _runKazaManagerFlow(tester, chapter.id);
+            } else if (chapter.customFlow == 'oruc_takibi') {
+              await _runOrucTakibiFlow(tester, chapter.id);
             } else {
+              _emit('SHOWCASE_SHOT:${chapter.id}');
               await _pumpFrames(tester, 4);
-            }
 
-            if (chapter.closeSheetAfter) {
-              final navContext = appRootNavigatorKey.currentContext;
-              if (navContext != null && navContext.mounted) {
-                await Navigator.of(navContext).maybePop();
-                await _pumpFrames(tester, 3);
+              if (chapter.tapCounter) {
+                final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+                final center = Offset(size.width / 2, size.height * 0.54);
+                for (var i = 0; i < 3; i++) {
+                  await tester.tapAt(center);
+                  await _pumpFrames(
+                    tester,
+                    3,
+                    step: const Duration(milliseconds: 220),
+                  );
+                }
+              } else if (chapter.scrollDown) {
+                final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+                await tester.dragFrom(
+                  Offset(size.width / 2, size.height * 0.72),
+                  Offset(0, -size.height * 0.25),
+                );
+                await _pumpFrames(tester, 4);
+              } else {
+                await _pumpFrames(tester, 4);
+              }
+
+              if (chapter.closeSheetAfter) {
+                final navContext = appRootNavigatorKey.currentContext;
+                if (navContext != null && navContext.mounted) {
+                  await Navigator.of(navContext).maybePop();
+                  await _pumpFrames(tester, 3);
+                }
               }
             }
           } catch (e) {

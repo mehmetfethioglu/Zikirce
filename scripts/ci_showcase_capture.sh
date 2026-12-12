@@ -175,11 +175,12 @@ fi
 
 ffprobe -v error -show_entries format=duration,size -of default=noprint_wrappers=1 "$OUT_DIR/master_showcase.mp4" || true
 
-python3 - "$PLATFORM" << 'PY'
+python3 - "$PLATFORM" "$FEATURE_FILTER" << 'PY'
 import hashlib, json, re, sys, time
 from pathlib import Path
 
 platform = sys.argv[1]
+feature_filter = (sys.argv[2] if len(sys.argv) > 2 else "all").strip().lower()
 out_dir = Path("build/showcase_output")
 log_text = (out_dir / "tour.log").read_text(encoding="utf-8", errors="ignore")
 rec_file = out_dir / "rec_start_ms.txt"
@@ -220,7 +221,9 @@ master = out_dir / "master_showcase.mp4"
 mp4_size = master.stat().st_size if master.exists() else 0
 has_moov = b"moov" in master.read_bytes() if master.exists() else False
 print(f"Manifest chapters={len(chapters)}, unique_screenshots={len(hashes)}, master_mp4_bytes={mp4_size}, has_moov={has_moov}")
-if len(chapters) < 12 or len(hashes) < 10 or mp4_size < 150000 or not has_moov:
+min_chapters = 12 if feature_filter in ("", "all") else 1
+min_hashes = 10 if feature_filter in ("", "all") else 1
+if len(chapters) < min_chapters or len(hashes) < min_hashes or mp4_size < 150000 or not has_moov:
     sys.exit(1)
 PY
 VERIFY_EXIT=$?
