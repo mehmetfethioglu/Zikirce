@@ -10,21 +10,16 @@ import '../../network/domain/edge_worker_sync_service.dart';
 import '../../onboarding/domain/user_guide_service.dart';
 import '../../onboarding/presentation/kilerce_user_guide_screen.dart';
 import '../../profile/presentation/widgets/profile_avatar_menu_button.dart';
-import '../../recipes/domain/meal_module_notifier.dart';
+import '../../recipes/providers/recipe_providers.dart';
 import '../../recipes/presentation/meal_plan_home_screen.dart';
 import '../../recipes/presentation/recipe_explorer_screen.dart';
 import '../../taklit_tagsis/domain/taklit_tagsis_service.dart';
 import '../domain/expiry_reminder_service.dart';
 import '../domain/kiler_service.dart';
+import 'kilerce_hub_controller.dart';
 import 'shopping_and_profile_screen.dart';
 
-class KilerceHubController {
-  static ValueChanged<int>? _tabSwitcher;
-
-  static void switchToTab(int index) {
-    _tabSwitcher?.call(index);
-  }
-}
+export 'kilerce_hub_controller.dart';
 
 class KilerceHubScreen extends StatefulWidget {
   final int initialTabIndex;
@@ -50,7 +45,7 @@ class _KilerceHubScreenState extends State<KilerceHubScreen>
   void initState() {
     super.initState();
     _currentIndex = widget.initialTabIndex.clamp(0, 2);
-    KilerceHubController._tabSwitcher = _switchTab;
+    KilerceHubController.registerTabSwitcher(_switchTab);
     if (KilerService.instance.value.pantryItems.isEmpty &&
         !KilerService.instance.value.isLoading) {
       KilerService.instance.loadAll();
@@ -128,9 +123,7 @@ class _KilerceHubScreenState extends State<KilerceHubScreen>
       KilerceNotificationService.instance.stopAutoSync();
       EdgeWorkerSyncService.dispose();
     }
-    if (KilerceHubController._tabSwitcher == _switchTab) {
-      KilerceHubController._tabSwitcher = null;
-    }
+    KilerceHubController.clearTabSwitcher(_switchTab);
     super.dispose();
   }
 

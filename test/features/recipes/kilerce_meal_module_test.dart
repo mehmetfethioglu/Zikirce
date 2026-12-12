@@ -9,11 +9,11 @@ import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/kiler/domain/kiler_service.dart';
 import 'package:organicscore/features/recipes/data/in_memory_meal_module_repository.dart';
 import 'package:organicscore/features/recipes/data/kilerce_recipe_catalog.dart';
-import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
 import 'package:organicscore/features/recipes/domain/meal_plan_generator.dart';
 import 'package:organicscore/features/recipes/domain/recipe_recommendation_engine.dart';
 import 'package:organicscore/features/recipes/presentation/meal_plan_home_screen.dart';
 import 'package:organicscore/features/recipes/presentation/recipe_explorer_screen.dart';
+import 'package:organicscore/features/recipes/providers/recipe_providers.dart';
 
 void main() {
   final DateTime now = DateTime.now();
@@ -115,6 +115,10 @@ void main() {
       ),
     ];
   }
+
+  setUpAll(() {
+    RecipeRecommendationEngine.registerCatalog(kilerceMasterRecipes);
+  });
 
   group('Kilerce Kapsamlı Yemek Listesi & Tarifler Modülü Testleri', () {
     test('Katalog bütünlüğü: ≥100 benzersiz tarif, 7 bölge, 7 kategori ve %100 geçerli etiketler', () {

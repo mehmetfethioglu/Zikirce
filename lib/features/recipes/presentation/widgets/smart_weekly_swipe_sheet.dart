@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../kiler/domain/kiler_service.dart';
-import '../../domain/meal_module_notifier.dart';
 import '../../domain/recipe_recommendation_engine.dart';
-import '../../domain/recipe_taste_notifier.dart';
+import '../../providers/recipe_providers.dart';
 import '../kitchen_prompt_actions.dart';
 import 'recipe_taste_swipe_deck.dart';
 

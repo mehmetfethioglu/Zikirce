@@ -5,16 +5,16 @@ import 'package:organicscore/core/theme/app_theme.dart';
 import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/kiler/domain/kiler_service.dart';
 import 'package:organicscore/features/recipes/data/in_memory_meal_module_repository.dart';
+import 'package:organicscore/features/recipes/data/kilerce_recipe_catalog.dart';
 import 'package:organicscore/features/recipes/data/shared_prefs_recipe_taste_repository.dart';
-import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
 import 'package:organicscore/features/recipes/domain/meal_plan_generator.dart';
 import 'package:organicscore/features/recipes/domain/recipe_recommendation_engine.dart';
-import 'package:organicscore/features/recipes/domain/recipe_taste_notifier.dart';
 import 'package:organicscore/features/recipes/presentation/meal_plan_home_screen.dart';
 import 'package:organicscore/features/recipes/presentation/recipe_explorer_screen.dart';
 import 'package:organicscore/features/recipes/presentation/widgets/recipe_taste_card_content.dart';
 import 'package:organicscore/features/recipes/presentation/widgets/recipe_taste_swipe_deck.dart';
 import 'package:organicscore/features/recipes/presentation/widgets/smart_weekly_swipe_sheet.dart';
+import 'package:organicscore/features/recipes/providers/recipe_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 KilerRecipe _buildTestRecipe({
@@ -65,6 +65,10 @@ PantryItem _buildTestPantryItem(String tag, {int daysToExpire = 10}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  setUpAll(() {
+    RecipeRecommendationEngine.registerCatalog(kilerceMasterRecipes);
+  });
 
   setUp(() {
     SharedPreferences.setMockInitialValues({});

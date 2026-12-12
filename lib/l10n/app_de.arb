@@ -1,0 +1,29 @@
+{
+  "@@locale": "de",
+  "appTitle": "Kilerce: Vorrat, Barcode & Rezepte",
+  "brandTagline": "BARCODE • VORRAT • REZEPTE",
+  "tabMealPlan": "Essensplan",
+  "tabPantry": "Mein Vorrat",
+  "tabRecipes": "Rezepte",
+  "tabScanner": "Barcode & Analyse",
+  "tabShoppingProfile": "Einkauf",
+  "pantrySummaryBadge": "{count} Artikel • Wert {score}",
+  "@pantrySummaryBadge": {
+    "placeholders": {
+      "count": { "type": "int" },
+      "score": { "type": "int" }
+    }
+  },
+  "taklitTagsisTooltip": "Offizielle Lebensmittelwarnungen",
+  "expiryAlertTitle": "Frische-Erinnerung",
+  "expiryAlertSubtitle": "Freundliche tägliche Erinnerung vor Ablauf der Frische",
+  "backupSuccessMessage": "Vorrats-, Rezept- und Profildaten gesichert",
+  "restoreSuccessMessage": "Alle Kilerce-Daten wiederhergestellt",
+  "sharedHouseholdTitle": "Gemeinsamer Haushaltsvorrat",
+  "sharedHouseholdSubtitle": "Vorrat und Einkaufsliste live mit Familie oder WG teilen",
+  "cookingModeTitle": "Kochmodus",
+  "voiceEntryTooltip": "Artikel per Sprache hinzufügen",
+  "fridgePhotoScanTitle": "Kühlschrank-Foto scannen",
+  "fridgePhotoScanSubtitle": "Kühlschrank fotografieren und erkannte Lebensmittel direkt speichern.",
+  "monthlySavingsTitle": "Monatlich geretteter Wert"
+}

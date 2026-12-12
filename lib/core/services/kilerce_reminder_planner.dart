@@ -1,6 +1,7 @@
 import '../../features/kiler/domain/kiler_models.dart';
 import '../../features/recipes/domain/recipe_models.dart';
-import 'kilerce_notification_service.dart';
+import 'kilerce_notification_copy.dart';
+import 'kilerce_notification_models.dart';
 
 class ScheduledReminderSpec {
   final int id;
@@ -57,7 +58,7 @@ class KilerceReminderPlanner {
     required String channelId,
   }) {
     final MorningTriggerWindow firstWindow =
-        KilerceNotificationService.computeNextMorningTrigger(
+        KilerceMenuPayloadBuilder.computeNextMorningTrigger(
       now: now,
       hour: hour,
       minute: minute,
@@ -78,7 +79,7 @@ class KilerceReminderPlanner {
       final int id = menuBaseId + offset;
 
       final payload =
-          KilerceNotificationService.buildMenuMissingNotificationPayload(
+          KilerceMenuPayloadBuilder.buildMenuMissingNotificationPayload(
         dateIso: dateIso,
         entries: entries,
         recipeById: recipeById,
@@ -117,7 +118,7 @@ class KilerceReminderPlanner {
     final int sktHour = (morningHour + (offsetMinutes ~/ 60)) % 24;
     final int sktMinute = offsetMinutes % 60;
     final MorningTriggerWindow firstWindow =
-        KilerceNotificationService.computeNextMorningTrigger(
+        KilerceMenuPayloadBuilder.computeNextMorningTrigger(
       now: now,
       hour: sktHour,
       minute: sktMinute,
@@ -150,18 +151,24 @@ class KilerceReminderPlanner {
       }
 
       expiring.sort((a, b) => a.days.compareTo(b.days));
-      final String previewNames =
-          expiring.take(3).map((e) => e.item.name).join(', ');
-      final String title = '${expiring.length} ürünün SKT\'si yaklaşıyor';
-      final String body =
-          '$previewNames için Kilerce kurtarma tariflerine göz atın.';
+      final NotificationMessage msg = KilerceNotificationCopy.buildExpiryMessage(
+        items: expiring
+            .map(
+              (e) => ExpiringItemSummary(
+                name: e.item.name,
+                daysRemaining: e.days,
+              ),
+            )
+            .toList(),
+        variantSeed: triggerAt.day,
+      );
 
       toSchedule.add(
         ScheduledReminderSpec(
           id: id,
           channelId: channelId,
-          title: title,
-          body: body,
+          title: msg.title,
+          body: msg.body,
           triggerAtMillis: triggerAt.millisecondsSinceEpoch,
         ),
       );

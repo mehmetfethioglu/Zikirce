@@ -1,8 +1,8 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
-import '../../recipes/data/kilerce_cloud_recipe_client.dart';
-import '../../recipes/data/kilerce_edge_config.dart';
+import '../../../core/config/kilerce_edge_config.dart';
+import '../../../core/network/kilerce_edge_auth.dart';
 
 /// Structured food line item extracted by Gemini 2.5 Flash-Lite from a grocery receipt.
 class CloudReceiptItem {
@@ -66,7 +66,36 @@ class CloudProductLabelResult {
   }
 }
 
-/// DIP interface for cloud-assisted receipt & product label vision OCR.
+/// Multi-item grocery candidate detected from a refrigerator or pantry shelf photo.
+class CloudFridgeItem {
+  final String name;
+  final String unitLabel;
+  final String storageZoneCode;
+  final int shelfDays;
+  final double confidence;
+
+  const CloudFridgeItem({
+    required this.name,
+    required this.unitLabel,
+    required this.storageZoneCode,
+    required this.shelfDays,
+    required this.confidence,
+  });
+
+  factory CloudFridgeItem.fromJson(Map<String, dynamic> json) {
+    final rawShelf = (json['shelf_days'] as num?)?.toInt() ?? 7;
+    final rawConf = (json['confidence'] as num?)?.toDouble() ?? 0.85;
+    return CloudFridgeItem(
+      name: (json['name'] as String? ?? '').trim(),
+      unitLabel: (json['unit_label'] as String? ?? '1 Adet').trim(),
+      storageZoneCode: (json['storage_zone'] as String? ?? 'FRIDGE').trim().toUpperCase(),
+      shelfDays: rawShelf.clamp(1, 365),
+      confidence: rawConf.clamp(0.1, 1.0),
+    );
+  }
+}
+
+/// DIP interface for cloud-assisted receipt, label, and fridge photo vision OCR.
 abstract interface class CloudVisionOcrGateway {
   Future<List<CloudReceiptItem>?> analyzeReceiptImageBytes(
     Uint8List bytes, {
@@ -76,6 +105,11 @@ abstract interface class CloudVisionOcrGateway {
   Future<CloudProductLabelResult?> analyzeProductLabelBytes(
     Uint8List bytes, {
     String mode = 'AUTO',
+    String mimeType = 'image/jpeg',
+  });
+
+  Future<List<CloudFridgeItem>?> analyzeFridgePhotoBytes(
+    Uint8List bytes, {
     String mimeType = 'image/jpeg',
   });
 }
@@ -103,8 +137,7 @@ class CloudVisionOcrService implements CloudVisionOcrGateway {
   })  : _client = client ?? http.Client(),
         _baseUrl = (baseUrl ?? KilerceEdgeConfig.apiBaseUrl).trim(),
         _hmacSecret = (hmacSecret ?? KilerceEdgeConfig.hmacSecret).trim(),
-        _userIdProvider =
-            userIdProvider ?? KilerceCloudRecipeClient.instance.getOrCreateAppUserId;
+        _userIdProvider = userIdProvider ?? KilerceEdgeAuth.getOrCreateAppUserId;
 
   @visibleForTesting
   factory CloudVisionOcrService.forTesting({
@@ -132,7 +165,7 @@ class CloudVisionOcrService implements CloudVisionOcrGateway {
       final uri = base.replace(path: path);
       final body = jsonEncode(payload);
       final ts = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      final sig = KilerceCloudRecipeClient.signCanonicalRequest(
+      final sig = KilerceEdgeAuth.signCanonicalRequest(
         secret: _hmacSecret,
         timestampSec: ts,
         method: 'POST',
@@ -206,5 +239,28 @@ class CloudVisionOcrService implements CloudVisionOcrGateway {
     if (map == null) return null;
 
     return CloudProductLabelResult.fromJson(map);
+  }
+
+  @override
+  Future<List<CloudFridgeItem>?> analyzeFridgePhotoBytes(
+    Uint8List bytes, {
+    String mimeType = 'image/jpeg',
+  }) async {
+    if (bytes.isEmpty || bytes.length > _maxRawImageBytes) return null;
+
+    final map = await _postSignedOcr('/api/ocr/fridge-scan', {
+      'image_base64': base64Encode(bytes),
+      'mime_type': mimeType,
+    });
+    if (map == null) return null;
+
+    final rawItems = map['items'];
+    if (rawItems is! List) return null;
+
+    return rawItems
+        .whereType<Map>()
+        .map((e) => CloudFridgeItem.fromJson(Map<String, dynamic>.from(e)))
+        .where((item) => item.name.length >= 2)
+        .toList();
   }
 }

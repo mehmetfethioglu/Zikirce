@@ -2,8 +2,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../../kiler/domain/kiler_models.dart';
 import '../../monetization/domain/kilerce_pro_models.dart';
-import '../data/builtin_recipe_r2_map.dart';
-import '../data/kilerce_cloud_recipe_client.dart';
+import 'kilerce_cloud_recipe_gateway.dart';
 import 'recipe_models.dart';
 
 /// Coordinates Cloudflare D1 recipe queries, TTL cache, detail hydration, and R2 media signing.
@@ -21,6 +20,7 @@ class MealCloudSyncCoordinator {
   final bool Function() _isMounted;
   final List<PantryItem> Function() _readPantryItems;
   final DateTime Function() _nowProvider;
+  final Map<String, String> _builtinRecipeR2Paths;
 
   Timer? _cloudSearchDebounce;
   int _cloudRequestSeq = 0;
@@ -40,6 +40,7 @@ class MealCloudSyncCoordinator {
     required this._isMounted,
     required this._readPantryItems,
     required this._nowProvider,
+    this._builtinRecipeR2Paths = const {},
     bool initialTabActive = true,
   }) : _isRecipesTabActive = initialTabActive;
 
@@ -309,7 +310,12 @@ class MealCloudSyncCoordinator {
   Future<void> hydrateBuiltinRecipePhotos() async {
     final gateway = _cloudGateway;
     final state = _readState();
-    if (gateway == null || !_isMounted() || _isHydratingBuiltinPhotos) return;
+    if (gateway == null ||
+        !_isMounted() ||
+        _isHydratingBuiltinPhotos ||
+        _builtinRecipeR2Paths.isEmpty) {
+      return;
+    }
     final bool hasFresh = state.builtinSignedImageUrls.isNotEmpty &&
         _builtinPhotosHydratedAt != null &&
         _nowProvider().difference(_builtinPhotosHydratedAt!) < _builtinPhotosTtl;
@@ -318,11 +324,11 @@ class MealCloudSyncCoordinator {
     _isHydratingBuiltinPhotos = true;
     try {
       final urlsByRelPath = await gateway.signMediaBatch(
-        kilerceBuiltinRecipeR2Paths.values.toSet().toList(),
+        _builtinRecipeR2Paths.values.toSet().toList(),
       );
       if (!_isMounted() || urlsByRelPath.isEmpty) return;
       final Map<String, String> byRecipeId = {};
-      for (final entry in kilerceBuiltinRecipeR2Paths.entries) {
+      for (final entry in _builtinRecipeR2Paths.entries) {
         final signed = urlsByRelPath[entry.value];
         if (signed != null && signed.isNotEmpty) {
           byRecipeId[entry.key] = signed;

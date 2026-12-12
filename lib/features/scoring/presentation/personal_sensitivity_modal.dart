@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../family_profiles/domain/family_profile_engine.dart';
 import '../domain/organic_score_calculator.dart';
+import 'widgets/sensitivity_modal_widgets.dart';
 
 class PersonalSensitivityModal extends StatefulWidget {
   final FamilyProfile profile;
@@ -13,15 +14,16 @@ class PersonalSensitivityModal extends StatefulWidget {
     this.onSaved,
   });
 
-  static Future<void> show(BuildContext context, {required FamilyProfile profile, VoidCallback? onSaved}) {
-    return showModalBottomSheet(
+  static Future<void> show(
+    BuildContext context, {
+    required FamilyProfile profile,
+    VoidCallback? onSaved,
+  }) {
+    return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => PersonalSensitivityModal(
-        profile: profile,
-        onSaved: onSaved,
-      ),
+      builder: (_) => PersonalSensitivityModal(profile: profile, onSaved: onSaved),
     );
   }
 
@@ -47,24 +49,35 @@ class _PersonalSensitivityModalState extends State<PersonalSensitivityModal> {
         case 'diabetes':
           _config = PersonalSensitivityConfig.diabetes;
           _restrictions.add('HIGH_SUGAR');
-          break;
         case 'clean_eating':
           _config = PersonalSensitivityConfig.cleanEating;
           _restrictions.addAll(['SYNTHETIC_COLORS', 'PALM_OIL']);
-          break;
         case 'heart_health':
           _config = PersonalSensitivityConfig.heartHealth;
           _restrictions.addAll(['HIGH_SODIUM', 'PALM_OIL']);
-          break;
         case 'child_safe':
           _config = PersonalSensitivityConfig.childSafe;
           _restrictions.addAll(['SYNTHETIC_COLORS', 'HIGH_SUGAR', 'PALM_OIL']);
-          break;
         case 'custom':
         default:
           _config = _config.copyWith(presetId: 'custom');
-          break;
       }
+    });
+  }
+
+  void _toggleRestriction(String key, bool selected) {
+    setState(() {
+      if (selected) {
+        _restrictions.add(key);
+        if (key == 'PALM_OIL') _config = _config.copyWith(avoidPalmOil: true);
+        if (key == 'HIGH_SUGAR') _config = _config.copyWith(sugarStrictness: 'strict');
+        if (key == 'HIGH_SODIUM') _config = _config.copyWith(sodiumStrictness: 'strict');
+        if (key == 'SYNTHETIC_COLORS') _config = _config.copyWith(additiveStrictness: 'strict');
+      } else {
+        _restrictions.remove(key);
+        if (key == 'PALM_OIL') _config = _config.copyWith(avoidPalmOil: false);
+      }
+      _config = _config.copyWith(presetId: 'custom');
     });
   }
 
@@ -76,646 +89,279 @@ class _PersonalSensitivityModalState extends State<PersonalSensitivityModal> {
       restrictions: _restrictions.toList(),
       sensitivity: _config,
     );
-    if (mounted) {
-      widget.onSaved?.call();
-      Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${widget.profile.profileName} için sağlık hassasiyetleri ve kısıtlamalar kaydedildi.'),
-          backgroundColor: AppColors.primaryEmerald,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
+    if (!mounted) return;
+    widget.onSaved?.call();
+    Navigator.of(context).pop();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${widget.profile.profileName} için sağlık hassasiyetleri ve kısıtlamalar kaydedildi.'),
+        backgroundColor: AppColors.primaryEmerald,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final surfaceColor = context.surfaceColor;
-    final textPrimary = context.textPrimaryColor;
     final textSecondary = context.textSecondaryColor;
     final borderColor = context.borderColor;
 
     return Container(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.of(context).size.height * 0.88,
-      ),
+      constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.88),
       decoration: BoxDecoration(
         color: surfaceColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.25),
-            blurRadius: 20,
-            offset: const Offset(0, -4),
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.25), blurRadius: 20, offset: const Offset(0, -4))],
       ),
       child: Column(
         children: [
-          // Header Bar
           Container(
             margin: const EdgeInsets.only(top: 12, bottom: 8),
             width: 44,
             height: 4,
-            decoration: BoxDecoration(
-              color: textSecondary.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(2),
-            ),
+            decoration: BoxDecoration(color: textSecondary.withValues(alpha: 0.3), borderRadius: BorderRadius.circular(2)),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryEmerald.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.tune_rounded, color: AppColors.primaryEmerald, size: 22),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Puanlama & Sağlık Hassasiyetleri',
-                        style: TextStyle(
-                          color: textPrimary,
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      Text(
-                        'Profil: ${widget.profile.profileName}',
-                        style: TextStyle(color: textSecondary, fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                IconButton(
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Icons.close_rounded, color: textSecondary),
-                ),
-              ],
-            ),
-          ),
+          _SensitivityModalHeader(profileName: widget.profile.profileName),
           Divider(height: 1, color: borderColor),
-
-          // Scrollable Settings Content
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                // Info Banner
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryMint.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: AppColors.primaryMint.withValues(alpha: 0.3)),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(Icons.psychology_outlined, color: AppColors.primaryMint, size: 24),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'Bu ayarlar ürünlerin ana bilimsel OrganicScore (0-100) puanını bozmaz. Sizin için "% Uyum Skoru"nu kişiselleştirir.',
-                          style: TextStyle(color: textPrimary, fontSize: 12, height: 1.35),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                // 1. Presets Header
-                Text(
-                  'Hızlı Sağlık Presetleri',
-                  style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 10),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _buildPresetButton(
-                        id: 'diabetes',
-                        label: 'Diyabet / Az Şeker',
-                        icon: Icons.bloodtype_outlined,
-                        color: Colors.blueAccent,
-                      ),
-                      _buildPresetButton(
-                        id: 'clean_eating',
-                        label: 'Temiz & Katkısız',
-                        icon: Icons.eco_outlined,
-                        color: AppColors.primaryEmerald,
-                      ),
-                      _buildPresetButton(
-                        id: 'child_safe',
-                        label: 'Çocuk Güvenli',
-                        icon: Icons.child_care_rounded,
-                        color: Colors.amber.shade700,
-                      ),
-                      _buildPresetButton(
-                        id: 'heart_health',
-                        label: 'Kalp & Tansiyon',
-                        icon: Icons.favorite_outline_rounded,
-                        color: Colors.redAccent,
-                      ),
-                      _buildPresetButton(
-                        id: 'custom',
-                        label: 'Özel',
-                        icon: Icons.tune,
-                        color: textSecondary,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 24),
-
-                // 2. Allergen & Diet Restrictions Section (Gluten, Halal, Colorants, Glucose, Palm, etc.)
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Alerji, Diyet & Özel Kısıtlamalar',
-                        style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
-                      ),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: _restrictions.isNotEmpty
-                            ? AppColors.primaryEmerald.withValues(alpha: 0.15)
-                            : borderColor.withValues(alpha: 0.3),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        '${_restrictions.length} Aktif Kural',
-                        style: TextStyle(
-                          color: _restrictions.isNotEmpty ? AppColors.primaryEmerald : textSecondary,
-                          fontSize: 10,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Bu maddeler ürün içeriğinde tespit edildiğinde anında kırmızı çizgi uyarısı verilir ve uyum skoru düşürülür.',
-                  style: TextStyle(color: textSecondary, fontSize: 11, height: 1.3),
-                ),
-                const SizedBox(height: 12),
-
-                // All 8 Core Restrictions
-                ...FamilyProfileEngine.restrictionMeta.entries.map((entry) {
-                  final key = entry.key;
-                  final meta = entry.value;
-                  final isSelected = _restrictions.contains(key);
-                  final icon = FamilyProfileEngine.getRestrictionIcon(key);
-
-                  return _buildRestrictionSwitchTile(
-                    key: key,
-                    title: meta.label,
-                    subtitle: meta.description,
-                    icon: icon,
-                    isSelected: isSelected,
-                    textPrimary: textPrimary,
-                    textSecondary: textSecondary,
-                    surfaceColor: surfaceColor,
-                    borderColor: borderColor,
-                  );
-                }),
-                const SizedBox(height: 20),
-
-                // 3. Granular Controls
-                Text(
-                  'Detaylı Puanlama Toleransları',
-                  style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold),
-                ),
-                const SizedBox(height: 14),
-
-                // Sugar Strictness
-                _buildSegmentControl(
-                  title: 'Şeker ve Glikoz Toleransı',
-                  subtitle: _getSugarDescription(_config.sugarStrictness),
-                  icon: Icons.cookie_outlined,
-                  value: _config.sugarStrictness,
-                  options: const {
-                    'normal': 'Standart',
-                    'moderate': 'Orta (<10g)',
-                    'strict': 'Katı / Diyabet (<5g)',
-                  },
-                  onChanged: (val) {
-                    setState(() {
-                      _config = _config.copyWith(sugarStrictness: val, presetId: 'custom');
-                    });
-                  },
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  surfaceColor: surfaceColor,
-                  borderColor: borderColor,
-                ),
-                const SizedBox(height: 14),
-
-                // Additive Strictness
-                _buildSegmentControl(
-                  title: 'Katkı Maddesi (E-Kodu) Katılığı',
-                  subtitle: _getAdditiveDescription(_config.additiveStrictness),
-                  icon: Icons.science_outlined,
-                  value: _config.additiveStrictness,
-                  options: const {
-                    'normal': 'Standart',
-                    'strict': 'Katı Filtre',
-                    'zero_tolerance': 'Sıfır Katkı',
-                  },
-                  onChanged: (val) {
-                    setState(() {
-                      _config = _config.copyWith(additiveStrictness: val, presetId: 'custom');
-                    });
-                  },
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  surfaceColor: surfaceColor,
-                  borderColor: borderColor,
-                ),
-                const SizedBox(height: 14),
-
-                // Sodium Strictness
-                _buildSegmentControl(
-                  title: 'Tuz & Sodyum Toleransı',
-                  subtitle: _config.sodiumStrictness == 'strict'
-                      ? 'Hipertansiyon koruması: 0.3g üzeri sodyum için yüksek ceza.'
-                      : 'Standart WHO tuz toleransı (0.6g üzeri ceza).',
-                  icon: Icons.grain_rounded,
-                  value: _config.sodiumStrictness,
-                  options: const {
-                    'normal': 'Standart',
-                    'strict': 'Düşük Sodyum',
-                  },
-                  onChanged: (val) {
-                    setState(() {
-                      _config = _config.copyWith(sodiumStrictness: val, presetId: 'custom');
-                    });
-                  },
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  surfaceColor: surfaceColor,
-                  borderColor: borderColor,
-                ),
-                const SizedBox(height: 16),
-
-                // Palm Oil Switch Tile
-                _buildSwitchTile(
-                  title: 'Palmiye (Palm) Yağı İstemiyorum',
-                  subtitle: 'Formülünde palm yağı bulunan ürünlerin uyum skoru %25 düşürülür.',
-                  icon: Icons.spa_outlined,
-                  value: _config.avoidPalmOil,
-                  onChanged: (val) {
-                    setState(() {
-                      _config = _config.copyWith(avoidPalmOil: val, presetId: 'custom');
-                    });
-                  },
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  borderColor: borderColor,
-                ),
-                const SizedBox(height: 12),
-
-                // NOVA 4 Ultra Processed Switch Tile
-                _buildSwitchTile(
-                  title: 'Ultra-İşlenmiş (NOVA 4) Gıdalardan Kaçın',
-                  subtitle: 'Endüstriyel lezzet artırıcı ve koyulaştırıcı içeren ürünlerde %25 ceza.',
-                  icon: Icons.factory_outlined,
-                  value: _config.avoidNova4,
-                  onChanged: (val) {
-                    setState(() {
-                      _config = _config.copyWith(avoidNova4: val, presetId: 'custom');
-                    });
-                  },
-                  textPrimary: textPrimary,
-                  textSecondary: textSecondary,
-                  borderColor: borderColor,
-                ),
-                const SizedBox(height: 20),
-              ],
+            child: _SensitivityModalBody(
+              config: _config,
+              restrictions: _restrictions,
+              onApplyPreset: _applyPreset,
+              onToggleRestriction: _toggleRestriction,
+              onConfigChanged: (next) => setState(() => _config = next),
             ),
           ),
-
-          // Bottom Action Bar
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: surfaceColor,
-              border: Border(top: BorderSide(color: borderColor)),
-            ),
-            child: SizedBox(
-              width: double.infinity,
-              height: 50,
-              child: ElevatedButton.icon(
-                onPressed: _isSaving ? null : _save,
-                icon: _isSaving
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_circle_outline, color: Colors.white),
-                label: Text(
-                  _isSaving ? 'Kaydediliyor...' : 'Tercihleri Kaydet & Uygula',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryEmerald,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                  elevation: 0,
-                ),
-              ),
-            ),
-          ),
+          _SensitivityModalSaveBar(isSaving: _isSaving, onSave: _save),
         ],
       ),
     );
   }
+}
 
-  Widget _buildPresetButton({
-    required String id,
-    required String label,
-    required IconData icon,
-    required Color color,
-  }) {
-    final isSelected = _config.presetId == id;
-    return GestureDetector(
-      onTap: () => _applyPreset(id),
-      child: Container(
-        margin: const EdgeInsets.only(right: 10),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.15) : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? color : context.borderColor,
-            width: isSelected ? 2 : 1,
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 18, color: isSelected ? color : context.textSecondaryColor),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? color : context.textPrimaryColor,
-                fontSize: 12,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+class _SensitivityModalHeader extends StatelessWidget {
+  final String profileName;
 
-  Widget _buildSegmentControl({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required String value,
-    required Map<String, String> options,
-    required ValueChanged<String> onChanged,
-    required Color textPrimary,
-    required Color textSecondary,
-    required Color surfaceColor,
-    required Color borderColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: surfaceColor,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, size: 18, color: AppColors.primaryEmerald),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(subtitle, style: TextStyle(color: textSecondary, fontSize: 11)),
-          const SizedBox(height: 10),
-          Row(
-            children: options.entries.map((e) {
-              final isSelected = value == e.key;
-              return Expanded(
-                child: GestureDetector(
-                  onTap: () => onChanged(e.key),
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 3),
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected ? AppColors.primaryEmerald : borderColor.withValues(alpha: 0.3),
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: Text(
-                      e.value,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: isSelected ? Colors.white : textPrimary,
-                        fontSize: 11,
-                        fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }).toList(),
-          ),
-        ],
-      ),
-    );
-  }
+  const _SensitivityModalHeader({required this.profileName});
 
-  Widget _buildRestrictionSwitchTile({
-    required String key,
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool isSelected,
-    required Color textPrimary,
-    required Color textSecondary,
-    required Color surfaceColor,
-    required Color borderColor,
-  }) {
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          if (isSelected) {
-            _restrictions.remove(key);
-            if (key == 'PALM_OIL') _config = _config.copyWith(avoidPalmOil: false);
-          } else {
-            _restrictions.add(key);
-            if (key == 'PALM_OIL') _config = _config.copyWith(avoidPalmOil: true);
-            if (key == 'HIGH_SUGAR') _config = _config.copyWith(sugarStrictness: 'strict');
-            if (key == 'HIGH_SODIUM') _config = _config.copyWith(sodiumStrictness: 'strict');
-            if (key == 'SYNTHETIC_COLORS') _config = _config.copyWith(additiveStrictness: 'strict');
-          }
-          _config = _config.copyWith(presetId: 'custom');
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.primaryEmerald.withValues(alpha: 0.08) : surfaceColor,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: isSelected ? AppColors.primaryEmerald : borderColor,
-            width: isSelected ? 1.6 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? AppColors.primaryEmerald.withValues(alpha: 0.16)
-                    : borderColor.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(
-                icon,
-                size: 20,
-                color: isSelected ? AppColors.primaryEmerald : textSecondary,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 13,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: TextStyle(color: textSecondary, fontSize: 11, height: 1.25),
-                  ),
-                ],
-              ),
-            ),
-            Switch.adaptive(
-              value: isSelected,
-              activeThumbColor: AppColors.primaryEmerald,
-              onChanged: (val) {
-                setState(() {
-                  if (val) {
-                    _restrictions.add(key);
-                    if (key == 'PALM_OIL') _config = _config.copyWith(avoidPalmOil: true);
-                    if (key == 'HIGH_SUGAR') _config = _config.copyWith(sugarStrictness: 'strict');
-                    if (key == 'HIGH_SODIUM') _config = _config.copyWith(sodiumStrictness: 'strict');
-                    if (key == 'SYNTHETIC_COLORS') _config = _config.copyWith(additiveStrictness: 'strict');
-                  } else {
-                    _restrictions.remove(key);
-                    if (key == 'PALM_OIL') _config = _config.copyWith(avoidPalmOil: false);
-                  }
-                  _config = _config.copyWith(presetId: 'custom');
-                });
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSwitchTile({
-    required String title,
-    required String subtitle,
-    required IconData icon,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-    required Color textPrimary,
-    required Color textSecondary,
-    required Color borderColor,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: borderColor),
-      ),
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: value ? AppColors.primaryEmerald : textSecondary),
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(color: AppColors.primaryEmerald.withValues(alpha: 0.12), shape: BoxShape.circle),
+            child: const Icon(Icons.tune_rounded, color: AppColors.primaryEmerald, size: 22),
+          ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
-                  style: TextStyle(color: textPrimary, fontSize: 13, fontWeight: FontWeight.bold),
+                  'Puanlama & Sağlık Hassasiyetleri',
+                  style: TextStyle(color: context.textPrimaryColor, fontSize: 17, fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 2),
-                Text(subtitle, style: TextStyle(color: textSecondary, fontSize: 11)),
+                Text('Profil: $profileName', style: TextStyle(color: context.textSecondaryColor, fontSize: 12)),
               ],
             ),
           ),
-          Switch(
-            value: value,
-            activeThumbColor: AppColors.primaryEmerald,
-            onChanged: onChanged,
+          IconButton(
+            onPressed: () => Navigator.of(context).pop(),
+            icon: Icon(Icons.close_rounded, color: context.textSecondaryColor),
           ),
         ],
       ),
     );
   }
+}
 
-  String _getSugarDescription(String level) {
-    switch (level) {
-      case 'strict':
-        return 'Diyabet & Düşük Şeker Modu: 5g üzeri şeker veya glikoz şurubunda ağır ceza.';
-      case 'moderate':
-        return 'Orta Hassasiyet: 10g üzeri şeker ve yapay tatlandırıcılarda kesinti.';
-      case 'normal':
-      default:
-        return 'Standart WHO Kriteri: 15g üzeri ilave şekerde kesinti.';
-    }
+class _SensitivityModalBody extends StatelessWidget {
+  final PersonalSensitivityConfig config;
+  final Set<String> restrictions;
+  final ValueChanged<String> onApplyPreset;
+  final void Function(String key, bool selected) onToggleRestriction;
+  final ValueChanged<PersonalSensitivityConfig> onConfigChanged;
+
+  const _SensitivityModalBody({
+    required this.config,
+    required this.restrictions,
+    required this.onApplyPreset,
+    required this.onToggleRestriction,
+    required this.onConfigChanged,
+  });
+
+  String _sugarDesc(String level) {
+    if (level == 'strict') return 'Diyabet & Düşük Şeker Modu: 5g üzeri şeker veya glikoz şurubunda ağır ceza.';
+    if (level == 'moderate') return 'Orta Hassasiyet: 10g üzeri şeker ve yapay tatlandırıcılarda kesinti.';
+    return 'Standart WHO Kriteri: 15g üzeri ilave şekerde kesinti.';
   }
 
-  String _getAdditiveDescription(String level) {
-    switch (level) {
-      case 'zero_tolerance':
-        return 'Sıfır Katkı: Tüm sentetik E-kodları ve koruyucularda uyum skoru düşer.';
-      case 'strict':
-        return 'Katkı Filtresi: Toksik ve orta riskli tüm katkılar cezalandırılır.';
-      case 'normal':
-      default:
-        return 'Standart: Yalnızca toksik ve yüksek riskli E-kodları cezalandırılır.';
-    }
+  String _additiveDesc(String level) {
+    if (level == 'zero_tolerance') return 'Sıfır Katkı: Tüm sentetik E-kodları ve koruyucularda uyum skoru düşer.';
+    if (level == 'strict') return 'Katkı Filtresi: Toksik ve orta riskli tüm katkılar cezalandırılır.';
+    return 'Standart: Yalnızca toksik ve yüksek riskli E-kodları cezalandırılır.';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textPrimary = context.textPrimaryColor;
+    final textSecondary = context.textSecondaryColor;
+
+    return ListView(
+      padding: const EdgeInsets.all(20),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppColors.primaryMint.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppColors.primaryMint.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.psychology_outlined, color: AppColors.primaryMint, size: 24),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  'Bu ayarlar ürünlerin ana bilimsel OrganicScore (0-100) puanını bozmaz. Sizin için "% Uyum Skoru"nu kişiselleştirir.',
+                  style: TextStyle(color: textPrimary, fontSize: 12, height: 1.35),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text('Hızlı Sağlık Presetleri', style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              SensitivityPresetCard(label: 'Diyabet / Az Şeker', icon: Icons.bloodtype_outlined, color: Colors.blueAccent, isSelected: config.presetId == 'diabetes', onTap: () => onApplyPreset('diabetes')),
+              SensitivityPresetCard(label: 'Temiz & Katkısız', icon: Icons.eco_outlined, color: AppColors.primaryEmerald, isSelected: config.presetId == 'clean_eating', onTap: () => onApplyPreset('clean_eating')),
+              SensitivityPresetCard(label: 'Çocuk Güvenli', icon: Icons.child_care_rounded, color: Colors.amber.shade700, isSelected: config.presetId == 'child_safe', onTap: () => onApplyPreset('child_safe')),
+              SensitivityPresetCard(label: 'Kalp & Tansiyon', icon: Icons.favorite_outline_rounded, color: Colors.redAccent, isSelected: config.presetId == 'heart_health', onTap: () => onApplyPreset('heart_health')),
+              SensitivityPresetCard(label: 'Özel', icon: Icons.tune, color: textSecondary, isSelected: config.presetId == 'custom', onTap: () => onApplyPreset('custom')),
+            ],
+          ),
+        ),
+        const SizedBox(height: 24),
+        Row(
+          children: [
+            Expanded(
+              child: Text('Alerji, Diyet & Özel Kısıtlamalar', style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: restrictions.isNotEmpty ? AppColors.primaryEmerald.withValues(alpha: 0.15) : context.borderColor.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                '${restrictions.length} Aktif Kural',
+                style: TextStyle(color: restrictions.isNotEmpty ? AppColors.primaryEmerald : textSecondary, fontSize: 10, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Bu maddeler ürün içeriğinde tespit edildiğinde anında kırmızı çizgi uyarısı verilir ve uyum skoru düşürülür.',
+          style: TextStyle(color: textSecondary, fontSize: 11, height: 1.3),
+        ),
+        const SizedBox(height: 12),
+        ...FamilyProfileEngine.restrictionMeta.entries.map((entry) {
+          return SensitivityRestrictionTile(
+            title: entry.value.label,
+            subtitle: entry.value.description,
+            icon: FamilyProfileEngine.getRestrictionIcon(entry.key),
+            isSelected: restrictions.contains(entry.key),
+            onToggle: (val) => onToggleRestriction(entry.key, val),
+          );
+        }),
+        const SizedBox(height: 20),
+        Text('Detaylı Puanlama Toleransları', style: TextStyle(color: textPrimary, fontSize: 14, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 14),
+        SensitivitySegmentControl(
+          title: 'Şeker ve Glikoz Toleransı',
+          subtitle: _sugarDesc(config.sugarStrictness),
+          icon: Icons.cookie_outlined,
+          value: config.sugarStrictness,
+          options: const {'normal': 'Standart', 'moderate': 'Orta (<10g)', 'strict': 'Katı (<5g)'},
+          onChanged: (val) => onConfigChanged(config.copyWith(sugarStrictness: val, presetId: 'custom')),
+        ),
+        const SizedBox(height: 14),
+        SensitivitySegmentControl(
+          title: 'Katkı Maddesi (E-Kodu) Katılığı',
+          subtitle: _additiveDesc(config.additiveStrictness),
+          icon: Icons.science_outlined,
+          value: config.additiveStrictness,
+          options: const {'normal': 'Standart', 'strict': 'Katı Filtre', 'zero_tolerance': 'Sıfır Katkı'},
+          onChanged: (val) => onConfigChanged(config.copyWith(additiveStrictness: val, presetId: 'custom')),
+        ),
+        const SizedBox(height: 14),
+        SensitivitySegmentControl(
+          title: 'Tuz & Sodyum Toleransı',
+          subtitle: config.sodiumStrictness == 'strict'
+              ? 'Hipertansiyon koruması: 0.3g üzeri sodyum için yüksek ceza.'
+              : 'Standart WHO tuz toleransı (0.6g üzeri ceza).',
+          icon: Icons.grain_rounded,
+          value: config.sodiumStrictness,
+          options: const {'normal': 'Standart', 'strict': 'Düşük Sodyum'},
+          onChanged: (val) => onConfigChanged(config.copyWith(sodiumStrictness: val, presetId: 'custom')),
+        ),
+        const SizedBox(height: 16),
+        SensitivitySwitchTile(
+          title: 'Palmiye (Palm) Yağı İstemiyorum',
+          subtitle: 'Formülünde palm yağı bulunan ürünlerin uyum skoru %25 düşürülür.',
+          icon: Icons.spa_outlined,
+          value: config.avoidPalmOil,
+          onChanged: (val) => onConfigChanged(config.copyWith(avoidPalmOil: val, presetId: 'custom')),
+        ),
+        const SizedBox(height: 12),
+        SensitivitySwitchTile(
+          title: 'Ultra-İşlenmiş (NOVA 4) Gıdalardan Kaçın',
+          subtitle: 'Endüstriyel lezzet artırıcı ve koyulaştırıcı içeren ürünlerde %25 ceza.',
+          icon: Icons.factory_outlined,
+          value: config.avoidNova4,
+          onChanged: (val) => onConfigChanged(config.copyWith(avoidNova4: val, presetId: 'custom')),
+        ),
+        const SizedBox(height: 20),
+      ],
+    );
+  }
+}
+
+class _SensitivityModalSaveBar extends StatelessWidget {
+  final bool isSaving;
+  final VoidCallback onSave;
+
+  const _SensitivityModalSaveBar({required this.isSaving, required this.onSave});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(color: context.surfaceColor, border: Border(top: BorderSide(color: context.borderColor))),
+      child: SizedBox(
+        width: double.infinity,
+        height: 50,
+        child: ElevatedButton.icon(
+          onPressed: isSaving ? null : onSave,
+          icon: isSaving
+              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+              : const Icon(Icons.check_circle_outline, color: Colors.white),
+          label: Text(
+            isSaving ? 'Kaydediliyor...' : 'Tercihleri Kaydet & Uygula',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 15),
+          ),
+          style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryEmerald, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)), elevation: 0),
+        ),
+      ),
+    );
   }
 }

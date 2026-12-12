@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/kiler/domain/kiler_service.dart';
 import 'package:organicscore/features/monetization/domain/kilerce_pro_models.dart';
-import 'package:organicscore/features/recipes/data/kilerce_cloud_recipe_client.dart';
+import 'package:organicscore/features/recipes/data/builtin_recipe_r2_map.dart';
 import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
 import 'package:organicscore/features/recipes/domain/meal_module_repository.dart';
 import 'package:organicscore/features/recipes/domain/recipe_models.dart';
@@ -244,6 +244,7 @@ void main() {
         onQuickConsume: (_, _) async => (updatedCount: 0, finishedCount: 0),
         onAddMissingToShopping: (_, _) async => 0,
         cloudGateway: gateway,
+        builtinRecipeR2Paths: kilerceBuiltinRecipeR2Paths,
         nowProvider: () => now,
         autoLoad: false,
       );
@@ -385,6 +386,7 @@ void main() {
         onQuickConsume: (_, _) async => (updatedCount: 0, finishedCount: 0),
         onAddMissingToShopping: (_, _) async => 0,
         cloudGateway: gateway,
+        builtinRecipeR2Paths: kilerceBuiltinRecipeR2Paths,
         nowProvider: () => now,
         autoLoad: false,
         isRecipesTabActive: false,

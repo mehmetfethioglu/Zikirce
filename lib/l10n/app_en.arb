@@ -15,8 +15,15 @@
     }
   },
   "taklitTagsisTooltip": "Ministry Food Fraud Blacklist",
-  "expiryAlertTitle": "Expiry Reminders",
-  "expiryAlertSubtitle": "Daily reminder for pantry items nearing expiration",
+  "expiryAlertTitle": "Freshness Reminders",
+  "expiryAlertSubtitle": "Gentle daily reminder before pantry items lose freshness",
   "backupSuccessMessage": "Pantry, recipe, and profile data backed up",
-  "restoreSuccessMessage": "All Kilerce data restored"
+  "restoreSuccessMessage": "All Kilerce data restored",
+  "sharedHouseholdTitle": "Shared Household Pantry",
+  "sharedHouseholdSubtitle": "Share pantry stock and shopping lists live with family or roommates",
+  "cookingModeTitle": "Cooking Mode",
+  "voiceEntryTooltip": "Add items by voice",
+  "fridgePhotoScanTitle": "Scan Fridge Photo",
+  "fridgePhotoScanSubtitle": "Snap your fridge shelf and add detected foods to pantry in one tap.",
+  "monthlySavingsTitle": "Monthly Saved Value"
 }

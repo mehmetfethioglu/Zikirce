@@ -13,6 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const SCHEMA_PATH = path.resolve(__dirname, '../migrations/0001_init_recipes_and_entitlements.sql');
 const MIGRATION_002_PATH = path.resolve(__dirname, '../migrations/0002_reward_daily_passes.sql');
+const MIGRATION_003_PATH = path.resolve(__dirname, '../migrations/0003_household_sync.sql');
 
 class MockD1Statement {
   constructor(db, sql, params = []) {
@@ -47,6 +48,7 @@ class MockD1Database {
     this.db = new DatabaseSync(':memory:');
     this.db.exec(fs.readFileSync(SCHEMA_PATH, 'utf8'));
     this.db.exec(fs.readFileSync(MIGRATION_002_PATH, 'utf8'));
+    this.db.exec(fs.readFileSync(MIGRATION_003_PATH, 'utf8'));
   }
 
   prepare(sql) {
@@ -1183,4 +1185,248 @@ test('recipes search hits HIT-KV across cold isolate memory resets with 0 D1 cal
   assert.equal(data2.items.length, 1);
   assert.ok(data2.items[0].image_url.includes('/api/media/'));
   assert.equal(dbAllCalls, 1);
+});
+
+test('shared household sync handles create, invite join, LWW merge, non-member 403, and leave', async () => {
+  const env = await createTestEnv();
+
+  // 1. User A creates a household with an initial pantry item
+  const createReq = await signedRequest('/api/household/create', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Kilerce-User-Id': 'kilerce_owner_a',
+    },
+    body: JSON.stringify({
+      name: 'Yılmaz Evi',
+      display_name: 'Ayşe',
+      snapshot: {
+        pantry: [
+          {
+            name: 'Süt',
+            normalized_tag: 'sut',
+            brand: 'Çiftlik',
+            category: 'Süt Ürünleri',
+            storage_zone: 'FRIDGE',
+            quantity_level: 'FULL',
+            unit_label: '1 L',
+            health_score: 90,
+            added_at: 1000,
+            expires_at: 2000,
+            updated_at: 1000,
+          },
+        ],
+        shopping: [
+          {
+            name: 'Ekmek',
+            normalized_tag: 'ekmek',
+            category: 'Fırın',
+            is_checked: 0,
+            source_note: 'Sabah kahvaltısı',
+            added_at: 1000,
+            updated_at: 1000,
+          },
+        ],
+      },
+    }),
+  });
+  const createRes = await worker.fetch(createReq, env);
+  assert.equal(createRes.status, 200);
+  const created = await createRes.json();
+  assert.equal(created.household.name, 'Yılmaz Evi');
+  assert.equal(created.household.revision, 1);
+  assert.equal(created.household.invite_code.length, 6);
+  assert.equal(created.members.length, 1);
+  assert.equal(created.snapshot.pantry.length, 1);
+
+  const hhId = created.household.household_id;
+  const inviteCode = created.household.invite_code;
+
+  // 2. Non-member User C is rejected with 403
+  const intruderRes = await worker.fetch(
+    await signedRequest(`/api/household/state?household_id=${encodeURIComponent(hhId)}`, {
+      headers: { 'X-Kilerce-User-Id': 'kilerce_stranger' },
+    }),
+    env,
+  );
+  assert.equal(intruderRes.status, 403);
+
+  // 3. User B joins via invite code and sees existing household snapshot
+  const joinRes = await worker.fetch(
+    await signedRequest('/api/household/join', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Kilerce-User-Id': 'kilerce_member_b',
+      },
+      body: JSON.stringify({ invite_code: inviteCode, display_name: 'Mehmet' }),
+    }),
+    env,
+  );
+  assert.equal(joinRes.status, 200);
+  const joined = await joinRes.json();
+  assert.equal(joined.members.length, 2);
+  assert.equal(joined.snapshot.pantry[0].normalized_tag, 'sut');
+
+  // 4. User B syncs new shopping & updated pantry item via LWW
+  const syncRes = await worker.fetch(
+    await signedRequest('/api/household/sync', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Kilerce-User-Id': 'kilerce_member_b',
+      },
+      body: JSON.stringify({
+        household_id: hhId,
+        snapshot: {
+          pantry: [
+            {
+              name: 'Domates',
+              normalized_tag: 'domates',
+              brand: 'Pazar',
+              category: 'Sebze',
+              storage_zone: 'FRIDGE',
+              quantity_level: 'FULL',
+              unit_label: '2 kg',
+              health_score: 96,
+              added_at: 2000,
+              expires_at: 5000,
+              updated_at: 2000,
+            },
+          ],
+          shopping: [
+            {
+              name: 'Zeytinyağı',
+              normalized_tag: 'zeytinyagi',
+              category: 'Yağlar',
+              is_checked: 0,
+              source_note: 'Ortak liste',
+              added_at: 2000,
+              updated_at: 2000,
+            },
+          ],
+        },
+      }),
+    }),
+    env,
+  );
+  assert.equal(syncRes.status, 200);
+  const synced = await syncRes.json();
+  assert.equal(synced.household.revision, 2);
+  assert.equal(synced.snapshot.pantry.length, 2);
+  assert.equal(synced.snapshot.shopping.length, 2);
+
+  // 5. User B leaves and loses access
+  const leaveRes = await worker.fetch(
+    await signedRequest('/api/household/leave', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Kilerce-User-Id': 'kilerce_member_b',
+      },
+      body: JSON.stringify({ household_id: hhId }),
+    }),
+    env,
+  );
+  assert.equal(leaveRes.status, 200);
+
+  const afterLeaveRes = await worker.fetch(
+    await signedRequest(`/api/household/state?household_id=${encodeURIComponent(hhId)}`, {
+      headers: { 'X-Kilerce-User-Id': 'kilerce_member_b' },
+    }),
+    env,
+  );
+  assert.equal(afterLeaveRes.status, 403);
+});
+
+test('POST /api/ocr/fridge-scan detects multi-item fridge items, clamps metadata, caches repeats, and enforces HMAC', async () => {
+  const originalFetch = globalThis.fetch;
+  let geminiCalls = 0;
+
+  globalThis.fetch = async () => {
+    geminiCalls += 1;
+    return new Response(
+      JSON.stringify({
+        candidates: [
+          {
+            content: {
+              parts: [
+                {
+                  text: JSON.stringify({
+                    items: [
+                      {
+                        name: 'Tam Yağlı Süt',
+                        unit_label: '1 Lt',
+                        storage_zone: 'FRIDGE',
+                        shelf_days: 5,
+                        confidence: 0.95,
+                      },
+                      {
+                        name: 'Dondurulmuş Bezelye',
+                        unit_label: '500 gr',
+                        storage_zone: 'FREEZER',
+                        shelf_days: 999,
+                        confidence: 2.5,
+                      },
+                      {
+                        name: 'Y',
+                        unit_label: '1 Adet',
+                      },
+                    ],
+                  }),
+                },
+              ],
+            },
+          },
+        ],
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } },
+    );
+  };
+
+  try {
+    const env = await createTestEnv({ GEMINI_API_KEY: 'test-gemini-key' });
+
+    const unauthorized = await worker.fetch(
+      new Request('https://kilerce.example.workers.dev/api/ocr/fridge-scan', {
+        method: 'POST',
+        body: JSON.stringify({ image_base64: 'ZnJpZGdlMQ==' }),
+        headers: { 'Content-Type': 'application/json' },
+      }),
+      env,
+    );
+    assert.equal(unauthorized.status, 401);
+
+    const body = JSON.stringify({ image_base64: 'ZnJpZGdlMQ==', mime_type: 'image/jpeg' });
+    const res1 = await worker.fetch(
+      await signedRequest('/api/ocr/fridge-scan', {
+        method: 'POST',
+        body,
+        headers: { 'Content-Type': 'application/json', 'X-Kilerce-User-Id': 'fridge_user_1' },
+      }),
+      env,
+    );
+    assert.equal(res1.status, 200);
+    const json1 = await res1.json();
+    assert.equal(json1.cached, false);
+    assert.equal(json1.items.length, 2);
+    assert.equal(json1.items[0].name, 'Tam Yağlı Süt');
+    assert.equal(json1.items[0].storage_zone, 'FRIDGE');
+    assert.equal(json1.items[1].shelf_days, 365);
+    assert.equal(json1.items[1].confidence, 1);
+
+    const res2 = await worker.fetch(
+      await signedRequest('/api/ocr/fridge-scan', {
+        method: 'POST',
+        body,
+        headers: { 'Content-Type': 'application/json', 'X-Kilerce-User-Id': 'fridge_user_1' },
+      }),
+      env,
+    );
+    assert.equal(res2.status, 200);
+    assert.equal((await res2.json()).cached, true);
+    assert.equal(geminiCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

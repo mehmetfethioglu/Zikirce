@@ -47,3 +47,4 @@ android/key.properties
 *.jks
 edge_worker/.secrets.local.env
 edge_worker/.wrangler/
+.wrangler/

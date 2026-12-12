@@ -131,8 +131,8 @@ void main() {
           scrollable: scrollable,
         );
         expect(find.text('Uygulama Teması'), findsOneWidget);
-        expect(find.text('Sabah Menü & Eksik Malzeme'), findsOneWidget);
-        expect(find.text('SKT Hatırlatma Bildirimleri'), findsOneWidget);
+        expect(find.text('Sabah Menü Asistanı'), findsOneWidget);
+        expect(find.text('Tazelik & İsraf Hatırlatıcısı'), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('Tarif Fotoğrafı Gönder'),

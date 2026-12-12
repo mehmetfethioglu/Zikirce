@@ -29,6 +29,20 @@ Okunamayan alanları boş string veya boş dizi bırak; uydurma yapma. Sadece ge
   "allergens": ["Alerjen 1"]
 }`;
 
+const FRIDGE_SCAN_SYSTEM_PROMPT = `Sen bir Türk akıllı mutfak ve buzdolabı görsel tanıma uzmanısın. Buzdolabı içi, kiler rafı veya tezgah fotoğrafında görünen TÜM yiyecek, içecek, sebze-meyve ve paketli gıdaları tanımla.
+Gıda dışı eşyaları dahil etme. Türkçe karakterleri (ç, ğ, ı, İ, ö, ş, ü) koru ve yalnızca geçerli JSON döndür:
+{
+  "items": [
+    {
+      "name": "Ürün adı (ör. Süt, Domates, Kaşar Peyniri)",
+      "unit_label": "Tahmini miktar (ör. 1 Lt, 500 gr, 4 Adet)",
+      "storage_zone": "FRIDGE | PANTRY | FREEZER",
+      "shelf_days": 5,
+      "confidence": 0.92
+    }
+  ]
+}`;
+
 async function sha256Hex(text) {
   const bytes = new TextEncoder().encode(text);
   const digest = await crypto.subtle.digest('SHA-256', bytes);
@@ -288,6 +302,69 @@ export async function handleOcrProductLabel(request, env, corsHeaders, rawBody) 
     net_quantity: sanitizeText(res.parsed.net_quantity, 32),
     ingredients_text: sanitizeText(res.parsed.ingredients_text, 2200),
     allergens,
+  };
+
+  if (env.ORGANIC_SCORE_KV && res.cacheKey) {
+    try {
+      await env.ORGANIC_SCORE_KV.put(res.cacheKey, JSON.stringify(payload), { expirationTtl: 86400 });
+    } catch {
+      // Best-effort KV cache write
+    }
+  }
+
+  return jsonResponse(payload, 200, corsHeaders);
+}
+
+export async function handleOcrFridgeScan(request, env, corsHeaders, rawBody) {
+  const body = safeJsonParse(rawBody);
+  const img = normalizeImageInput(body);
+  if (!img) {
+    return jsonResponse({ error: 'Invalid or oversized image_base64' }, 400, corsHeaders);
+  }
+
+  const res = await runGeminiVisionOcr({
+    request,
+    env,
+    corsHeaders,
+    mode: 'fridge_scan',
+    imageBase64: img.imageBase64,
+    mimeType: img.mimeType,
+    promptText: FRIDGE_SCAN_SYSTEM_PROMPT,
+  });
+
+  if (res.errorResponse) return res.errorResponse;
+  if (res.payload) return jsonResponse(res.payload, 200, corsHeaders);
+
+  const rawItems = Array.isArray(res.parsed.items) ? res.parsed.items : [];
+  const items = [];
+  for (const raw of rawItems.slice(0, 35)) {
+    if (!raw || typeof raw !== 'object') continue;
+    const name = sanitizeText(raw.name, 80);
+    if (name.length < 2) continue;
+    const unitLabel = sanitizeText(raw.unit_label, 30) || '1 Adet';
+    const zoneCandidate = sanitizeText(raw.storage_zone, 16).toUpperCase();
+    const storageZone = ALLOWED_STORAGE_ZONES.has(zoneCandidate) ? zoneCandidate : 'FRIDGE';
+    const shelfNum = Number(raw.shelf_days);
+    const shelfDays = Number.isFinite(shelfNum) ? Math.max(1, Math.min(365, Math.round(shelfNum))) : 7;
+    const confNum = Number(raw.confidence);
+    const confidence = Number.isFinite(confNum)
+      ? Math.max(0.1, Math.min(1.0, Math.round(confNum * 100) / 100))
+      : 0.85;
+
+    items.push({
+      name,
+      unit_label: unitLabel,
+      storage_zone: storageZone,
+      shelf_days: shelfDays,
+      confidence,
+    });
+  }
+
+  const payload = {
+    source: 'gemini_flash_lite',
+    model: res.model,
+    cached: false,
+    items,
   };
 
   if (env.ORGANIC_SCORE_KV && res.cacheKey) {

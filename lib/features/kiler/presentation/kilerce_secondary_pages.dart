@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../scanner/presentation/scanner_screen.dart';
 import 'kiler_pantry_screen.dart';
-import 'kilerce_hub_screen.dart';
+import 'kilerce_hub_controller.dart';
 
 /// Standalone secondary route for Kilerim opened from the Alisveris hub card.
 class KilerPantryPage extends StatelessWidget {

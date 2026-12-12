@@ -1,3 +1,4 @@
+import AppTrackingTransparency
 import Flutter
 import UIKit
 import UserNotifications
@@ -104,6 +105,8 @@ import UserNotifications
       let subject = args?["subject"] as? String ?? ""
       let body = args?["body"] as? String ?? ""
       openEmailClient(to: to, subject: subject, body: body, result: result)
+    case "requestTrackingAuthorization":
+      requestTrackingAuthorization(result: result)
     default:
       result(FlutterMethodNotImplemented)
     }
@@ -150,6 +153,41 @@ import UserNotifications
       UIApplication.shared.open(url, options: [:]) { success in
         result(success)
       }
+    }
+  }
+
+  private func requestTrackingAuthorization(result: @escaping FlutterResult) {
+    if #available(iOS 14, *) {
+      let current = ATTrackingManager.trackingAuthorizationStatus
+      if current == .notDetermined {
+        DispatchQueue.main.async {
+          ATTrackingManager.requestTrackingAuthorization { status in
+            DispatchQueue.main.async {
+              result(self.trackingStatusLabel(status))
+            }
+          }
+        }
+        return
+      }
+      result(trackingStatusLabel(current))
+    } else {
+      result("authorized")
+    }
+  }
+
+  @available(iOS 14, *)
+  private func trackingStatusLabel(_ status: ATTrackingManager.AuthorizationStatus) -> String {
+    switch status {
+    case .authorized:
+      return "authorized"
+    case .denied:
+      return "denied"
+    case .restricted:
+      return "restricted"
+    case .notDetermined:
+      return "notDetermined"
+    @unknown default:
+      return "unknown"
     }
   }
 }

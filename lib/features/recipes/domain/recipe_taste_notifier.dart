@@ -1,22 +1,9 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../data/shared_prefs_recipe_taste_repository.dart';
 import 'recipe_taste_profile.dart';
 import 'recipe_taste_repository.dart';
 
 export 'recipe_taste_profile.dart';
-
-/// DIP provider for persisting Mealbird-style recipe taste preferences.
-final recipeTasteRepositoryProvider = Provider<RecipeTasteRepository>((ref) {
-  return SharedPrefsRecipeTasteRepository();
-});
-
-/// Reactive Riverpod controller for swipe-based recipe likes, dislikes, and undo history.
-final recipeTasteNotifierProvider =
-    StateNotifierProvider<RecipeTasteNotifier, RecipeTasteProfile>((ref) {
-  final repository = ref.watch(recipeTasteRepositoryProvider);
-  return RecipeTasteNotifier(repository: repository);
-});
 
 /// Coordinates swipe votes, undo stack, and persistence for [RecipeTasteProfile].
 class RecipeTasteNotifier extends StateNotifier<RecipeTasteProfile> {

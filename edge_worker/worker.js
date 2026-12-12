@@ -17,6 +17,14 @@ import {
   utcDateString,
 } from './src/entitlements.js';
 import {
+  handleHouseholdCreate,
+  handleHouseholdJoin,
+  handleHouseholdLeave,
+  handleHouseholdState,
+  handleHouseholdSync,
+} from './src/household_api.js';
+import {
+  handleOcrFridgeScan,
   handleOcrProductLabel,
   handleOcrReceipt,
 } from './src/ocr_api.js';
@@ -105,7 +113,9 @@ export default {
       let rawBody = '';
       if (request.method === 'POST') {
         rawBody = await request.text();
-        const maxPostBodyBytes = url.pathname.startsWith('/api/ocr/') ? 2400000 : 32768;
+        const maxPostBodyBytes = url.pathname.startsWith('/api/ocr/')
+          ? 2400000
+          : (url.pathname.startsWith('/api/household/') ? 262144 : 32768);
         if (rawBody.length > maxPostBodyBytes) {
           return jsonResponse({ error: 'Payload too large' }, 413, corsHeaders);
         }
@@ -114,7 +124,8 @@ export default {
       const requiresClientHmac =
         request.method === 'POST' ||
         url.pathname.startsWith('/api/recipes') ||
-        url.pathname.startsWith('/api/entitlements');
+        url.pathname.startsWith('/api/entitlements') ||
+        url.pathname.startsWith('/api/household');
 
       if (requiresClientHmac) {
         const sigOk = await verifyHmacSignature(request, rawBody, env);
@@ -134,6 +145,23 @@ export default {
 
       if (url.pathname === '/api/entitlements/reward-ad-step' && request.method === 'POST') {
         return await handleRewardedAdStep(request, env, corsHeaders);
+      }
+
+      // Shared Household Pantry & Shopping List Routes
+      if (url.pathname === '/api/household/create' && request.method === 'POST') {
+        return await handleHouseholdCreate(request, env, corsHeaders, rawBody);
+      }
+      if (url.pathname === '/api/household/join' && request.method === 'POST') {
+        return await handleHouseholdJoin(request, env, corsHeaders, rawBody);
+      }
+      if (url.pathname === '/api/household/leave' && request.method === 'POST') {
+        return await handleHouseholdLeave(request, env, corsHeaders, rawBody);
+      }
+      if (url.pathname === '/api/household/state' && request.method === 'GET') {
+        return await handleHouseholdState(request, env, corsHeaders);
+      }
+      if (url.pathname === '/api/household/sync' && request.method === 'POST') {
+        return await handleHouseholdSync(request, env, corsHeaders, rawBody);
       }
 
       if (url.pathname === '/api/recipes/search' && request.method === 'GET') {
@@ -160,6 +188,10 @@ export default {
 
       if (url.pathname === '/api/ocr/product-label' && request.method === 'POST') {
         return await handleOcrProductLabel(request, env, corsHeaders, rawBody);
+      }
+
+      if (url.pathname === '/api/ocr/fridge-scan' && request.method === 'POST') {
+        return await handleOcrFridgeScan(request, env, corsHeaders, rawBody);
       }
 
       // Existing OrganicScore Product Endpoints

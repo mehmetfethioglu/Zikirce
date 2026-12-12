@@ -4,92 +4,20 @@ import 'package:http/http.dart' as http;
 import '../../../core/database/database_helper.dart';
 import '../../product/domain/alternative_recommendation_engine.dart';
 import '../../scoring/domain/organic_score_calculator.dart';
+import 'natural_food_classifier.dart';
 import 'offline_fallback_manager.dart';
 
 class OpenFoodFactsService {
-  static const List<String> _processedFoodBlocklist = [
-    'sucuk',
-    'salam',
-    'sosis',
-    'cikolata',
-    'biskuvi',
-    'gofret',
-    'cips',
-    'kraker',
-    'kek',
-    'pasta',
-    'seker',
-    'gevrek',
-    'susam',
-    'sos',
-    'surup',
-    'arom',
-    'tatli',
-    'dondurma',
-    'kola',
-    'gazoz',
-    'enerji',
-    'krem',
-    'bar',
-    'karisim',
-    'hazir',
-    'pogaca',
-    'borek',
-    'margar',
-  ];
-
-  static const List<String> _pureNaturalKeywords = [
-    'zeytinyagi',
-    'sizma zeytinyagi',
-    'makarna',
-    'yulaf',
-    'yulaf ezmesi',
-    'mercimek',
-    'kirmizi mercimek',
-    'yesil mercimek',
-    'nohut',
-    'fasulye',
-    'kuru fasulye',
-    'bulgur',
-    'un',
-    'tam bugday unu',
-    'irmik',
-    'pirinc',
-    'su',
-    'maden suyu',
-    'sut',
-    'yogurt',
-    'cay',
-    'bal',
-    'yumurta',
-  ];
-
   /// Word-boundary aware check that avoids false positives like "Sucuk" matching "su"
   /// or "Sütlü Çikolata" matching "süt".
   static bool isPureNaturalFoodName(
     String productName, {
     String ingredientsText = '',
-  }) {
-    final String normName = OfflineFallbackManager.normalizeForMatching(productName);
-    if (normName.isEmpty) return false;
-
-    final String normIng = OfflineFallbackManager.normalizeForMatching(ingredientsText);
-    final String combined = '$normName $normIng';
-
-    for (final String blocked in _processedFoodBlocklist) {
-      if (combined.contains(blocked)) {
-        return false;
-      }
-    }
-
-    for (final String keyword in _pureNaturalKeywords) {
-      final RegExp pattern = RegExp('(^|\\s)${RegExp.escape(keyword)}(\\s|\$)');
-      if (pattern.hasMatch(normName)) {
-        return true;
-      }
-    }
-    return false;
-  }
+  }) =>
+      NaturalFoodClassifier.isPureNaturalFoodName(
+        productName,
+        ingredientsText: ingredientsText,
+      );
 
   static Future<ProductAnalysisResponse?> fetchProductByBarcode(String barcode) async {
     try {

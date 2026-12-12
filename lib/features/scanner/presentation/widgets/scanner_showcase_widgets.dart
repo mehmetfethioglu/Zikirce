@@ -1,29 +1,8 @@
 import 'package:flutter/material.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../domain/scanner_catalog_repository.dart';
 
-class ShowcaseProduct {
-  final String barcode;
-  final String name;
-  final String brand;
-  final int score;
-  final String category;
-  final int novaGroup;
-  final String boycottStatus;
-  final String description;
-  final List<String> badges;
-
-  const ShowcaseProduct({
-    required this.barcode,
-    required this.name,
-    required this.brand,
-    required this.score,
-    required this.category,
-    required this.novaGroup,
-    required this.boycottStatus,
-    required this.description,
-    required this.badges,
-  });
-}
+export '../../domain/scanner_catalog_repository.dart' show ShowcaseProduct;
 
 class ScannerFilterChip extends StatelessWidget {
   final String label;

@@ -38,11 +38,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get taklitTagsisTooltip => 'Ministry Food Fraud Blacklist';
 
   @override
-  String get expiryAlertTitle => 'Expiry Reminders';
+  String get expiryAlertTitle => 'Freshness Reminders';
 
   @override
   String get expiryAlertSubtitle =>
-      'Daily reminder for pantry items nearing expiration';
+      'Gentle daily reminder before pantry items lose freshness';
 
   @override
   String get backupSuccessMessage =>
@@ -50,4 +50,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get restoreSuccessMessage => 'All Kilerce data restored';
+
+  @override
+  String get sharedHouseholdTitle => 'Shared Household Pantry';
+
+  @override
+  String get sharedHouseholdSubtitle =>
+      'Share pantry stock and shopping lists live with family or roommates';
+
+  @override
+  String get cookingModeTitle => 'Cooking Mode';
+
+  @override
+  String get voiceEntryTooltip => 'Add items by voice';
+
+  @override
+  String get fridgePhotoScanTitle => 'Scan Fridge Photo';
+
+  @override
+  String get fridgePhotoScanSubtitle =>
+      'Snap your fridge shelf and add detected foods to pantry in one tap.';
+
+  @override
+  String get monthlySavingsTitle => 'Monthly Saved Value';
 }

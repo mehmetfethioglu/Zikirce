@@ -8,7 +8,7 @@ import 'package:organicscore/features/kiler/presentation/kiler_pantry_screen.dar
 import 'package:organicscore/features/kiler/presentation/kilerce_hub_screen.dart';
 import 'package:organicscore/features/kiler/presentation/kilerce_secondary_pages.dart';
 import 'package:organicscore/features/recipes/data/in_memory_meal_module_repository.dart';
-import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
+import 'package:organicscore/features/recipes/providers/recipe_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -119,7 +119,7 @@ void main() {
           await tester.scrollUntilVisible(
             kilerCard,
             200,
-            scrollable: find.byType(Scrollable).last,
+            scrollable: find.byType(Scrollable).first,
           );
           await tester.pumpAndSettle();
 

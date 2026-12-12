@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
+import 'app_localizations_de.dart';
 import 'app_localizations_en.dart';
 import 'app_localizations_tr.dart';
 
@@ -94,6 +95,7 @@ abstract class AppLocalizations {
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
+    Locale('de'),
     Locale('en'),
     Locale('tr'),
   ];
@@ -155,13 +157,13 @@ abstract class AppLocalizations {
   /// No description provided for @expiryAlertTitle.
   ///
   /// In tr, this message translates to:
-  /// **'SKT Bildirimleri'**
+  /// **'Tazelik Hatırlatıcısı'**
   String get expiryAlertTitle;
 
   /// No description provided for @expiryAlertSubtitle.
   ///
   /// In tr, this message translates to:
-  /// **'Son kullanma tarihi yaklaşan ürünler için günlük hatırlatma'**
+  /// **'Dolaptaki ürünler tazeliğini kaybetmeden günlük nazik hatırlatma'**
   String get expiryAlertSubtitle;
 
   /// No description provided for @backupSuccessMessage.
@@ -175,6 +177,48 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'Tüm Kilerce verileri geri yüklendi'**
   String get restoreSuccessMessage;
+
+  /// No description provided for @sharedHouseholdTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ortak Ev Kileri'**
+  String get sharedHouseholdTitle;
+
+  /// No description provided for @sharedHouseholdSubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aile veya ev arkadaşlarınla dolabı ve alışveriş listesini canlı paylaş'**
+  String get sharedHouseholdSubtitle;
+
+  /// No description provided for @cookingModeTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Pişirme Modu'**
+  String get cookingModeTitle;
+
+  /// No description provided for @voiceEntryTooltip.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sesle ürün ekle'**
+  String get voiceEntryTooltip;
+
+  /// No description provided for @fridgePhotoScanTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Buzdolabı Fotoğrafıyla Ekle'**
+  String get fridgePhotoScanTitle;
+
+  /// No description provided for @fridgePhotoScanSubtitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Dolap fotoğrafını çek, içindekileri tek dokunuşla kilere ekleyelim.'**
+  String get fridgePhotoScanSubtitle;
+
+  /// No description provided for @monthlySavingsTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Aylık Kurtarılan Değer'**
+  String get monthlySavingsTitle;
 }
 
 class _AppLocalizationsDelegate
@@ -188,7 +232,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en', 'tr'].contains(locale.languageCode);
+      <String>['de', 'en', 'tr'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -197,6 +241,8 @@ class _AppLocalizationsDelegate
 AppLocalizations lookupAppLocalizations(Locale locale) {
   // Lookup logic when only language code is specified.
   switch (locale.languageCode) {
+    case 'de':
+      return AppLocalizationsDe();
     case 'en':
       return AppLocalizationsEn();
     case 'tr':

@@ -45,18 +45,18 @@ object KilerceNotificationHelper {
 
         val sktChannel = NotificationChannel(
             CHANNEL_SKT,
-            "Kilerce SKT Hatırlatıcı",
+            "Tazelik & İsraf Hatırlatıcısı",
             NotificationManager.IMPORTANCE_DEFAULT
         ).apply {
-            description = "Son kullanma tarihi yaklaşan kiler ürünleri için günlük hatırlatma"
+            description = "Dolaptaki ürünler tazeliğini kaybetmeden nazik günlük hatırlatma"
         }
 
         val menuChannel = NotificationChannel(
             CHANNEL_MENU,
-            "Günlük Menü & Eksik Malzeme",
+            "Sabah Menü Asistanı",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Bugünkü menünüzde eksik ürün varsa sabah hatırlatma bildirimi"
+            description = "Bugünkü menüde eksik malzeme varsa sabah haber verir"
         }
 
         manager.createNotificationChannel(sktChannel)

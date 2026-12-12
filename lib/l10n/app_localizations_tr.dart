@@ -38,11 +38,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get taklitTagsisTooltip => 'Bakanlık Taklit & Tağşiş Listesi';
 
   @override
-  String get expiryAlertTitle => 'SKT Bildirimleri';
+  String get expiryAlertTitle => 'Tazelik Hatırlatıcısı';
 
   @override
   String get expiryAlertSubtitle =>
-      'Son kullanma tarihi yaklaşan ürünler için günlük hatırlatma';
+      'Dolaptaki ürünler tazeliğini kaybetmeden günlük nazik hatırlatma';
 
   @override
   String get backupSuccessMessage =>
@@ -50,4 +50,27 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get restoreSuccessMessage => 'Tüm Kilerce verileri geri yüklendi';
+
+  @override
+  String get sharedHouseholdTitle => 'Ortak Ev Kileri';
+
+  @override
+  String get sharedHouseholdSubtitle =>
+      'Aile veya ev arkadaşlarınla dolabı ve alışveriş listesini canlı paylaş';
+
+  @override
+  String get cookingModeTitle => 'Pişirme Modu';
+
+  @override
+  String get voiceEntryTooltip => 'Sesle ürün ekle';
+
+  @override
+  String get fridgePhotoScanTitle => 'Buzdolabı Fotoğrafıyla Ekle';
+
+  @override
+  String get fridgePhotoScanSubtitle =>
+      'Dolap fotoğrafını çek, içindekileri tek dokunuşla kilere ekleyelim.';
+
+  @override
+  String get monthlySavingsTitle => 'Aylık Kurtarılan Değer';
 }

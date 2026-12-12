@@ -1,10 +1,12 @@
 package com.akarworks.organicscore
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.speech.RecognizerIntent
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -15,11 +17,14 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val METHOD_CHANNEL_NAME = "com.akarworks.kilerce/notifications"
+        private const val VOICE_CHANNEL_NAME = "com.akarworks.kilerce/voice"
         private const val EXPIRY_NOTIFICATION_ID = 32216
         private const val REQ_POST_NOTIFICATIONS = 9104
+        private const val REQ_VOICE_RECOGNITION = 9105
     }
 
     private var pendingPermissionResult: MethodChannel.Result? = null
+    private var pendingVoiceResult: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -49,9 +54,9 @@ class MainActivity : FlutterActivity() {
                         )
                     }
                     "showExpiryNotification" -> {
-                        val title = call.argument<String>("title") ?: "Kilerce SKT Hatırlatıcı"
+                        val title = call.argument<String>("title") ?: "Kilerce Tazelik Hatırlatıcısı"
                         val body = call.argument<String>("body")
-                            ?: "Dolabınızda tüketilmesi gereken ürünler var."
+                            ?: "Dolabında tazeyken değerlendirebileceğin lezzetler var."
                         val shown = KilerceNotificationHelper.showNotification(
                             this,
                             EXPIRY_NOTIFICATION_ID,
@@ -88,6 +93,22 @@ class MainActivity : FlutterActivity() {
                         val subject = call.argument<String>("subject") ?: ""
                         val body = call.argument<String>("body") ?: ""
                         result.success(launchEmailClient(to, subject, body))
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, VOICE_CHANNEL_NAME)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "isVoiceAvailable" -> {
+                        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                        val available = packageManager.queryIntentActivities(intent, 0).isNotEmpty()
+                        result.success(available)
+                    }
+                    "listenTurkish" -> {
+                        val prompt = call.argument<String>("prompt")
+                            ?: "Aldıklarını söyle: örn. 2 kg domates, yarım kilo kıyma"
+                        handleListenTurkish(prompt, result)
                     }
                     else -> result.notImplemented()
                 }
@@ -130,6 +151,46 @@ class MainActivity : FlutterActivity() {
                 grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingPermissionResult?.success(granted)
             pendingPermissionResult = null
+        }
+    }
+
+    private fun handleListenTurkish(prompt: String, result: MethodChannel.Result) {
+        if (pendingVoiceResult != null) {
+            result.success(null)
+            return
+        }
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "tr-TR")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "tr-TR")
+            putExtra(RecognizerIntent.EXTRA_PROMPT, prompt)
+        }
+        val canHandle = packageManager.queryIntentActivities(intent, 0).isNotEmpty()
+        if (!canHandle) {
+            result.success(null)
+            return
+        }
+        pendingVoiceResult = result
+        try {
+            @Suppress("DEPRECATION")
+            startActivityForResult(intent, REQ_VOICE_RECOGNITION)
+        } catch (_: Exception) {
+            pendingVoiceResult = null
+            result.success(null)
+        }
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQ_VOICE_RECOGNITION) {
+            val transcript = if (resultCode == Activity.RESULT_OK) {
+                data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()
+            } else {
+                null
+            }
+            pendingVoiceResult?.success(transcript)
+            pendingVoiceResult = null
         }
     }
 

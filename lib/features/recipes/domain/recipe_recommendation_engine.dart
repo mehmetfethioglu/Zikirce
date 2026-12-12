@@ -1,6 +1,5 @@
 import '../../family_profiles/domain/family_profile_engine.dart';
 import '../../kiler/domain/kiler_models.dart';
-import '../data/kilerce_recipe_catalog.dart';
 import 'recipe_models.dart';
 import 'recipe_taste_profile.dart';
 
@@ -8,7 +7,19 @@ export 'recipe_models.dart';
 
 /// 3-Tier Smart Chef recommendation and Turkish search engine.
 class RecipeRecommendationEngine {
-  static const List<KilerRecipe> catalog = kilerceMasterRecipes;
+  static List<KilerRecipe> _catalog = const [];
+
+  static List<KilerRecipe> get catalog => _catalog;
+
+  static void registerCatalog(List<KilerRecipe> recipes) {
+    _catalog = List<KilerRecipe>.unmodifiable(recipes);
+  }
+
+  static void ensureCatalogRegistered(List<KilerRecipe> recipes) {
+    if (_catalog.isEmpty) {
+      registerCatalog(recipes);
+    }
+  }
 
   static final Map<RecipeFilterTab, bool Function(EvaluatedRecipeMatch match)>
       _filterRules = {

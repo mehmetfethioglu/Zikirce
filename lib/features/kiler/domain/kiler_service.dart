@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../../core/database/database_helper.dart';
 import 'kiler_models.dart';
+import 'waste_savings_service.dart';
 
 class KilerState {
   final List<PantryItem> pantryItems;
@@ -303,6 +305,9 @@ class KilerService extends ValueNotifier<KilerState> {
         );
       }
       await loadAll();
+      if (WasteSavingsService.isRescueEligible(item)) {
+        unawaited(WasteSavingsService.instance.recordRescuedItem(item));
+      }
     } catch (e) {
       debugPrint('KilerService.markItemFinished error: $e');
       value = value.copyWith(errorMessage: 'Ürün durumu güncellenemedi: $e');
@@ -327,6 +332,7 @@ class KilerService extends ValueNotifier<KilerState> {
   ) async {
     int updatedCount = 0;
     int finishedCount = 0;
+    final List<PantryItem> rescued = [];
 
     try {
       final db = await DatabaseHelper().database;
@@ -337,6 +343,7 @@ class KilerService extends ValueNotifier<KilerState> {
         if (matches.isEmpty) continue;
 
         final item = matches.first;
+        if (WasteSavingsService.isRescueEligible(item)) rescued.add(item);
         if (item.quantityLevel == QuantityLevel.low) {
           await db.delete('pantry_items', where: 'id = ?', whereArgs: [item.id]);
           await _insertShoppingItemDb(
@@ -359,6 +366,9 @@ class KilerService extends ValueNotifier<KilerState> {
         }
       }
       await loadAll();
+      if (rescued.isNotEmpty) {
+        unawaited(WasteSavingsService.instance.recordRescuedItems(rescued));
+      }
     } catch (e) {
       debugPrint('KilerService.consumeRecipeIngredients error: $e');
       value = value.copyWith(errorMessage: 'Tarif malzemeleri stoktan düşülemedi: $e');
@@ -378,6 +388,7 @@ class KilerService extends ValueNotifier<KilerState> {
 
     int updatedCount = 0;
     int finishedCount = 0;
+    final List<PantryItem> rescued = [];
     final String cleanNote =
         reasonNote.trim().isEmpty ? 'Öğün tüketimi' : reasonNote.trim();
 
@@ -395,6 +406,7 @@ class KilerService extends ValueNotifier<KilerState> {
           );
           if (rows.isEmpty) continue;
           final item = PantryItem.fromMap(rows.first);
+          if (WasteSavingsService.isRescueEligible(item)) rescued.add(item);
 
           if (action == QuantityConsumptionAction.finished ||
               item.quantityLevel == QuantityLevel.low) {
@@ -425,6 +437,9 @@ class KilerService extends ValueNotifier<KilerState> {
       });
 
       await loadAll();
+      if (rescued.isNotEmpty) {
+        unawaited(WasteSavingsService.instance.recordRescuedItems(rescued));
+      }
       return (updatedCount: updatedCount, finishedCount: finishedCount);
     } catch (e) {
       debugPrint('KilerService.recordQuickConsumption error: $e');

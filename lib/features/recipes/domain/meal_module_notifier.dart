@@ -5,8 +5,7 @@ import '../../../core/services/kilerce_notification_service.dart';
 import '../../family_profiles/domain/family_profile_engine.dart';
 import '../../kiler/domain/kiler_models.dart';
 import '../../kiler/domain/kiler_service.dart';
-import '../data/kilerce_cloud_recipe_client.dart';
-import '../data/sqlite_meal_module_repository.dart';
+import 'kilerce_cloud_recipe_gateway.dart';
 import 'meal_cloud_sync_coordinator.dart';
 import 'meal_lifecycle_coordinator.dart';
 import 'meal_module_repository.dart';
@@ -14,6 +13,8 @@ import 'meal_plan_crud_coordinator.dart';
 import 'meal_state_deriver.dart';
 import 'recipe_recommendation_engine.dart';
 import 'recipe_taste_notifier.dart';
+
+export 'kilerce_cloud_recipe_gateway.dart';
 
 typedef ActiveProfileLoader = Future<FamilyProfile?> Function();
 typedef PantryIngredientConsumer = Future<void> Function(
@@ -33,43 +34,6 @@ typedef MissingShoppingAdder = Future<int> Function(
   String sourceLabel,
 );
 typedef NowProvider = DateTime Function();
-
-/// DIP provider for the meal module persistence repository.
-final mealModuleRepositoryProvider = Provider<MealModuleRepository>((ref) {
-  return SqliteMealModuleRepository();
-});
-
-/// DIP provider for resolving the currently active family nutrition profile.
-final activeProfileLoaderProvider = Provider<ActiveProfileLoader>((ref) {
-  return FamilyProfileEngine.getActiveProfile;
-});
-
-/// Reactive Riverpod controller provider for Yemek & Haftalık Plan module.
-final mealModuleNotifierProvider =
-    StateNotifierProvider<MealModuleNotifier, MealModuleState>((ref) {
-  final repository = ref.watch(mealModuleRepositoryProvider);
-  final activeProfileLoader = ref.watch(activeProfileLoaderProvider);
-  final initialTaste = ref.read(recipeTasteNotifierProvider);
-  final notifier = MealModuleNotifier(
-    repository: repository,
-    loadActiveProfile: activeProfileLoader,
-    initialTasteProfile: initialTaste,
-    cloudGateway: KilerceCloudRecipeClient.instance,
-    kilerListenable: KilerService.instance,
-    onConsumeIngredients: (tags, title) =>
-        KilerService.instance.consumeRecipeIngredients(tags, title),
-    onBatchAddDrafts: KilerService.instance.addBatchDraftItems,
-    onQuickConsume: (actions, note) =>
-        KilerService.instance.recordQuickConsumption(actions, reasonNote: note),
-    onAddMissingToShopping:
-        KilerService.instance.addMissingRecipeIngredientsToShopping,
-  );
-  ref.listen<RecipeTasteProfile>(
-    recipeTasteNotifierProvider,
-    (_, next) => notifier.updateTasteProfile(next),
-  );
-  return notifier;
-});
 
 /// Coordinates pantry changes, active profile restrictions, taste preferences, and weekly planning.
 class MealModuleNotifier extends StateNotifier<MealModuleState> {
@@ -99,6 +63,7 @@ class MealModuleNotifier extends StateNotifier<MealModuleState> {
     MissingShoppingAdder? onAddMissingToShopping,
     NowProvider? nowProvider,
     KilerceCloudRecipeGateway? cloudGateway,
+    Map<String, String> builtinRecipeR2Paths = const {},
     DateTime? initialNow,
     bool autoLoad = true,
     bool isRecipesTabActive = true,
@@ -132,6 +97,7 @@ class MealModuleNotifier extends StateNotifier<MealModuleState> {
       isMounted: () => mounted,
       readPantryItems: () => _kilerListenable.value.pantryItems,
       nowProvider: _nowProvider,
+      builtinRecipeR2Paths: builtinRecipeR2Paths,
       initialTabActive: isRecipesTabActive,
     );
     _planCrud = MealPlanCrudCoordinator(

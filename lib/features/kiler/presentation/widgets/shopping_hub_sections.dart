@@ -54,7 +54,7 @@ class ShoppingHubToolsSection extends StatelessWidget {
                 iconColor: context.accentPrimary,
                 title: 'Kilerim',
                 subtitle: '$pantryCount ürün',
-                badgeText: rescueCount > 0 ? '$rescueCount SKT' : null,
+                badgeText: rescueCount > 0 ? '$rescueCount tazelik' : null,
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const KilerPantryPage()),
@@ -139,7 +139,7 @@ class ShoppingHubToolsSection extends StatelessWidget {
         const SizedBox(height: 10),
         Semantics(
           toggled: sktRemindersEnabled,
-          label: 'Son kullanma tarihi hatırlatma bildirimleri',
+          label: 'Tazelik ve israf hatırlatma bildirimleri',
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
             decoration: BioMinimalUi.cardDecoration(context, radius: 16),
@@ -161,7 +161,7 @@ class ShoppingHubToolsSection extends StatelessWidget {
                 ),
               ),
               title: Text(
-                'SKT Bildirimleri',
+                'Tazelik Hatırlatıcısı',
                 style: TextStyle(
                   color: textPrimary,
                   fontSize: 14,
@@ -169,7 +169,7 @@ class ShoppingHubToolsSection extends StatelessWidget {
                 ),
               ),
               subtitle: Text(
-                'Son kullanma tarihi yaklaşan ürünler için günlük hatırlatma',
+                'Dolaptaki ürünler tazeliğini kaybetmeden günlük nazik hatırlatma',
                 style: TextStyle(color: textSecondary, fontSize: 11.5),
               ),
               value: sktRemindersEnabled,

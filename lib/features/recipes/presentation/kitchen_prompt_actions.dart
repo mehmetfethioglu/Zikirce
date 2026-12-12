@@ -4,7 +4,6 @@ import '../../../core/theme/app_theme.dart';
 import '../../kiler/domain/kiler_models.dart';
 import '../../monetization/domain/subscription_service.dart';
 import '../../monetization/presentation/paywall_screen.dart';
-import '../data/kilerce_cloud_recipe_client.dart';
 import '../domain/meal_lifecycle_assistant.dart';
 import '../domain/meal_module_notifier.dart';
 import '../domain/recipe_models.dart';
@@ -295,6 +294,11 @@ class KitchenPromptActions {
 
     final bool hasCustomPhoto =
         resolvedMatch.recipe.localImagePath?.trim().isNotEmpty ?? false;
+
+    await SubscriptionService.instance.triggerRecipeDetailInterstitialIfDue(
+      isCustomRecipe: resolvedMatch.recipe.isCustom,
+    );
+    if (!context.mounted) return;
 
     await RecipeDetailScreen.open(
       context,

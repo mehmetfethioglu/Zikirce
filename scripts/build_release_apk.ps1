@@ -33,7 +33,23 @@ if ($pubspecContent -match 'version:\s*([0-9]+\.[0-9]+\.[0-9]+\+[0-9]+)') {
 Push-Location $RepoRoot
 try {
     Write-Host "Building signed release APK v$versionSuffix with KILERCE_HMAC_SECRET..." -ForegroundColor Cyan
-    flutter build apk --release --dart-define="KILERCE_HMAC_SECRET=$hmacSecret"
+    $dartDefines = @(
+        "--dart-define=KILERCE_HMAC_SECRET=$hmacSecret",
+        "--dart-define=USE_TEST_ADS=false"
+    )
+    $optionalEnvKeys = @(
+        "ADMOB_ANDROID_BANNER_ID",
+        "ADMOB_ANDROID_INTERSTITIAL_ID",
+        "ADMOB_ANDROID_REWARDED_ID",
+        "REVENUECAT_ANDROID_KEY"
+    )
+    foreach ($key in $optionalEnvKeys) {
+        $val = [Environment]::GetEnvironmentVariable($key)
+        if (-not [string]::IsNullOrWhiteSpace($val)) {
+            $dartDefines += "--dart-define=$key=$($val.Trim())"
+        }
+    }
+    flutter build apk --release @dartDefines
     if ($LASTEXITCODE -ne 0) {
         exit $LASTEXITCODE
     }

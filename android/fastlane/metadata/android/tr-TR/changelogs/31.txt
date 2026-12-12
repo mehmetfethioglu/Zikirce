@@ -1,0 +1,1 @@
+Kilerce v3.6.0: Yapay zeka dolap fotoğrafı tarama ve Türkçe sesli kiler girişi eklendi! Ortak ev kileri ve canlı alışveriş listesi senkronizasyonu ile ailecek anlık takip yapın. Adım adım zamanlayıcılı pişirme modu, aylık israf tasarruf kartı, Almanca dil desteği ve performans iyileştirmeleri içerir.

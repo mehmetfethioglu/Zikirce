@@ -10,11 +10,10 @@
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="false">
-        <!-- AdMob App ID: Google Official Test App ID used for Closed Testing to prevent invalid traffic policy flags -->
-        <!-- PRODUCTION BACKUP (Restore when releasing to Production): android:value="ca-app-pub-8040358402439788~2110636475" -->
+        <!-- AdMob App ID (Production) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713"/>
+            android:value="ca-app-pub-8040358402439788~2110636475"/>
 
         <activity
             android:name=".MainActivity"

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:sqflite/sqflite.dart';
 import '../../../core/database/database_helper.dart';
-import 'open_food_facts_service.dart';
+import 'natural_food_classifier.dart';
 
 enum ScanDataSource {
   onlineCloudWorker,
@@ -251,7 +251,7 @@ class OfflineFallbackManager {
             RegExp(r'\b[Ee][\s\-\.]?\d{3,4}\b').hasMatch(ingText);
 
         final bool isPureNatural = !hasRisks &&
-            OpenFoodFactsService.isPureNaturalFoodName(
+            NaturalFoodClassifier.isPureNaturalFoodName(
               name,
               ingredientsText: ingText,
             );
@@ -392,21 +392,8 @@ class OfflineFallbackManager {
   }
 
   /// Normalizes Turkish characters and punctuation for strict matching.
-  static String normalizeForMatching(String input) {
-    if (input.trim().isEmpty) return '';
-    var text = input.replaceAll('İ', 'i').replaceAll('I', 'ı').toLowerCase();
-    const map = {
-      'ı': 'i',
-      'ş': 's',
-      'ğ': 'g',
-      'ü': 'u',
-      'ö': 'o',
-      'ç': 'c',
-    };
-    map.forEach((k, v) => text = text.replaceAll(k, v));
-    text = text.replaceAll(RegExp(r'[^a-z0-9]'), ' ');
-    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
-  }
+  static String normalizeForMatching(String input) =>
+      NaturalFoodClassifier.normalizeForMatching(input);
 
   /// Queries SQLite boycott brands table by product title and brand.
   static Future<Map<String, String>> getBoycottStatus({

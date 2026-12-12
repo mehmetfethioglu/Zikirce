@@ -48,11 +48,40 @@ class ChangelogRelease {
 
 class ChangelogService {
   static const String _prefKeyLastSeenVersionCode = 'Changelog_LastSeenVersionCode';
-  static const int currentVersionCode = 30;
-  static const String currentVersionName = '3.5.0';
+  static const int currentVersionCode = 31;
+  static const String currentVersionName = '3.6.0';
 
   /// Sürüm geçmişi (En yeni sürüm en başta yer alır)
   static const List<ChangelogRelease> releases = [
+    ChangelogRelease(
+      versionCode: 31, versionName: '3.6.0', releaseDateTr: 'Aralık 2026', releaseDateEn: 'December 2026',
+      items: [
+        ChangelogItem(
+          type: ChangelogType.newFeature, icon: Icons.camera_alt_rounded,
+          titleTr: 'AI Dolap Fotoğrafı Tarama & Sesli Kiler Girişi', titleEn: 'AI Fridge Photo Scan & Voice Pantry Input',
+          descTr: 'Buzdolabınızın fotoğrafını çekin veya söylediklerinizi otomatik olarak stok ve son kullanma tahminiyle kilere ekleyin.',
+          descEn: 'Snap a photo of your fridge or speak items aloud to automatically detect and add groceries with smart expiry estimates.',
+        ),
+        ChangelogItem(
+          type: ChangelogType.newFeature, icon: Icons.groups_rounded,
+          titleTr: 'Ortak Ev Kileri & Canlı Alışveriş Senkronu', titleEn: 'Shared Household Pantry & Live Shopping Sync',
+          descTr: 'Davet koduyla ev halkınızı bağlayın; kiler ve alışveriş listeniz tüm cihazlarda gerçek zamanlı eşitlensin.',
+          descEn: 'Connect your household with an invite code so pantry stock and live shopping lists stay synced across devices.',
+        ),
+        ChangelogItem(
+          type: ChangelogType.newFeature, icon: Icons.timer_rounded,
+          titleTr: 'Adım Adım Pişirme Modu & İsraf Tasarruf Takibi', titleEn: 'Hands-Free Cooking Mode & Waste Savings Tracker',
+          descTr: 'Tarif adımları içinde yerleşik zamanlayıcılar ile pişirin; aylık kurtarılan ürün ve tasarruf istatistiklerinizi takip edin.',
+          descEn: 'Cook hands-free with step-by-step timers parsed directly from recipes and track monthly food waste savings.',
+        ),
+        ChangelogItem(
+          type: ChangelogType.improvement, icon: Icons.translate_rounded,
+          titleTr: 'Almanca Dil Desteği, Dil Seçici & Performans', titleEn: 'German Language Support, Language Switcher & Performance',
+          descTr: 'Ayarlar üzerinden Türkçe, İngilizce ve Almanca dil seçimi eklendi; modüler mimari ile daha akıcı deneyim sağlandı.',
+          descEn: 'Added German localization and an in-app language switcher alongside modular performance and consent upgrades.',
+        ),
+      ],
+    ),
     ChangelogRelease(
       versionCode: 30, versionName: '3.5.0', releaseDateTr: 'Aralık 2026', releaseDateEn: 'December 2026',
       items: [

@@ -55,34 +55,29 @@ class PrivacyPolicyDialog {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSectionTitle(context, '1. Veri Gizliliği İlkesi'),
-                    _buildSectionBody(
-                      context,
-                      'Kilerce uygulaması olarak kişisel verilerinizin gizliliğine ve güvenliğine en üst düzeyde önem veriyoruz. Uygulamamız kişisel kimlik verilerinizi, adınızı veya iletişim bilgilerinizi izniniz olmadan toplamaz veya üçüncü taraflarla paylaşmaz.',
+                    const _PrivacyPolicySection(
+                      title: '1. Veri Gizliliği İlkesi',
+                      body: 'Kilerce uygulaması olarak kişisel verilerinizin gizliliğine ve güvenliğine en üst düzeyde önem veriyoruz. Uygulamamız kişisel kimlik verilerinizi, adınızı veya iletişim bilgilerinizi izniniz olmadan toplamaz veya üçüncü taraflarla paylaşmaz.',
                     ),
                     const SizedBox(height: 14),
-                    _buildSectionTitle(context, '2. Kamera İzni Kullanımı'),
-                    _buildSectionBody(
-                      context,
-                      'Uygulamamız ambalajlar üzerindeki barkodları ve içindekiler etiketlerini anlık olarak okuyabilmek için kamera izni (android.permission.CAMERA) talep eder. Kamera görüntüleriniz tamamen cihaz üzerinde (Google ML Kit On-Device Vision AI) işlenir, hiçbir sunucuya kaydedilmez veya yüklenmez.',
+                    const _PrivacyPolicySection(
+                      title: '2. Kamera İzni Kullanımı',
+                      body: 'Uygulamamız ambalajlar üzerindeki barkodları ve içindekiler etiketlerini anlık olarak okuyabilmek için kamera izni (android.permission.CAMERA) talep eder. Kamera görüntüleriniz tamamen cihaz üzerinde (Google ML Kit On-Device Vision AI) işlenir, hiçbir sunucuya kaydedilmez veya yüklenmez.',
                     ),
                     const SizedBox(height: 14),
-                    _buildSectionTitle(context, '3. Yerel Depolama (SQLite) ve Çerezler'),
-                    _buildSectionBody(
-                      context,
-                      'Taramış olduğunuz ürünler, aile profili tercihleriniz ve günlük kullanım haklarınız cihazınızın yerel SQLite veritabanında saklanır. Uygulamayı sildiğinizde bu veriler cihazınızdan temizlenir.',
+                    const _PrivacyPolicySection(
+                      title: '3. Yerel Depolama (SQLite) ve Çerezler',
+                      body: 'Taramış olduğunuz ürünler, aile profili tercihleriniz ve günlük kullanım haklarınız cihazınızın yerel SQLite veritabanında saklanır. Uygulamayı sildiğinizde bu veriler cihazınızdan temizlenir.',
                     ),
                     const SizedBox(height: 14),
-                    _buildSectionTitle(context, '4. Üçüncü Taraf Servisler & Reklamlar'),
-                    _buildSectionBody(
-                      context,
-                      'Uygulamamız içerisinde Google AdMob reklam ağı kullanılmaktadır. AdMob reklam gösterimi amacıyla anonim cihaz tanımlayıcılarını kullanabilir. Google Gizlilik Politikası standartlarına tam uyum sağlanmaktadır.',
+                    const _PrivacyPolicySection(
+                      title: '4. Üçüncü Taraf Servisler & Reklamlar',
+                      body: 'Uygulamamız içerisinde Google AdMob reklam ağı kullanılmaktadır. AdMob reklam gösterimi amacıyla anonim cihaz tanımlayıcılarını kullanabilir. Google Gizlilik Politikası standartlarına tam uyum sağlanmaktadır.',
                     ),
                     const SizedBox(height: 14),
-                    _buildSectionTitle(context, '5. İletişim & Destek'),
-                    _buildSectionBody(
-                      context,
-                      'Her türlü soru, bildirim veya veri talepleriniz için ${KilerceContactConfig.supportEmail} adresi üzerinden ekibimizle iletişime geçebilirsiniz.',
+                    _PrivacyPolicySection(
+                      title: '5. İletişim & Destek',
+                      body: 'Her türlü soru, bildirim veya veri talepleriniz için ${KilerceContactConfig.supportEmail} adresi üzerinden ekibimizle iletişime geçebilirsiniz.',
                     ),
                     const SizedBox(height: 20),
                   ],
@@ -94,29 +89,42 @@ class PrivacyPolicyDialog {
       ),
     );
   }
+}
 
-  static Widget _buildSectionTitle(BuildContext context, String title) {
-    return Text(
-      title,
-      style: TextStyle(
-        color: context.textPrimaryColor,
-        fontSize: 14,
-        fontWeight: FontWeight.bold,
-      ),
-    );
-  }
+class _PrivacyPolicySection extends StatelessWidget {
+  final String title;
+  final String body;
 
-  static Widget _buildSectionBody(BuildContext context, String body) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Text(
-        body,
-        style: TextStyle(
-          color: context.textSecondaryColor,
-          fontSize: 12,
-          height: 1.5,
+  const _PrivacyPolicySection({
+    required this.title,
+    required this.body,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: TextStyle(
+            color: context.textPrimaryColor,
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-      ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            body,
+            style: TextStyle(
+              color: context.textSecondaryColor,
+              fontSize: 12,
+              height: 1.5,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

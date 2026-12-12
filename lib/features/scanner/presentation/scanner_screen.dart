@@ -1,20 +1,16 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:sqflite/sqflite.dart';
-import '../../../core/database/database_helper.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../family_profiles/domain/family_profile_engine.dart';
 import '../../family_profiles/presentation/family_profiles_screen.dart';
 import '../../monetization/domain/subscription_service.dart';
 import '../../monetization/presentation/paywall_screen.dart';
-import '../../network/domain/offline_fallback_manager.dart';
 import '../../product/presentation/product_result_screen.dart';
 import '../../profile/domain/user_profile_service.dart';
+import '../domain/scanner_catalog_repository.dart';
 import 'widgets/scanner_camera_and_ocr_sheets.dart';
 import 'widgets/scanner_catalog_modal.dart';
 import 'widgets/scanner_hero_sections.dart';
-import 'widgets/scanner_showcase_widgets.dart';
 
 class ScannerScreen extends StatefulWidget {
   final bool embeddedInHub;
@@ -62,7 +58,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   Future<void> _loadDatabaseStats() async {
     try {
-      final stats = await DatabaseHelper().getDatabaseStats();
+      final stats = await ScannerCatalogRepository.loadDatabaseStats();
       if (mounted) {
         setState(() => _dbStats = stats);
       }
@@ -73,68 +69,7 @@ class _ScannerScreenState extends State<ScannerScreen> {
 
   Future<void> _loadShowcaseProducts() async {
     try {
-      final Database db = await DatabaseHelper().database;
-      final boycottRows = await db.query('boycott_brands');
-      final results = await db.query(
-        'offline_ai_snapshots',
-        columns: ['barcode', 'product_name', 'brand', 'ai_summary_json'],
-        limit: 120,
-      );
-
-      final List<ShowcaseProduct> list = [];
-      for (final row in results) {
-        final summary = jsonDecode(row['ai_summary_json'] as String);
-        final String name = row['product_name'] as String? ?? 'Ürün';
-        final String brand = row['brand'] as String? ?? '';
-        final int score = summary['organic_score'] as int? ?? 50;
-        final int nova = summary['nova_group'] as int? ?? 3;
-        final boycott = OfflineFallbackManager.evaluateBoycottStatus(
-          productName: name,
-          brandName: brand,
-          boycottBrands: boycottRows,
-        );
-        final String boycottStatus = boycott['status_flag'] ?? 'CLEAR';
-        if (boycottStatus == 'FLAGGED' || boycottStatus == 'CAUTION') {
-          continue;
-        }
-
-        String cat = 'Orta';
-        if (score >= 80) {
-          cat = 'Mükemmel';
-        } else if (score >= 60) {
-          cat = 'İyi';
-        } else if (score < 40) {
-          cat = 'Zararlı';
-        }
-
-        final String desc = summary['summary'] as String? ??
-            summary['verdict'] as String? ??
-            'İçerik ve besin profili analiz edilmiş ürün.';
-        final List<String> badges = [
-          nova == 1
-              ? 'NOVA 1 Doğal'
-              : (nova == 2
-                  ? 'NOVA 2 Temel'
-                  : (nova == 4 ? 'NOVA 4 Ultra-İşlenmiş' : 'NOVA $nova')),
-          'Boykotsuz',
-        ];
-
-        list.add(
-          ShowcaseProduct(
-            barcode: row['barcode'] as String,
-            name: name,
-            brand: brand.isNotEmpty ? brand : 'Genel Marka',
-            score: score,
-            category: cat,
-            novaGroup: nova,
-            boycottStatus: boycottStatus,
-            description: desc,
-            badges: badges,
-          ),
-        );
-      }
-
-      list.sort((a, b) => b.score.compareTo(a.score));
+      final list = await ScannerCatalogRepository.loadShowcaseProducts();
       if (mounted) {
         setState(() => _showcaseProducts = list);
       }

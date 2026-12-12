@@ -120,5 +120,35 @@ void main() {
         isNull,
       );
     });
+
+    test('analyzeFridgePhotoBytes calls /api/ocr/fridge-scan and parses detected fridge items', () async {
+      final client = MockClient((request) async {
+        expect(request.url.path, '/api/ocr/fridge-scan');
+        return http.Response(
+          jsonEncode({
+            'source': 'gemini_flash_lite',
+            'cached': false,
+            'items': [
+              {
+                'name': 'Domates',
+                'unit_label': '1 kg',
+                'storage_zone': 'FRIDGE',
+                'shelf_days': 6,
+                'confidence': 0.94,
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+
+      final service = CloudVisionOcrService.forTesting(client: client);
+      final items = await service.analyzeFridgePhotoBytes(Uint8List.fromList([1, 2, 3]));
+      expect(items, isNotNull);
+      expect(items!.length, 1);
+      expect(items.first.name, 'Domates');
+      expect(items.first.shelfDays, 6);
+    });
   });
 }

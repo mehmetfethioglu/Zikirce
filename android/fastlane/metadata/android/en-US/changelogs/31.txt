@@ -1,0 +1,1 @@
+Kilerce v3.6.0: Added AI fridge photo scanning and Turkish voice pantry input! Sync your shared household pantry and live shopping list in real time with family. Includes hands-free cooking mode with step timers, monthly waste savings tracker, German language support, and performance upgrades.

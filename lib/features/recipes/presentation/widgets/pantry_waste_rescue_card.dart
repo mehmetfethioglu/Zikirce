@@ -30,9 +30,9 @@ class _PantryWasteRescueCardState extends State<PantryWasteRescueCard> {
 
   String _collapsedHeadline() {
     if (widget.rescueItems.isEmpty) {
-      return 'Öncelikli malzeme önerileri';
+      return 'Tazeyken değerlendirme önerileri';
     }
-    return '${widget.rescueItems.length} öncelikli malzeme';
+    return 'Tazeyken kullanılacak ${widget.rescueItems.length} lezzet';
   }
 
   @override

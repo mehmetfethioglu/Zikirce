@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/kiler/domain/kiler_service.dart';
+import 'package:organicscore/features/recipes/data/kilerce_recipe_catalog.dart';
 import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
 import 'package:organicscore/features/recipes/domain/meal_module_repository.dart';
 import 'package:organicscore/features/recipes/domain/recipe_recommendation_engine.dart';
@@ -92,7 +93,7 @@ KilerRecipe _makeRecipe({
 }
 
 PantryItem _makePantryItem(String tag, {int daysToExpire = 10}) {
-  final int nowMs = DateTime(2026, 11, 28, 12).millisecondsSinceEpoch;
+  final int nowMs = DateTime.now().millisecondsSinceEpoch;
   return PantryItem(
     name: tag,
     normalizedTag: tag,
@@ -108,6 +109,10 @@ PantryItem _makePantryItem(String tag, {int daysToExpire = 10}) {
 }
 
 void main() {
+  setUpAll(() {
+    RecipeRecommendationEngine.registerCatalog(kilerceMasterRecipes);
+  });
+
   group('Dynamic Time-of-Day Recipe Explore Ranking', () {
     test('RecipeDaypart.fromDateTime maps boundary hours accurately', () {
       expect(

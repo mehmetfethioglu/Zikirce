@@ -68,8 +68,10 @@ void main() {
 
         expect(payload, isNotNull);
         expect(payload!.missingCount, greaterThan(0));
-        expect(payload.title, contains('eksik ürün var'));
-        expect(payload.body, contains(menemen.title));
+        expect(payload.title, contains(menemen.title));
+        expect(payload.title, isNot(contains('eksik ürün var')));
+        expect(payload.title, isNot(contains('SKT')));
+        expect(payload.body, isNotEmpty);
         expect(payload.recipeTitles, contains(menemen.title));
 
         // Cooked entry should not trigger an alert
@@ -259,8 +261,9 @@ void main() {
           plan.toSchedule.map((s) => s.id).toList(),
           [32232, 32233, 32234, 32235, 32236],
         );
-        expect(plan.toSchedule.first.title, contains('1 ürünün SKT'));
-        expect(plan.toSchedule.first.body, contains('Ev Yoğurdu'));
+        expect(plan.toSchedule.first.title, contains('Ev Yoğurdu'));
+        expect(plan.toSchedule.first.title, isNot(contains('SKT')));
+        expect(plan.toSchedule.first.body, isNot(contains('SKT')));
       },
     );
 
@@ -341,6 +344,107 @@ void main() {
         expect(cancelledIds, containsAll([32220, 32222, 32223, 32224, 32225, 32226]));
       },
     );
+  });
+
+  group('KilerceNotificationCopy warm tone & variations', () {
+    test('formatTurkishList formats 1, 2, 3, and truncated lists naturally', () {
+      expect(KilerceNotificationCopy.formatTurkishList([]), '');
+      expect(KilerceNotificationCopy.formatTurkishList(['Süt']), 'Süt');
+      expect(
+        KilerceNotificationCopy.formatTurkishList(['Süt', 'Yoğurt']),
+        'Süt ve Yoğurt',
+      );
+      expect(
+        KilerceNotificationCopy.formatTurkishList(['Süt', 'Yoğurt', 'Ispanak']),
+        'Süt, Yoğurt ve Ispanak',
+      );
+      expect(
+        KilerceNotificationCopy.formatTurkishList(
+          ['Süt', 'Yoğurt', 'Ispanak', 'Domates', 'Biber'],
+        ),
+        'Süt, Yoğurt, Ispanak (+2)',
+      );
+    });
+
+    test('buildExpiryMessage adapts warmly for expired, today, and approaching items', () {
+      final expiredSingle = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [ExpiringItemSummary(name: 'Yoğurt', daysRemaining: -1)],
+      );
+      expect(expiredSingle.title, contains('Yoğurt'));
+      expect(expiredSingle.title, contains('gözünden kaçmış'));
+      expect(expiredSingle.title, isNot(contains('SKT')));
+
+      final expiredMulti = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [
+          ExpiringItemSummary(name: 'Yoğurt', daysRemaining: -1),
+          ExpiringItemSummary(name: 'Süt', daysRemaining: -2),
+        ],
+      );
+      expect(expiredMulti.title, contains('2 ürün'));
+      expect(expiredMulti.body, contains('Süt ve Yoğurt'));
+
+      final todaySingle = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [ExpiringItemSummary(name: 'Süt', daysRemaining: 0)],
+      );
+      expect(todaySingle.title, contains('Süt bugün son gününde'));
+
+      final todayMixed = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [
+          ExpiringItemSummary(name: 'Süt', daysRemaining: 0),
+          ExpiringItemSummary(name: 'Ispanak', daysRemaining: 2),
+        ],
+      );
+      expect(todayMixed.title, contains('Süt bugün son gününde (+1 ürün)'));
+
+      final approaching0 = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [ExpiringItemSummary(name: 'Ispanak', daysRemaining: 2)],
+        variantSeed: 0,
+      );
+      final approaching1 = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [ExpiringItemSummary(name: 'Ispanak', daysRemaining: 2)],
+        variantSeed: 1,
+      );
+      final approaching2 = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [ExpiringItemSummary(name: 'Ispanak', daysRemaining: 2)],
+        variantSeed: 2,
+      );
+      expect(
+        {approaching0.title, approaching1.title, approaching2.title}.length,
+        3,
+      );
+      expect(approaching0.body, contains('son 2 gün'));
+
+      final multiApproaching = KilerceNotificationCopy.buildExpiryMessage(
+        items: const [
+          ExpiringItemSummary(name: 'Ispanak', daysRemaining: 1),
+          ExpiringItemSummary(name: 'Domates', daysRemaining: 2),
+          ExpiringItemSummary(name: 'Biber', daysRemaining: 3),
+        ],
+      );
+      expect(multiApproaching.title, contains('3'));
+      expect(multiApproaching.body, contains('Ispanak, Domates ve Biber'));
+    });
+
+    test('buildMorningMenuMessage and testNotification stay warm and free of SKT', () {
+      final singleRecipe = KilerceNotificationCopy.buildMorningMenuMessage(
+        recipeTitles: const ['Menemen'],
+        missingNames: const ['Domates', 'Biber'],
+        variantSeed: 0,
+      );
+      expect(singleRecipe.title, contains('Menemen'));
+      expect(singleRecipe.body, contains('Domates ve Biber'));
+
+      final multiRecipe = KilerceNotificationCopy.buildMorningMenuMessage(
+        recipeTitles: const ['Menemen', 'Mercimek Çorbası'],
+        missingNames: const ['Domates', 'Mercimek', 'Soğan'],
+        variantSeed: 1,
+      );
+      expect(multiRecipe.title, contains('3'));
+      expect(multiRecipe.body, contains('Menemen ve Mercimek Çorbası'));
+
+      expect(KilerceNotificationCopy.testNotification.title, isNot(contains('SKT')));
+      expect(KilerceNotificationCopy.testNotification.body, isNot(contains('SKT')));
+    });
   });
 
   group('User Guide & Recipe Photo Feedback Tests', () {

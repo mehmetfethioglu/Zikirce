@@ -15,8 +15,15 @@
     }
   },
   "taklitTagsisTooltip": "Bakanlık Taklit & Tağşiş Listesi",
-  "expiryAlertTitle": "SKT Bildirimleri",
-  "expiryAlertSubtitle": "Son kullanma tarihi yaklaşan ürünler için günlük hatırlatma",
+  "expiryAlertTitle": "Tazelik Hatırlatıcısı",
+  "expiryAlertSubtitle": "Dolaptaki ürünler tazeliğini kaybetmeden günlük nazik hatırlatma",
   "backupSuccessMessage": "Kiler, tarif ve profil verileri yedeklendi",
-  "restoreSuccessMessage": "Tüm Kilerce verileri geri yüklendi"
+  "restoreSuccessMessage": "Tüm Kilerce verileri geri yüklendi",
+  "sharedHouseholdTitle": "Ortak Ev Kileri",
+  "sharedHouseholdSubtitle": "Aile veya ev arkadaşlarınla dolabı ve alışveriş listesini canlı paylaş",
+  "cookingModeTitle": "Pişirme Modu",
+  "voiceEntryTooltip": "Sesle ürün ekle",
+  "fridgePhotoScanTitle": "Buzdolabı Fotoğrafıyla Ekle",
+  "fridgePhotoScanSubtitle": "Dolap fotoğrafını çek, içindekileri tek dokunuşla kilere ekleyelim.",
+  "monthlySavingsTitle": "Aylık Kurtarılan Değer"
 }

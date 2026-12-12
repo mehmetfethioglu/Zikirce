@@ -3,6 +3,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../monetization/domain/subscription_service.dart';
 import '../domain/expiry_reminder_service.dart';
 import '../domain/kiler_service.dart';
+import 'widgets/household_sync_card.dart';
+import 'widgets/monthly_savings_card.dart';
 import 'widgets/shopping_hub_sections.dart';
 import 'widgets/shopping_item_tile.dart';
 
@@ -60,147 +62,27 @@ class _ShoppingAndProfileScreenState extends State<ShoppingAndProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final textPrimary = context.textPrimaryColor;
-    final textSecondary = context.textSecondaryColor;
-
     return ValueListenableBuilder<KilerState>(
       valueListenable: KilerService.instance,
       builder: (context, kilerState, _) {
         final items = kilerState.shoppingItems;
-
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
           children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BioMinimalUi.cardDecoration(context, radius: 20),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryEmerald.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.shopping_cart_checkout_rounded,
-                          color: AppColors.primaryEmerald,
-                          size: 22,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Akıllı Alışveriş & Eksikler Listesi',
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            Text(
-                              'Dolapta bitenler ve tarif eksikleri burada toplanır. Aldığınız ürünü tek dokunuşla kilere aktarın!',
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: _addController,
-                          onSubmitted: (_) => _handleAddShoppingItem(),
-                          style: TextStyle(color: textPrimary, fontSize: 13.5),
-                          decoration: InputDecoration(
-                            hintText: 'Alınacak ürün ekle (örn. Zeytinyağı, Süt)...',
-                            hintStyle: TextStyle(
-                              color: textSecondary,
-                              fontSize: 12.5,
-                            ),
-                            filled: true,
-                            fillColor: context.subtleSurfaceColor,
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide.none,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      ElevatedButton(
-                        onPressed: _handleAddShoppingItem,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primaryEmerald,
-                          foregroundColor: Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 13,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text(
-                          'Ekle',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
+            _ShoppingAddCard(
+              controller: _addController,
+              onAdd: _handleAddShoppingItem,
             ),
             const SizedBox(height: 14),
             if (items.isEmpty)
-              Container(
-                padding: const EdgeInsets.all(22),
-                decoration: BioMinimalUi.cardDecoration(context, radius: 18),
-                child: Column(
-                  children: [
-                    const Text('🛍️', style: TextStyle(fontSize: 34)),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Alışveriş listeniz şu an boş',
-                      style: TextStyle(
-                        color: textPrimary,
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Kilerde biten ürünler veya yemek tariflerindeki eksik malzemeler otomatik olarak buraya eklenir.',
-                      style: TextStyle(color: textSecondary, fontSize: 12),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              )
+              const _EmptyShoppingCard()
             else
               ...items.map((item) => ShoppingItemTile(item: item)),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            const HouseholdSyncCard(),
+            const SizedBox(height: 14),
+            const MonthlySavingsCard(compact: true),
+            const SizedBox(height: 16),
             ShoppingHubToolsSection(
               pantryCount: kilerState.pantryItems.length,
               rescueCount: kilerState.rescueCandidateItems.length,
@@ -221,6 +103,147 @@ class _ShoppingAndProfileScreenState extends State<ShoppingAndProfileScreen> {
           ],
         );
       },
+    );
+  }
+}
+
+class _ShoppingAddCard extends StatelessWidget {
+  final TextEditingController controller;
+  final VoidCallback onAdd;
+
+  const _ShoppingAddCard({required this.controller, required this.onAdd});
+
+  @override
+  Widget build(BuildContext context) {
+    final textPrimary = context.textPrimaryColor;
+    final textSecondary = context.textSecondaryColor;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BioMinimalUi.cardDecoration(context, radius: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.primaryEmerald.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.shopping_cart_checkout_rounded,
+                  color: AppColors.primaryEmerald,
+                  size: 22,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Akıllı Alışveriş & Eksikler Listesi',
+                      style: TextStyle(
+                        color: textPrimary,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Text(
+                      'Dolapta bitenler ve tarif eksikleri burada toplanır. Aldığınız ürünü tek dokunuşla kilere aktarın!',
+                      style: TextStyle(color: textSecondary, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: controller,
+                  onSubmitted: (_) => onAdd(),
+                  style: TextStyle(color: textPrimary, fontSize: 13.5),
+                  decoration: InputDecoration(
+                    hintText: 'Alınacak ürün ekle (örn. Zeytinyağı, Süt)...',
+                    hintStyle: TextStyle(color: textSecondary, fontSize: 12.5),
+                    filled: true,
+                    fillColor: context.subtleSurfaceColor,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide.none,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ElevatedButton(
+                onPressed: onAdd,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primaryEmerald,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 13,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: const Text(
+                  'Ekle',
+                  style: TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EmptyShoppingCard extends StatelessWidget {
+  const _EmptyShoppingCard();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BioMinimalUi.cardDecoration(context, radius: 18),
+      child: Column(
+        children: [
+          const Text('🛍️', style: TextStyle(fontSize: 34)),
+          const SizedBox(height: 8),
+          Text(
+            'Alışveriş listeniz şu an boş',
+            style: TextStyle(
+              color: context.textPrimaryColor,
+              fontSize: 14.5,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Kilerde biten ürünler veya yemek tariflerindeki eksik malzemeler otomatik olarak buraya eklenir.',
+            style: TextStyle(color: context.textSecondaryColor, fontSize: 12),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }

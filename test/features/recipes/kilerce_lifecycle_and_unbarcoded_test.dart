@@ -6,6 +6,7 @@ import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/kiler/domain/kiler_service.dart';
 import 'package:organicscore/features/kiler/presentation/widgets/quick_ingredient_add_sheet.dart';
 import 'package:organicscore/features/recipes/data/in_memory_meal_module_repository.dart';
+import 'package:organicscore/features/recipes/data/kilerce_recipe_catalog.dart';
 import 'package:organicscore/features/recipes/domain/meal_module_notifier.dart';
 import 'package:organicscore/features/recipes/domain/recipe_recommendation_engine.dart';
 import 'package:organicscore/features/recipes/presentation/widgets/kitchen_checkin_sheets.dart';
@@ -40,6 +41,10 @@ void main() {
       expiresAt: nowMs + (remainingDays * dayMs),
     );
   }
+
+  setUpAll(() {
+    RecipeRecommendationEngine.registerCatalog(kilerceMasterRecipes);
+  });
 
   group('Kilerce Barkodsuz Giriş & Günlük Yaşam Döngüsü Testleri', () {
     test(

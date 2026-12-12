@@ -1,9 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:sqflite/sqflite.dart';
-import '../../../../core/database/database_helper.dart';
 import '../../../../core/theme/app_theme.dart';
-import '../../../network/domain/offline_fallback_manager.dart';
+import '../../domain/scanner_catalog_repository.dart';
 
 class ScannerAllProductsCatalogModal extends StatefulWidget {
   final ValueChanged<String> onProductSelected;
@@ -38,8 +35,8 @@ class ScannerAllProductsCatalogModal extends StatefulWidget {
 class _ScannerAllProductsCatalogModalState
     extends State<ScannerAllProductsCatalogModal> {
   final TextEditingController _searchController = TextEditingController();
-  List<Map<String, dynamic>> _allProducts = [];
-  List<Map<String, dynamic>> _filteredProducts = [];
+  List<CatalogProductSummary> _allProducts = [];
+  List<CatalogProductSummary> _filteredProducts = [];
   bool _isLoading = true;
 
   @override
@@ -55,54 +52,13 @@ class _ScannerAllProductsCatalogModalState
   }
 
   Future<void> _loadProducts() async {
-    try {
-      final Database db = await DatabaseHelper().database;
-      final boycottRows = await db.query('boycott_brands');
-      final results = await db.query(
-        'offline_ai_snapshots',
-        columns: ['barcode', 'product_name', 'brand', 'ai_summary_json'],
-        limit: 300,
-      );
-
-      final List<Map<String, dynamic>> list = [];
-      for (final row in results) {
-        final summary = jsonDecode(row['ai_summary_json'] as String);
-        final String name = row['product_name'] as String? ?? 'Ürün';
-        final String brand = row['brand'] as String? ?? '';
-        final boycott = OfflineFallbackManager.evaluateBoycottStatus(
-          productName: name,
-          brandName: brand,
-          boycottBrands: boycottRows,
-        );
-        final String boycottStatus = boycott['status_flag'] ?? 'CLEAR';
-        if (boycottStatus == 'FLAGGED' || boycottStatus == 'CAUTION') {
-          continue;
-        }
-        list.add({
-          'barcode': row['barcode'],
-          'product_name': name,
-          'brand': brand,
-          'organic_score': summary['organic_score'] ?? 50,
-          'verdict': summary['verdict'] ?? 'Analiz Edilmiş Ürün',
-        });
-      }
-
-      list.sort(
-        (a, b) =>
-            (b['organic_score'] as int).compareTo(a['organic_score'] as int),
-      );
-
-      if (mounted) {
-        setState(() {
-          _allProducts = list;
-          _filteredProducts = list;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint('ScannerAllProductsCatalogModal._loadProducts error: $e');
-      if (mounted) setState(() => _isLoading = false);
-    }
+    final list = await ScannerCatalogRepository.loadCatalogProducts();
+    if (!mounted) return;
+    setState(() {
+      _allProducts = list;
+      _filteredProducts = list;
+      _isLoading = false;
+    });
   }
 
   void _filter(String query) {
@@ -112,32 +68,23 @@ class _ScannerAllProductsCatalogModalState
         _filteredProducts = _allProducts;
       } else {
         _filteredProducts = _allProducts.where((p) {
-          final name = (p['product_name'] as String).toLowerCase();
-          final brand = (p['brand'] as String).toLowerCase();
-          final barcode = (p['barcode'] as String).toLowerCase();
-          return name.contains(q) || brand.contains(q) || barcode.contains(q);
+          return p.productName.toLowerCase().contains(q) ||
+              p.brand.toLowerCase().contains(q) ||
+              p.barcode.toLowerCase().contains(q);
         }).toList();
       }
     });
   }
 
-  Color _getScoreColor(BuildContext context, int score) {
-    if (score >= 80) return context.accentPrimary;
-    if (score >= 60) return context.accentSecondary;
-    if (score >= 40) return context.accentWarm;
-    return context.accentDanger;
-  }
-
   @override
   Widget build(BuildContext context) {
-    final surfaceColor = context.surfaceColor;
     final textPrimary = context.textPrimaryColor;
     final textSecondary = context.textSecondaryColor;
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.85,
       decoration: BoxDecoration(
-        color: surfaceColor,
+        color: context.surfaceColor,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
       ),
       child: Column(
@@ -152,136 +99,154 @@ class _ScannerAllProductsCatalogModalState
             ),
           ),
           const SizedBox(height: 10),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Ürün Kataloğu (${_allProducts.length})',
-                    style: TextStyle(
-                      color: textPrimary,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                IconButton(
-                  icon: Icon(Icons.close, color: textSecondary),
-                  onPressed: () => Navigator.pop(context),
-                ),
-              ],
-            ),
+          _CatalogModalHeader(
+            totalCount: _allProducts.length,
+            onClose: () => Navigator.pop(context),
           ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-            child: TextField(
-              controller: _searchController,
-              onChanged: _filter,
-              style: TextStyle(color: textPrimary, fontSize: 14),
-              decoration: InputDecoration(
-                hintText: 'Ürün adı, marka veya barkod ara...',
-                hintStyle: TextStyle(
-                  color: textSecondary.withValues(alpha: 0.75),
-                  fontSize: 13,
-                ),
-                prefixIcon: Icon(Icons.search, color: context.accentPrimary),
-                isDense: true,
-                filled: true,
-                fillColor: context.subtleSurfaceColor,
-                contentPadding: const EdgeInsets.symmetric(
-                  vertical: 11,
-                  horizontal: 14,
-                ),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(14),
-                  borderSide: BorderSide.none,
-                ),
-              ),
-            ),
+          _CatalogSearchBox(
+            controller: _searchController,
+            onChanged: _filter,
+            textPrimary: textPrimary,
+            textSecondary: textSecondary,
           ),
           const Divider(height: 1),
           Expanded(
-            child: _isLoading
-                ? Center(
-                    child: CircularProgressIndicator(
-                      color: context.accentPrimary,
-                    ),
-                  )
-                : _filteredProducts.isEmpty
-                    ? Center(
-                        child: Text(
-                          'Eşleşen ürün bulunamadı.',
-                          style: TextStyle(color: textSecondary),
-                        ),
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 8,
-                        ),
-                        itemCount: _filteredProducts.length,
-                        separatorBuilder: (_, _) => const Divider(height: 1),
-                        itemBuilder: (context, index) {
-                          final item = _filteredProducts[index];
-                          final int score = item['organic_score'] as int;
-                          final scoreColor = _getScoreColor(context, score);
-                          return ListTile(
-                            onTap: () => widget.onProductSelected(
-                              item['barcode'] as String,
-                            ),
-                            contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 4,
-                            ),
-                            leading: Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: scoreColor.withValues(alpha: 0.14),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Center(
-                                child: Text(
-                                  '$score',
-                                  style: TextStyle(
-                                    color: scoreColor,
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 14.5,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              item['product_name'] as String,
-                              style: TextStyle(
-                                color: textPrimary,
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            subtitle: Text(
-                              '${item['brand']} · ${item['verdict']}',
-                              style: TextStyle(
-                                color: textSecondary,
-                                fontSize: 11.5,
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                            trailing: Icon(
-                              Icons.chevron_right_rounded,
-                              size: 18,
-                              color: textSecondary,
-                            ),
-                          );
-                        },
-                      ),
+            child: _CatalogProductsList(
+              isLoading: _isLoading,
+              items: _filteredProducts,
+              onSelectBarcode: widget.onProductSelected,
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CatalogModalHeader extends StatelessWidget {
+  final int totalCount;
+  final VoidCallback onClose;
+
+  const _CatalogModalHeader({required this.totalCount, required this.onClose});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              'Ürün Kataloğu ($totalCount)',
+              style: TextStyle(color: context.textPrimaryColor, fontSize: 18, fontWeight: FontWeight.w800),
+            ),
+          ),
+          IconButton(icon: Icon(Icons.close, color: context.textSecondaryColor), onPressed: onClose),
+        ],
+      ),
+    );
+  }
+}
+
+class _CatalogSearchBox extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final Color textPrimary;
+  final Color textSecondary;
+
+  const _CatalogSearchBox({
+    required this.controller,
+    required this.onChanged,
+    required this.textPrimary,
+    required this.textSecondary,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      child: TextField(
+        controller: controller,
+        onChanged: onChanged,
+        style: TextStyle(color: textPrimary, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: 'Ürün adı, marka veya barkod ara...',
+          hintStyle: TextStyle(color: textSecondary.withValues(alpha: 0.75), fontSize: 13),
+          prefixIcon: Icon(Icons.search, color: context.accentPrimary),
+          isDense: true,
+          filled: true,
+          fillColor: context.subtleSurfaceColor,
+          contentPadding: const EdgeInsets.symmetric(vertical: 11, horizontal: 14),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
+        ),
+      ),
+    );
+  }
+}
+
+class _CatalogProductsList extends StatelessWidget {
+  final bool isLoading;
+  final List<CatalogProductSummary> items;
+  final ValueChanged<String> onSelectBarcode;
+
+  const _CatalogProductsList({
+    required this.isLoading,
+    required this.items,
+    required this.onSelectBarcode,
+  });
+
+  Color _scoreColor(BuildContext context, int score) {
+    if (score >= 80) return context.accentPrimary;
+    if (score >= 60) return context.accentSecondary;
+    if (score >= 40) return context.accentWarm;
+    return context.accentDanger;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final textSecondary = context.textSecondaryColor;
+    if (isLoading) {
+      return Center(child: CircularProgressIndicator(color: context.accentPrimary));
+    }
+    if (items.isEmpty) {
+      return Center(child: Text('Eşleşen ürün bulunamadı.', style: TextStyle(color: textSecondary)));
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+      itemCount: items.length,
+      separatorBuilder: (_, _) => const Divider(height: 1),
+      itemBuilder: (context, index) {
+        final item = items[index];
+        final scoreColor = _scoreColor(context, item.organicScore);
+        return ListTile(
+          onTap: () => onSelectBarcode(item.barcode),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          leading: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(color: scoreColor.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12)),
+            child: Center(
+              child: Text(
+                '${item.organicScore}',
+                style: TextStyle(color: scoreColor, fontWeight: FontWeight.w800, fontSize: 14.5),
+              ),
+            ),
+          ),
+          title: Text(
+            item.productName,
+            style: TextStyle(color: context.textPrimaryColor, fontSize: 13.5, fontWeight: FontWeight.w700),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          subtitle: Text(
+            '${item.brand} · ${item.verdict}',
+            style: TextStyle(color: textSecondary, fontSize: 11.5),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: Icon(Icons.chevron_right_rounded, size: 18, color: textSecondary),
+        );
+      },
     );
   }
 }

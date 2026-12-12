@@ -137,6 +137,10 @@ jobs:
       - name: 4. Install dependencies and prepare Flutter iOS
         env:
           KILERCE_HMAC_SECRET: ${{ secrets.KILERCE_HMAC_SECRET }}
+          ADMOB_IOS_BANNER_ID: ${{ secrets.ADMOB_IOS_BANNER_ID }}
+          ADMOB_IOS_INTERSTITIAL_ID: ${{ secrets.ADMOB_IOS_INTERSTITIAL_ID }}
+          ADMOB_IOS_REWARDED_ID: ${{ secrets.ADMOB_IOS_REWARDED_ID }}
+          REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
         run: |
           flutter pub get
           CLEAN_HMAC=$(printf '%s' "$KILERCE_HMAC_SECRET" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(KILERCE_)?HMAC_SECRET[[:space:]]*=[[:space:]]*//' | sed -E "s/^[[:space:]\"']+|[[:space:]\"']+$//g")
@@ -145,7 +149,15 @@ jobs:
             exit 1
           fi
           echo "Verified KILERCE_HMAC_SECRET length: ${#CLEAN_HMAC} chars"
-          flutter build ios --release --config-only --no-codesign --dart-define="KILERCE_HMAC_SECRET=$CLEAN_HMAC"
+          DART_DEFINES=(
+            "--dart-define=KILERCE_HMAC_SECRET=$CLEAN_HMAC"
+            "--dart-define=USE_TEST_ADS=false"
+          )
+          [ -n "$ADMOB_IOS_BANNER_ID" ] && DART_DEFINES+=("--dart-define=ADMOB_IOS_BANNER_ID=$ADMOB_IOS_BANNER_ID")
+          [ -n "$ADMOB_IOS_INTERSTITIAL_ID" ] && DART_DEFINES+=("--dart-define=ADMOB_IOS_INTERSTITIAL_ID=$ADMOB_IOS_INTERSTITIAL_ID")
+          [ -n "$ADMOB_IOS_REWARDED_ID" ] && DART_DEFINES+=("--dart-define=ADMOB_IOS_REWARDED_ID=$ADMOB_IOS_REWARDED_ID")
+          [ -n "$REVENUECAT_IOS_KEY" ] && DART_DEFINES+=("--dart-define=REVENUECAT_IOS_KEY=$REVENUECAT_IOS_KEY")
+          flutter build ios --release --config-only --no-codesign "${DART_DEFINES[@]}"
           cd ios
           pod install --repo-update
           cd ..

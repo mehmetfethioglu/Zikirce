@@ -2,9 +2,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:organicscore/features/family_profiles/domain/family_profile_engine.dart';
 import 'package:organicscore/features/kiler/domain/kiler_models.dart';
 import 'package:organicscore/features/kiler/domain/receipt_ocr_service.dart';
+import 'package:organicscore/features/recipes/data/kilerce_recipe_catalog.dart';
 import 'package:organicscore/features/recipes/domain/recipe_recommendation_engine.dart';
 
 void main() {
+  setUpAll(() {
+    RecipeRecommendationEngine.registerCatalog(kilerceMasterRecipes);
+  });
+
   group('Kilerce Akıllı Envanter & Tarif Motoru Testleri', () {
     test('IngredientNormalizer taze ve paketli gıdaları doğru kategori ve konuma eşler', () {
       final domates = IngredientNormalizer.resolveMetadata('Salkım Domates 1 Kg');
