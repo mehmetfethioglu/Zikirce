@@ -196,7 +196,15 @@ Future<void> _runOrucTakibiFlow(WidgetTester tester, String chapterId) async {
   }
 
   final ucAylarPill = find.textContaining('Üç Aylar');
-  if (ucAylarPill.evaluate().isNotEmpty) {
+  final size = tester.view.physicalSize / tester.view.devicePixelRatio;
+  for (var i = 0; i < 4 && ucAylarPill.hitTestable().evaluate().isEmpty; i++) {
+    await tester.dragFrom(
+      Offset(size.width / 2, size.height * 0.35),
+      Offset(0, size.height * 0.35),
+    );
+    await _pumpFrames(tester, 3);
+  }
+  if (ucAylarPill.hitTestable().evaluate().isNotEmpty) {
     await tester.tap(ucAylarPill.first);
     await _pumpFrames(tester, 5);
   }

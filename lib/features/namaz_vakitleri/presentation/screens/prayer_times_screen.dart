@@ -46,8 +46,12 @@ class _PrayerTimesScreenState extends ConsumerState<PrayerTimesScreen> {
     super.didUpdateWidget(oldWidget);
     if (widget.initialTab != null &&
         widget.initialTab != oldWidget.initialTab) {
-      ref.read(selectedSpiritualTabProvider.notifier).state =
-          widget.initialTab!.clamp(0, 2);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          ref.read(selectedSpiritualTabProvider.notifier).state =
+              widget.initialTab!.clamp(0, 2);
+        }
+      });
     }
   }
 
