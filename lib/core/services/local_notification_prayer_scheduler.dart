@@ -203,7 +203,7 @@ abstract final class LocalNotificationPrayerScheduler {
   }) async {
     final soundSetting = prefs.getString('SelectedPrayerSound') ??
         prefs.getString('SelectedReminderSound') ??
-        'Bülbül Sesi';
+        kDefaultNotificationSound;
     final channelConfig = resolveNotificationChannelConfig(soundSetting);
     final isQuestionEnabled =
         prefs.getBool('KazaQuestionNotificationEnabled') ?? true;

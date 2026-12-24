@@ -1,6 +1,7 @@
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 import '../../features/namaz_vakitleri/domain/models/religious_calendar_models.dart';
 import 'local_notification_channels.dart';
@@ -27,7 +28,11 @@ abstract final class LocalNotificationSeasonalScheduler {
     }
     if (!isEnabled) return;
 
-    final config = resolveNotificationChannelConfig('Bülbül Sesi');
+    final prefs = await SharedPreferences.getInstance();
+    final soundSetting = prefs.getString('SelectedCongratulationSound') ??
+        prefs.getString('SelectedReminderSound') ??
+        kDefaultNotificationSound;
+    final config = resolveNotificationChannelConfig(soundSetting);
     final now = tz.TZDateTime.now(tz.local);
     final entries = upcomingDays.take(Platform.isIOS ? 6 : 12).toList();
     final maghribHm = _parseHourMinute(timings?.maghrib ?? '');
@@ -110,7 +115,11 @@ abstract final class LocalNotificationSeasonalScheduler {
     }
     if (!isSahurEnabled && !isIftarEnabled) return;
 
-    final config = resolveNotificationChannelConfig('Bülbül Sesi');
+    final prefs = await SharedPreferences.getInstance();
+    final soundSetting = prefs.getString('SelectedReminderSound') ??
+        prefs.getString('SelectedPrayerSound') ??
+        kDefaultNotificationSound;
+    final config = resolveNotificationChannelConfig(soundSetting);
     final now = tz.TZDateTime.now(tz.local);
     final refDate = DateTime(now.year, now.month, now.day);
     final daysToSchedule = Platform.isIOS ? 5 : 7;

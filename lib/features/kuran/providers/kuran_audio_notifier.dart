@@ -354,6 +354,7 @@ class KuranAudioNotifier extends StateNotifier<KuranAudioState> {
     } catch (e) {
       debugPrint('[kuran_audio_notifier.dart] suppressed error: $e');
     }
+    if (!mounted) return;
     if (state.isBarVisible) IosNowPlayingService.clearNowPlaying();
     state = state.copyWith(
       isPlaying: false,

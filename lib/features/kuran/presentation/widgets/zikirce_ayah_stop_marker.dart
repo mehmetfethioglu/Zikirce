@@ -9,6 +9,7 @@ class ZikirceAyahStopMarker extends StatelessWidget {
   final bool isSecde;
   final String fontFamily;
   final double size;
+  final bool showSecdeBadge;
 
   const ZikirceAyahStopMarker({
     super.key,
@@ -18,6 +19,7 @@ class ZikirceAyahStopMarker extends StatelessWidget {
     required this.fontFamily,
     this.isSecde = false,
     this.size = 26.0,
+    this.showSecdeBadge = true,
   });
 
   @override
@@ -42,31 +44,114 @@ class ZikirceAyahStopMarker extends StatelessWidget {
         ? const Color(0xFF452B00)
         : (isDark ? const Color(0xFFFFF8E7) : const Color(0xFFFFFDF8));
 
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-      child: CustomPaint(
-        size: Size(size, size),
-        painter: _ZikirceEightRingRosettePainter(
-          primaryColor: emeraldPrimary,
-          secondaryColor: emeraldSecondary,
-          goldBorderColor: goldBorder,
-          isHighlight: isHighlight || isSecde,
+    final rosette = CustomPaint(
+      size: Size(size, size),
+      painter: _ZikirceEightRingRosettePainter(
+        primaryColor: emeraldPrimary,
+        secondaryColor: emeraldSecondary,
+        goldBorderColor: goldBorder,
+        isHighlight: isHighlight || isSecde,
+      ),
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: Center(
+          child: Text(
+            number,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontFamily: fontFamily,
+              fontSize: size * 0.44,
+              color: textColor,
+              fontWeight: FontWeight.bold,
+              height: 1.0,
+            ),
+          ),
         ),
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Center(
-            child: Text(
-              number,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontFamily: fontFamily,
-                fontSize: size * 0.44,
-                color: textColor,
-                fontWeight: FontWeight.bold,
-                height: 1.0,
+      ),
+    );
+
+    if (!isSecde || !showSecdeBadge) {
+      return Container(
+        margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+        child: rosette,
+      );
+    }
+
+    final badgeSize = (size * 0.50).clamp(15.0, 20.0);
+    return Semantics(
+      label: 'Tilâvet Secdesi Âyeti Bilgisi',
+      button: true,
+      child: Container(
+        margin: const EdgeInsets.fromLTRB(5, 5, 5, 1),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            rosette,
+            Positioned(
+              top: -5,
+              right: -5,
+              child: ZikirceSecdeNotificationBubble(
+                size: badgeSize,
+                isDark: isDark,
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Secde âyeti durak gülünün sağ üst köşesinde gösterilen kompakt secde bildirim balonu
+class ZikirceSecdeNotificationBubble extends StatelessWidget {
+  final double size;
+  final bool isDark;
+
+  const ZikirceSecdeNotificationBubble({
+    super.key,
+    required this.size,
+    required this.isDark,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final gradientColors = isDark
+        ? const [Color(0xFF10B981), Color(0xFF047857)]
+        : const [Color(0xFF0F766E), Color(0xFF065F46)];
+    final ringColor =
+        isDark ? const Color(0xFF15191F) : const Color(0xFFFDFBF6);
+    final symbolColor =
+        isDark ? const Color(0xFFFEF3C7) : const Color(0xFFFFFDF8);
+
+    return Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: LinearGradient(
+          colors: gradientColors,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        border: Border.all(color: ringColor, width: 1.5),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F766E).withValues(alpha: isDark ? 0.45 : 0.32),
+            blurRadius: 4,
+            offset: const Offset(0, 1.5),
+          ),
+        ],
+      ),
+      child: Center(
+        child: Text(
+          '۩',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontSize: size * 0.58,
+            fontWeight: FontWeight.bold,
+            color: symbolColor,
+            height: 1.0,
           ),
         ),
       ),

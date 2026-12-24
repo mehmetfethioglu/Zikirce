@@ -1,12 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/quran_page_repository.dart';
 import '../../../../core/utils/quran_word_highlighter.dart';
 import '../../data/tilavet_secdesi_data.dart';
 import '../../providers/kuran_providers.dart';
 import 'mushaf_ayah_span_composer.dart';
 import 'quran_tracked_paragraph.dart';
-import 'tilavet_secdesi_guide_sheet.dart';
+import 'tilavet_secdesi_verse_info_sheet.dart';
 import 'zikirce_ayah_stop_marker.dart';
 
 /// Âyet + Meâl kartı içinde kelime takipli Arapça âyet paragrafı.
@@ -24,6 +25,7 @@ class MushafVerseCardArabicParagraph extends StatelessWidget {
   final Color primaryTextColor;
   final bool isCurrentAyahPlaying;
   final TilavetSecdeItem? secdeItem;
+  final String? mealText;
   final KuranAudioState audioState;
   final MushafRecognizerPool recognizerPool;
   final Map<String, GlobalKey<QuranTrackedParagraphState>> paragraphKeys;
@@ -45,6 +47,7 @@ class MushafVerseCardArabicParagraph extends StatelessWidget {
     required this.primaryTextColor,
     required this.isCurrentAyahPlaying,
     required this.secdeItem,
+    this.mealText,
     required this.audioState,
     required this.recognizerPool,
     required this.paragraphKeys,
@@ -81,39 +84,38 @@ class MushafVerseCardArabicParagraph extends StatelessWidget {
       activeWordOrder: isCurrentAyahPlaying ? audioState.currentWordOrder : null,
     );
 
+    final stopMarker = ZikirceAyahStopMarker(
+      number: ayat.ayetNumber.isNotEmpty
+          ? ayat.ayetNumber
+          : QuranWordHighlighter.toArabicDigits(ayat.ayetId),
+      isDark: isDark,
+      isHighlight: isCurrentAyahPlaying,
+      isSecde: secdeItem != null,
+      fontFamily: fontFamily,
+      size: (arabicFontSize * 1.1).clamp(24.0, 38.0),
+    );
+
     accumulator.addText('\u2060\u00A0\u2060', style: cardBaseStyle);
     accumulator.addWidget(
       WidgetSpan(
         alignment: PlaceholderAlignment.middle,
-        child: ZikirceAyahStopMarker(
-          number: ayat.ayetNumber.isNotEmpty
-              ? ayat.ayetNumber
-              : QuranWordHighlighter.toArabicDigits(ayat.ayetId),
-          isDark: isDark,
-          isHighlight: isCurrentAyahPlaying,
-          isSecde: secdeItem != null,
-          fontFamily: fontFamily,
-          size: (arabicFontSize * 1.1).clamp(24.0, 38.0),
-        ),
+        child: secdeItem != null
+            ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
+                  HapticService.tapClick();
+                  TilavetSecdeVerseInfoSheet.show(
+                    context,
+                    secdeItem: secdeItem!,
+                    mealText: mealText,
+                    arabicText: ayat.ayetText,
+                  );
+                },
+                child: stopMarker,
+              )
+            : stopMarker,
       ),
     );
-    if (secdeItem != null) {
-      accumulator.addText('\u2060\u00A0\u2060', style: cardBaseStyle);
-      accumulator.addWidget(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: ZikirceSecdeInlineBadge(
-            isDark: isDark,
-            compact: true,
-            label: 'سَجْدَة',
-            onTap: () => TilavetSecdesiGuideSheet.show(
-              context,
-              initialSecdeItem: secdeItem,
-            ),
-          ),
-        ),
-      );
-    }
     accumulator.addText('\u2060\u200F', style: cardBaseStyle);
 
     final paragraphId = 'card_${ayat.sureId}_${ayat.ayetId}';

@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../ezber/presentation/screens/hafizlik_tracker_screen.dart';
 import '../../../ezber/presentation/screens/hifz_refik_circle_screen.dart';
 import '../../../ezber/presentation/widgets/hifz_curriculum_wizard_sheet.dart';
+import '../../../ezber/presentation/widgets/hifz_local_model_manager_sheet.dart';
 import '../../../ezber/presentation/widgets/hifz_progress_share_sheet.dart';
 import '../../../ezber/presentation/widgets/hifz_reminder_settings_sheet.dart';
 import '../../../ezber/presentation/widgets/memorization_dialogs.dart';
 import '../../../ezber/providers/ezber_providers.dart';
+import '../../../ezber/providers/hifz_local_ai_providers.dart';
 import '../../../ezber/providers/hifz_ui_prefs_provider.dart';
 import '../widgets/settings_ios_list_kit.dart';
 
@@ -18,6 +20,8 @@ class SettingsHifzPage extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final queue = ref.watch(hifzDailyQueueProvider).valueOrNull;
+    final activeEngineLabel =
+        ref.watch(hifzLocalModelStateProvider.select((s) => s.activeEngineLabel));
     final uiPrefs = ref.watch(hifzUiPrefsProvider);
     final uiPrefsNotifier = ref.read(hifzUiPrefsProvider.notifier);
     final ezberNotifier = ref.read(ezberNotifierProvider);
@@ -80,6 +84,19 @@ class SettingsHifzPage extends ConsumerWidget {
               title: 'Hafızlık Hatırlatıcıları',
               subtitle: 'Günlük ezber ve tekrar bildirim saatleri',
               onTap: () => HifzReminderSettingsSheet.show(context),
+            ),
+          ],
+        ),
+        const SettingsSectionLabel(title: 'Yapay Zekâ & Çevrimdışı Analiz'),
+        SettingsGroupedCard(
+          children: [
+            SettingsNavigationTile(
+              icon: Icons.memory_rounded,
+              iconBgColor: const Color(0xFF059669),
+              title: 'Çevrimdışı Yapay Zekâ Motoru',
+              subtitle: 'Muaalem Fonem/Tecvid & Kur’an Ses Modelleri',
+              trailingText: activeEngineLabel,
+              onTap: () => HifzLocalModelManagerSheet.show(context),
             ),
           ],
         ),

@@ -149,6 +149,7 @@ class MushafVerseCardItem extends StatelessWidget {
               primaryTextColor: primaryTextColor,
               isCurrentAyahPlaying: isCurrentPlaying,
               secdeItem: secdeItem,
+              mealText: mealText,
               audioState: audioState,
               recognizerPool: recognizerPool,
               paragraphKeys: paragraphKeys,

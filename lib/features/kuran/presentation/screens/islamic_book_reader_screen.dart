@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/router/safe_navigation.dart';
 import '../../../../core/layout/foldable_layout_info.dart';
 import '../../../../core/providers/tv_mode_provider.dart';
 import '../../../../core/services/cloud_sync_engine.dart';
@@ -256,7 +257,7 @@ class _IslamicBookReaderScreenState
                 onToggleBookmark: () => IslamicBookReaderActions.toggleBookmark(context: context, ref: ref, book: book, currentPage: _currentPage, loader: _loader, isMounted: () => mounted),
                 onOpenSettings: () => IslamicBookReaderActions.openSettingsSheet(context, settings),
                 onExitSpreadMode: !isTvMode ? () { setState(() => _userDismissedAutoBookSpread = true); if (settings.isRahleSpreadMode) ref.read(islamicBookReaderSettingsProvider.notifier).toggleRahleSpreadMode(); } : null,
-                onExit: () => Navigator.of(context).pop(),
+                onExit: () => safePopOrGo(context, fallbackLocation: '/kuran'),
               ),
             )
           : Scaffold(
@@ -265,7 +266,7 @@ class _IslamicBookReaderScreenState
                 book: book, pageCounterSubtitle: IslamicBookReaderStyles.pageCounterSubtitle(book, _currentPage),
                 settings: settings, isBookmarked: isBookmarked, bookHighlightsCount: bookHighlightsCount,
                 canDisplayRahleSpread: canDisplayRahleSpread, isRahleActive: isRahleActive,
-                onBack: () => Navigator.of(context).pop(),
+                onBack: () => safePopOrGo(context, fallbackLocation: '/kuran'),
                 onToggleRahle: () { final wasDismissed = _userDismissedAutoBookSpread; HapticFeedback.selectionClick(); setState(() => _userDismissedAutoBookSpread = false); if (!(layout.isBookPosture && wasDismissed)) ref.read(islamicBookReaderSettingsProvider.notifier).toggleRahleSpreadMode(); },
                 onOpenLugatSearch: () => IslamicBookReaderActions.openLugatSearchSheet(context: context, ref: ref, book: book, settings: settings, currentPage: _currentPage, loader: _loader, onOpenLugatBookOnShelf: () => _openLugatBookOnShelf(book)),
                 onToggleBookmark: () => IslamicBookReaderActions.toggleBookmark(context: context, ref: ref, book: book, currentPage: _currentPage, loader: _loader, isMounted: () => mounted),

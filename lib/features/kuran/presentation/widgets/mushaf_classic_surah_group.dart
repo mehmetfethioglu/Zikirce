@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/services/haptic_service.dart';
 import '../../../../core/services/quran_page_repository.dart';
 import '../../../../core/utils/quran_word_highlighter.dart';
 import '../../data/tilavet_secdesi_data.dart';
@@ -7,7 +8,7 @@ import '../../providers/kuran_providers.dart';
 import 'mushaf_ayah_span_composer.dart';
 import 'mushaf_page_palette.dart';
 import 'quran_tracked_paragraph.dart';
-import 'tilavet_secdesi_guide_sheet.dart';
+import 'tilavet_secdesi_verse_info_sheet.dart';
 import 'zikirce_ayah_stop_marker.dart';
 
 /// Klasik Arapça Mushaf görünümünde tek sûre grubunun paragrafını oluşturur.
@@ -130,7 +131,18 @@ class MushafClassicSurahGroup extends StatelessWidget {
           alignment: PlaceholderAlignment.middle,
           child: GestureDetector(
             key: ValueKey<String>('mushaf_stop_${ayat.sureId}_${ayat.ayetId}'),
-            onTap: voidCallback,
+            behavior: HitTestBehavior.opaque,
+            onTap: isSecde
+                ? () {
+                    HapticService.tapClick();
+                    TilavetSecdeVerseInfoSheet.show(
+                      context,
+                      secdeItem: secdeItem,
+                      mealText: meal?.ayetText,
+                      arabicText: ayat.ayetText,
+                    );
+                  }
+                : voidCallback,
             child: ZikirceAyahStopMarker(
               number: ayat.ayetNumber.isNotEmpty
                   ? ayat.ayetNumber
@@ -145,23 +157,6 @@ class MushafClassicSurahGroup extends StatelessWidget {
           ),
         ),
       );
-      if (isSecde) {
-        accumulator.addText('\u2060\u00A0\u2060', style: baseAyatStyle);
-        accumulator.addWidget(
-          WidgetSpan(
-            alignment: PlaceholderAlignment.middle,
-            child: ZikirceSecdeInlineBadge(
-              isDark: isDark,
-              compact: true,
-              label: 'سَجْدَة • Secde',
-              onTap: () => TilavetSecdesiGuideSheet.show(
-                context,
-                initialSecdeItem: secdeItem,
-              ),
-            ),
-          ),
-        );
-      }
       accumulator.addText('\u2060\u200F  ', style: baseAyatStyle);
     }
 

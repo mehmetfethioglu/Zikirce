@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/router/safe_navigation.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../data/farz_32_data.dart';
@@ -246,7 +247,7 @@ class _FiqhLibraryViewState extends State<FiqhLibraryView> {
             color: colors.primaryText,
             size: 20,
           ),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => safePopOrGo(context, fallbackLocation: '/namaz'),
         ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

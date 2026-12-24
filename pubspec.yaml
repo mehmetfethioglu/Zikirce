@@ -30,6 +30,10 @@ dependencies:
   just_audio: ^0.9.43
   audio_session: ^0.1.25
 
+  # 3b. On-Device AI Speech & Tajweed
+  sherpa_onnx: ^2.0.4
+  tflite_flutter: ^0.12.1
+
   # 4. Notifications & Background Engine
   flutter_local_notifications: ^17.2.2
   timezone: ^0.9.4

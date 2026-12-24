@@ -9,6 +9,7 @@ class HifzDigitalHocaResultCard extends StatelessWidget {
   final ValueChanged<HifzReviewGrade> onSelectGrade;
   final VoidCallback onSaveFsrs;
   final VoidCallback onShareReport;
+  final VoidCallback? onPlayUserRecording;
   final Color cardBg;
   final Color borderStroke;
   final Color primaryText;
@@ -21,6 +22,7 @@ class HifzDigitalHocaResultCard extends StatelessWidget {
     required this.onSelectGrade,
     required this.onSaveFsrs,
     required this.onShareReport,
+    this.onPlayUserRecording,
     required this.cardBg,
     required this.borderStroke,
     required this.primaryText,
@@ -65,6 +67,14 @@ class HifzDigitalHocaResultCard extends StatelessWidget {
             children: [
               _StatChip(label: 'Doğru: ${report.matchedCount}', color: const Color(0xFF10B981)),
               _StatChip(label: 'Eksik/Hata: ${report.missedCount}', color: const Color(0xFFEF4444)),
+              if (report.omittedCount > 0)
+                _StatChip(label: 'Atlanan (−): ${report.omittedCount}', color: const Color(0xFFDC2626)),
+              if (report.substitutedCount > 0)
+                _StatChip(label: 'Değişen (↔): ${report.substitutedCount}', color: const Color(0xFFEA580C)),
+              if (report.extraWords.isNotEmpty)
+                _StatChip(label: 'Eklenen (+): ${report.extraWords.length}', color: const Color(0xFF7C3AED)),
+              if (report.phonemeIssueCount > 0)
+                _StatChip(label: 'Fonem/Tecvid Notu: ${report.phonemeIssueCount}', color: const Color(0xFFD97706)),
               if (report.mistakeAyahs.isNotEmpty)
                 _StatChip(
                   label: 'Ayetler: ${report.mistakeAyahs.join(", ")}',
@@ -103,6 +113,19 @@ class HifzDigitalHocaResultCard extends StatelessWidget {
             icon: const Icon(Icons.check_circle_outline_rounded, size: 19),
             label: const Text('FSRS & Hata Defterine Kaydet', style: TextStyle(fontWeight: FontWeight.bold)),
           ),
+          if (onPlayUserRecording != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const Key('digital_hoca_play_self_btn'),
+              onPressed: onPlayUserRecording,
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              ),
+              icon: const Icon(Icons.hearing_rounded, size: 17),
+              label: const Text('Kendi Sesini Dinle'),
+            ),
+          ],
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: onShareReport,

@@ -23,7 +23,7 @@ abstract final class LocalNotificationDailyAndDownload {
     if (effectiveSound.isEmpty) {
       final prefs = await SharedPreferences.getInstance();
       effectiveSound =
-          prefs.getString('SelectedReminderSound') ?? 'Bülbül Sesi';
+          prefs.getString('SelectedReminderSound') ?? kDefaultNotificationSound;
     }
     final config = resolveNotificationChannelConfig(effectiveSound);
     await plugin.show(
@@ -67,7 +67,7 @@ abstract final class LocalNotificationDailyAndDownload {
 
       final prefs = await SharedPreferences.getInstance();
       final soundSetting =
-          prefs.getString('SelectedReminderSound') ?? 'Bülbül Sesi';
+          prefs.getString('SelectedReminderSound') ?? kDefaultNotificationSound;
       final details = createNotificationDetails(
         config: resolveNotificationChannelConfig(soundSetting),
         title: title,
@@ -155,8 +155,9 @@ abstract final class LocalNotificationDailyAndDownload {
     var effectiveSound = sound ?? '';
     if (effectiveSound.isEmpty) {
       final prefs = await SharedPreferences.getInstance();
-      effectiveSound =
-          prefs.getString('SelectedReminderSound') ?? 'Bülbül Sesi';
+      effectiveSound = prefs.getString('SelectedPrayerSound') ??
+          prefs.getString('SelectedReminderSound') ??
+          kDefaultNotificationSound;
     }
 
     final sampleFarz = kFarz32List.first;

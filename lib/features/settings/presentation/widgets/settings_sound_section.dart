@@ -81,8 +81,8 @@ class SettingsSoundSection extends ConsumerWidget {
                 subtitle: l10n.translate('Settings_ReminderSoundDesc'),
                 value: getSoundDisplayName(sounds.reminder, l10n),
                 items: [
-                  l10n.settingsSoundNightingale,
                   l10n.settingsSoundDove,
+                  l10n.settingsSoundNightingale,
                   l10n.isTurkish ? 'Ezan Sesi' : 'Adhan Sound',
                   l10n.isTurkish ? 'Salâ Sesi' : 'Sala Sound',
                   l10n.isTurkish ? 'Feraciye Duası' : 'Feraciye Prayer',
@@ -103,8 +103,8 @@ class SettingsSoundSection extends ConsumerWidget {
                 subtitle: l10n.translate('Settings_CongratulationSoundDesc'),
                 value: getSoundDisplayName(sounds.congratulation, l10n),
                 items: [
-                  l10n.settingsSoundNightingale,
                   l10n.settingsSoundDove,
+                  l10n.settingsSoundNightingale,
                   l10n.settingsSoundDefaultClick,
                 ],
                 colors: colors,

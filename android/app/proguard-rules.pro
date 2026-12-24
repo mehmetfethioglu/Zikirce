@@ -139,3 +139,9 @@
 -dontwarn javax.annotation.**
 -dontwarn org.checkerframework.**
 -dontwarn android.view.Window
+
+# On-Device AI Speech & Tajweed (LiteRT / TFLite & sherpa-onnx)
+-keep class org.tensorflow.lite.** { *; }
+-dontwarn org.tensorflow.lite.**
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+-dontwarn com.k2fsa.sherpa.onnx.**

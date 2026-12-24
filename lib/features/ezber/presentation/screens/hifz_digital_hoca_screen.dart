@@ -1,15 +1,21 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
 import 'package:share_plus/share_plus.dart';
 import '../../../../core/services/quran_page_repository.dart';
+import '../../data/composite_hifz_stt_engine.dart';
 import '../../data/hifz_arabic_stt_service.dart';
 import '../../domain/hifz_fsrs_models.dart';
+import '../../domain/hifz_phoneme_aligner.dart';
 import '../../domain/hifz_recitation_matcher.dart';
 import '../../domain/talim_audio_controller.dart';
 import '../../providers/ezber_providers.dart';
+import '../../providers/hifz_local_ai_providers.dart';
+import '../widgets/hifz_digital_hoca_mushaf_view.dart';
 import '../widgets/hifz_digital_hoca_parts.dart';
 import '../widgets/hifz_digital_hoca_result_card.dart';
+import '../widgets/hifz_local_model_manager_sheet.dart';
 
 /// Dijital Hoca screen that evaluates Arabic recitation via live STT + Uthmani word matching.
 class HifzDigitalHocaScreen extends ConsumerStatefulWidget {
@@ -32,6 +38,7 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
   late final ArabicSttEngine _sttEngine;
   late final bool _ownsSttEngine;
   final TalimAudioController _audioController = TalimAudioController();
+  final AudioPlayer _selfPlayer = AudioPlayer();
   final TextEditingController _manualController = TextEditingController();
   StreamSubscription<ArabicSttEvent>? _sttSub;
 
@@ -41,10 +48,14 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
   bool _showManualBar = false;
   bool _isListening = false;
   bool _hideUnreadWords = true;
+  bool _useMushafView = true;
   bool _isFinished = false;
 
   String _accumulatedTranscript = '';
   String _currentPartial = '';
+  String _accumulatedPhonemes = '';
+  String _currentPhonemePartial = '';
+  bool _usesPhonemeMode = false;
   String? _statusMessage;
   HifzReviewGrade _selectedGrade = HifzReviewGrade.good;
   final Set<int> _peekedIndices = <int>{};
@@ -53,7 +64,8 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
   void initState() {
     super.initState();
     _ownsSttEngine = widget.sttEngineOverride == null;
-    _sttEngine = widget.sttEngineOverride ?? PlatformArabicSttEngine();
+    _sttEngine = widget.sttEngineOverride ??
+        CompositeHifzSttEngine(manager: ref.read(hifzLocalModelManagerProvider));
     _sttSub = _sttEngine.events.listen(_handleSttEvent);
     _initPageAndStt();
   }
@@ -84,17 +96,31 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
     switch (event.type) {
       case ArabicSttEventType.partial:
         setState(() {
-          _currentPartial = event.text;
+          if (event.phonemes != null) {
+            _usesPhonemeMode = true;
+            _currentPhonemePartial = event.phonemes!;
+          } else {
+            _usesPhonemeMode = false;
+            _currentPartial = event.text;
+          }
           _isFinished = false;
         });
       case ArabicSttEventType.finalResult:
         setState(() {
-          if (event.text.trim().isNotEmpty) {
+          if (event.phonemes != null) {
+            _usesPhonemeMode = true;
+            final p = event.phonemes!.trim();
+            if (p.isNotEmpty) {
+              _accumulatedPhonemes = '$_accumulatedPhonemes$p';
+            }
+            _currentPhonemePartial = '';
+          } else if (event.text.trim().isNotEmpty) {
+            _usesPhonemeMode = false;
             _accumulatedTranscript = _accumulatedTranscript.isEmpty
                 ? event.text.trim()
                 : '$_accumulatedTranscript ${event.text.trim()}';
+            _currentPartial = '';
           }
-          _currentPartial = '';
           _isListening = false;
         });
       case ArabicSttEventType.status:
@@ -123,6 +149,36 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
     return '$_accumulatedTranscript $_currentPartial';
   }
 
+  String get _combinedPhonemes => '$_accumulatedPhonemes$_currentPhonemePartial';
+
+  HifzRecitationReport _evaluateReport({required bool isFinal}) {
+    if (_usesPhonemeMode) {
+      return HifzPhonemeAligner.evaluatePhonemes(
+        verses: _verses,
+        phonemeStream: _combinedPhonemes,
+        isFinalEvaluation: isFinal,
+      );
+    }
+    return HifzRecitationMatcher.evaluate(
+      verses: _verses,
+      transcript: _combinedTranscript,
+      isFinalEvaluation: isFinal,
+    );
+  }
+
+  Future<void> _playUserSelfRecording() async {
+    final engine = _sttEngine;
+    if (engine is! HifzRichRecitationEngine) return;
+    final wavPath = await (engine as HifzRichRecitationEngine).exportLastUserAudioWav();
+    if (wavPath == null || !mounted) return;
+    try {
+      await _selfPlayer.setFilePath(wavPath);
+      await _selfPlayer.play();
+    } catch (e) {
+      debugPrint('[HifzDigitalHocaScreen] self playback error: $e');
+    }
+  }
+
   Future<void> _toggleMic() async {
     if (_isListening) {
       await _sttEngine.stopListening();
@@ -149,11 +205,7 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
     if (_isListening) {
       await _sttEngine.stopListening();
     }
-    final report = HifzRecitationMatcher.evaluate(
-      verses: _verses,
-      transcript: _combinedTranscript,
-      isFinalEvaluation: true,
-    );
+    final report = _evaluateReport(isFinal: true);
     if (!mounted) return;
     setState(() {
       _isListening = false;
@@ -168,13 +220,10 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
     setState(() {
       _accumulatedTranscript = text;
       _currentPartial = '';
+      _usesPhonemeMode = false;
       _isFinished = true;
     });
-    final report = HifzRecitationMatcher.evaluate(
-      verses: _verses,
-      transcript: _combinedTranscript,
-      isFinalEvaluation: true,
-    );
+    final report = _evaluateReport(isFinal: true);
     setState(() => _selectedGrade = report.suggestedGrade);
   }
 
@@ -186,6 +235,9 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
       _isFinished = false;
       _accumulatedTranscript = '';
       _currentPartial = '';
+      _accumulatedPhonemes = '';
+      _currentPhonemePartial = '';
+      _usesPhonemeMode = false;
       _peekedIndices.clear();
       _statusMessage = null;
     });
@@ -232,6 +284,7 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
       _sttEngine.dispose();
     }
     _audioController.dispose();
+    unawaited(_selfPlayer.dispose());
     _manualController.dispose();
     super.dispose();
   }
@@ -245,11 +298,9 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
     final secondaryText = isDark ? const Color(0xFFA2B5AD) : const Color(0xFF506861);
     final borderStroke = isDark ? const Color(0xFF2C3C35) : const Color(0xFFDCE7E3);
 
-    final report = HifzRecitationMatcher.evaluate(
-      verses: _verses,
-      transcript: _combinedTranscript,
-      isFinalEvaluation: _isFinished,
-    );
+    final report = _evaluateReport(isFinal: _isFinished);
+    final hasRichAudio = _sttEngine is HifzRichRecitationEngine &&
+        (_sttEngine as HifzRichRecitationEngine).isOfflineLocal;
 
     return Scaffold(
       backgroundColor: pageBg,
@@ -261,6 +312,19 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
           style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: primaryText),
         ),
         actions: [
+          IconButton(
+            key: const Key('digital_hoca_model_mgr_btn'),
+            tooltip: 'Yerel AI Motoru',
+            icon: Icon(Icons.memory_rounded, color: secondaryText),
+            onPressed: () =>
+                HifzLocalModelManagerSheet.show(context, showQuickTestButton: false),
+          ),
+          IconButton(
+            key: const Key('digital_hoca_view_toggle_btn'),
+            tooltip: _useMushafView ? 'Kart Görünümü' : 'Mushaf Görünümü',
+            icon: Icon(_useMushafView ? Icons.view_agenda_outlined : Icons.menu_book_rounded, color: secondaryText),
+            onPressed: () => setState(() => _useMushafView = !_useMushafView),
+          ),
           IconButton(
             tooltip: 'Manuel Metin Modu',
             icon: Icon(Icons.keyboard_alt_outlined, color: secondaryText),
@@ -314,6 +378,7 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
                           onSelectGrade: (g) => setState(() => _selectedGrade = g),
                           onSaveFsrs: () => _saveFsrs(report),
                           onShareReport: () => _shareReport(report),
+                          onPlayUserRecording: hasRichAudio ? _playUserSelfRecording : null,
                           cardBg: cardBg,
                           borderStroke: borderStroke,
                           primaryText: primaryText,
@@ -321,22 +386,39 @@ class _HifzDigitalHocaScreenState extends ConsumerState<HifzDigitalHocaScreen> {
                         ),
                         const SizedBox(height: 12),
                       ],
-                      HifzDigitalHocaWordFlow(
-                        verses: _verses,
-                        report: report,
-                        hideUnreadWords: _hideUnreadWords,
-                        peekedIndices: _peekedIndices,
-                        onPeekWord: (idx) => setState(() => _peekedIndices.add(idx)),
-                        onPlayAyahAudio: (surahId, ayahId) => _audioController.playVerseAudio(
-                          surahId,
-                          ayahId,
+                      if (_useMushafView)
+                        HifzDigitalHocaMushafView(
                           pageNumber: widget.pageNumber,
+                          verses: _verses,
+                          report: report,
+                          hideUnreadWords: _hideUnreadWords,
+                          peekedIndices: _peekedIndices,
+                          onPeekWord: (idx) => setState(() => _peekedIndices.add(idx)),
+                          onPlayWordOrAyah: (surahId, ayahId, wordOrder) =>
+                              _audioController.playVerseAudio(
+                            surahId,
+                            ayahId,
+                            pageNumber: widget.pageNumber,
+                          ),
+                          isDark: isDark,
+                        )
+                      else
+                        HifzDigitalHocaWordFlow(
+                          verses: _verses,
+                          report: report,
+                          hideUnreadWords: _hideUnreadWords,
+                          peekedIndices: _peekedIndices,
+                          onPeekWord: (idx) => setState(() => _peekedIndices.add(idx)),
+                          onPlayAyahAudio: (surahId, ayahId) => _audioController.playVerseAudio(
+                            surahId,
+                            ayahId,
+                            pageNumber: widget.pageNumber,
+                          ),
+                          isDark: isDark,
+                          cardBg: cardBg,
+                          borderStroke: borderStroke,
+                          primaryText: primaryText,
                         ),
-                        isDark: isDark,
-                        cardBg: cardBg,
-                        borderStroke: borderStroke,
-                        primaryText: primaryText,
-                      ),
                     ],
                   ),
                 ),

@@ -320,7 +320,10 @@ class _ZikirceAppState extends ConsumerState<ZikirceApp> with WidgetsBindingObse
       darkTheme: themeNotifier.getDarkThemeData(activeThemeKey),
       themeMode: themeNotifier.getThemeMode(activeThemeKey),
       locale: activeLocale,
-      routerConfig: appRouter,
+      routeInformationProvider: appRouter.routeInformationProvider,
+      routeInformationParser: appRouter.routeInformationParser,
+      routerDelegate: appRouter.routerDelegate,
+      backButtonDispatcher: appBackButtonDispatcher,
       shortcuts: <ShortcutActivator, Intent>{
         ...WidgetsApp.defaultShortcuts,
         const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),

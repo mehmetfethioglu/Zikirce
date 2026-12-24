@@ -1,7 +1,7 @@
 /// Paylaşım kartları ve metin çıktıları için merkezi Zikirce marka ve indirme bağlantısı sabitleri.
 abstract final class ZikirceShareBranding {
   static const String downloadUrl =
-      'https://mehmetfethioglu.github.io/zikirce-indir/';
+      'https://mehmetfethioglu.github.io/akarworks/zikirce/';
 
   static String footerSubtitle(bool isTr) =>
       isTr ? 'Reklamsız İbadet Asistanı' : 'Ad-Free Worship Companion';

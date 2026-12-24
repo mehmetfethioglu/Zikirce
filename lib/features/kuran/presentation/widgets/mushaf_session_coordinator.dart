@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/router/safe_navigation.dart';
 import '../../../../core/constants/surah_data_provider.dart';
 import '../../../../core/providers/database_provider.dart';
 import '../../../../core/providers/tv_mode_provider.dart';
@@ -99,41 +100,52 @@ Future<void> recordMushafFreeReadingProgress({
 }) async {
   final session = ref.read(activeSessionProvider);
   final db = ref.read(databaseProvider);
-  final syncResult = await ref
-      .read(mushafSessionRepositoryProvider)
-      .recordFreeReadingProgress(
-        delta: delta,
-        sessionId: session.id,
-        db: db,
-      );
-  await ref.read(gamificationNotifierProvider).addGold(delta * 10);
+  final sessionRepo = ref.read(mushafSessionRepositoryProvider);
+  final gamification = ref.read(gamificationNotifierProvider);
+  final celebration = ref.read(celebrationProvider.notifier);
+  final shareReminder = ref.read(shareReminderProvider.notifier);
+  final badgeRefresh = ref.read(badgeRefreshTriggerProvider.notifier);
+
+  final syncResult = await sessionRepo.recordFreeReadingProgress(
+    delta: delta,
+    sessionId: session.id,
+    db: db,
+  );
+  await gamification.addGold(delta * 10);
   if (syncResult.goalNewlyClaimed) {
-    await ref.read(gamificationNotifierProvider).addGold(25);
-    ref.read(celebrationProvider.notifier).trigger(
-          CelebrationEvent.dailyGoalCompleted(
-            goalTitle:
-                'Günlük ${syncResult.kuranGoal} Sayfa Kur\'an Hedefi Tamamlandı! (+25 🪙)',
-          ),
-        );
+    await gamification.addGold(25);
+    if (celebration.mounted) {
+      celebration.trigger(
+        CelebrationEvent.dailyGoalCompleted(
+          goalTitle:
+              'Günlük ${syncResult.kuranGoal} Sayfa Kur\'an Hedefi Tamamlandı! (+25 🪙)',
+        ),
+      );
+    }
   }
   try {
-    ref.read(shareReminderProvider.notifier).setReminder(
-      title: 'Kur’an-ı Kerim Tilaveti',
-      subtitle: '${syncResult.newTodayPages} / ${syncResult.kuranGoal} sayfa okundu 📖',
-      type: ShareReminderType.kuran,
-      metadata: {
-        'name': 'Kur’an-ı Kerim Tilaveti',
-        'category': 'Kur’an',
-        'count': syncResult.newTodayPages,
-        'target': syncResult.kuranGoal,
-      },
-    );
+    if (shareReminder.mounted) {
+      shareReminder.setReminder(
+        title: 'Kur’an-ı Kerim Tilaveti',
+        subtitle:
+            '${syncResult.newTodayPages} / ${syncResult.kuranGoal} sayfa okundu 📖',
+        type: ShareReminderType.kuran,
+        metadata: {
+          'name': 'Kur’an-ı Kerim Tilaveti',
+          'category': 'Kur’an',
+          'count': syncResult.newTodayPages,
+          'target': syncResult.kuranGoal,
+        },
+      );
+    }
   } catch (e) {
     debugPrint('[mushaf_session_coordinator.dart] suppressed error: $e');
   }
-  ref.read(badgeRefreshTriggerProvider.notifier).state++;
+  if (badgeRefresh.mounted) {
+    badgeRefresh.state++;
+  }
   CloudSyncEngine.instance
-      .triggerDebouncedSync(ref, delay: const Duration(seconds: 1));
+      .triggerDebouncedSync(null, delay: const Duration(seconds: 1));
 }
 
 Future<bool> saveMushafHatimProgressOnExit({
@@ -302,11 +314,18 @@ Future<bool> handleMushafScreenExit({
   required TilavetSecdesiSessionTracker secdeTracker,
   required Future<void> Function(int page) saveIndependentPage,
   required bool Function() isMounted,
+  Route<dynamic>? expectedRoute,
 }) async {
   var completedHatim = hasCompletedActiveHatimInSession;
   if (ref.read(isTvModeProvider)) {
     await saveIndependentPage(currentPage);
-    if (isMounted() && context.mounted) Navigator.of(context).pop();
+    if (isMounted() && context.mounted) {
+      safePopOrGo(
+        context,
+        fallbackLocation: '/kuran',
+        expectedRoute: expectedRoute,
+      );
+    }
     return completedHatim;
   }
   if (activeHatim != null) {
@@ -345,6 +364,12 @@ Future<bool> handleMushafScreenExit({
     secdeTracker: secdeTracker,
     isMounted: isMounted,
   );
-  if (isMounted() && context.mounted) Navigator.of(context).pop();
+  if (isMounted() && context.mounted) {
+    safePopOrGo(
+      context,
+      fallbackLocation: '/kuran',
+      expectedRoute: expectedRoute,
+    );
+  }
   return completedHatim;
 }

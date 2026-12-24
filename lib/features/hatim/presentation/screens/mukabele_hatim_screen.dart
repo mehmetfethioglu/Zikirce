@@ -1,8 +1,7 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-
+import '../../../../app/router/safe_navigation.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/layout/foldable_layout_info.dart';
 import '../../../../core/layout/foldable_two_pane.dart';
@@ -63,6 +62,7 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen>
   late final TilavetSecdesiSessionTracker _secdeTracker;
   bool _dismissedBannerForCurrentPage = false;
   int? _lastBannerPage;
+  bool _isExiting = false;
 
   late final MukabelePlaybackController _controller;
 
@@ -210,13 +210,16 @@ class _MukabeleHatimScreenState extends ConsumerState<MukabeleHatimScreen>
   }
 
   Future<void> _handleExit() async {
-    await handleMukabeleSecdeExitDialog(
-      context: context,
-      ref: ref,
-      secdeTracker: _secdeTracker,
-    );
-    _controller.resetExternalAudioOnExit();
-    if (mounted) Navigator.of(context).pop();
+    if (_isExiting) return;
+    _isExiting = true;
+    final route = ModalRoute.of(context);
+    try {
+      await handleMukabeleSecdeExitDialog(context: context, ref: ref, secdeTracker: _secdeTracker);
+      _controller.resetExternalAudioOnExit();
+      if (mounted) safePopOrGo(context, fallbackLocation: '/kuran', expectedRoute: route);
+    } finally {
+      if (mounted && (route == null || route.isCurrent)) _isExiting = false;
+    }
   }
 
   @override

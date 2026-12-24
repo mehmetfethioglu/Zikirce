@@ -36,6 +36,32 @@ class TilavetStep {
   });
 }
 
+class TilavetHikmetPoint {
+  final String icon;
+  final String title;
+  final String description;
+
+  const TilavetHikmetPoint({
+    required this.icon,
+    required this.title,
+    required this.description,
+  });
+}
+
+class TilavetHukumRule {
+  final String mezhep;
+  final String hukumBadge;
+  final String description;
+  final bool isPrimary;
+
+  const TilavetHukumRule({
+    required this.mezhep,
+    required this.hukumBadge,
+    required this.description,
+    this.isPrimary = false,
+  });
+}
+
 class TilavetSecdesiData {
   /// Kur'ân-ı Kerîm'deki 14 Tilâvet Secdesi Âyetinin Diyanet Mushafı sayfa ve âyet fihristi
   static const List<TilavetSecdeItem> allSecdeVerses = [
@@ -259,4 +285,57 @@ class TilavetSecdesiData {
   static const String fikhInfo =
       "Kur'ân-ı Kerîm'deki 14 secde âyetinden birini okuyan veya işiten kimsenin tilâvet secdesi yapması Hanefî mezhebinde vâcip, diğer üç mezhepte (Şâfiî, Mâlikî, Hanbelî) ise müekked sünnettir. "
       "Secdenin hemen âyet okunduktan sonra yapılması müstehaptır; geciktirilirse borç olarak zimmette kalır ve ilk fırsatta kaza/eda edilmesi gerekir.";
+
+  static const String hikmetIntro =
+      "Tilâvet secdesi, kulun Kur'ân tilâveti esnasında Allah'ın yüceliği ve emri karşısında sadece diliyle değil bedeniyle de teslimiyet göstermesidir.";
+
+  static const List<TilavetHikmetPoint> hikmetPoints = [
+    TilavetHikmetPoint(
+      icon: '🤲',
+      title: 'Teslimiyet ve Tâzim',
+      description:
+          "Kur'ân'da meleklerin, kâinatın ve müminlerin Allah'a secde ettiğini bildiren âyetler okunduğunda kulun bu ilâhî davete bizzat secdeyle icâbet etmesidir.",
+    ),
+    TilavetHikmetPoint(
+      icon: '📖',
+      title: "Kur'ân ile Canlı İrtibat",
+      description:
+          'Tilâveti sadece dille okunan bir metin olmaktan çıkarıp kalp ve bedenle yaşanan şuurlu bir kulluk bilincine dönüştürür.',
+    ),
+    TilavetHikmetPoint(
+      icon: '🕊️',
+      title: 'Kibre Karşı Tevazu',
+      description:
+          "İblis'in secde emrine isyanına karşılık müminin tevazuyla yere kapanarak Rabbine yaklaşmasını ve şeytanı hüsrana uğratmasını temsil eder.",
+    ),
+  ];
+
+  static const String hadithText =
+      '«Âdemoğlu secde âyetini okuyup secde ettiği zaman şeytan ağlayarak uzaklaşır ve şöyle der: '
+      '“Yazıklar olsun bana! Âdemoğluna secde etmesi emredildi, o secde etti ve cenneti kazandı. '
+      'Bana da secde emredilmişti fakat ben isyan ettim ve ateşi hak ettim!”»';
+
+  static const String hadithSource = '(Müslim, Îmân 133)';
+
+  static const List<TilavetHukumRule> hukumRules = [
+    TilavetHukumRule(
+      mezhep: 'Hanefî Mezhebi',
+      hukumBadge: 'Vâcip',
+      description:
+          'Secde âyetini okuyan veya işiten mükellef kimsenin tilâvet secdesi yapması vâciptir.',
+      isPrimary: true,
+    ),
+    TilavetHukumRule(
+      mezhep: 'Şâfiî, Mâlikî ve Hanbelî',
+      hukumBadge: 'Sünnet-i Müekkede',
+      description:
+          'Kuvvetli sünnettir; terk edilmemesi ve okununca secdeye varılması önemle tavsiye edilir.',
+    ),
+    TilavetHukumRule(
+      mezhep: 'Edâ Zamanı ve Şekli',
+      hukumBadge: 'Tek Secde',
+      description:
+          'Abdestli ve kıbleye dönük olarak rükû ve selâm olmadan tek secde yapılır. Hemen yapılması müstehap; imkân yoksa borç olarak kaydedilip ilk fırsatta eda edilir.',
+    ),
+  ];
 }

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../app/router/safe_navigation.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 
 class PrivacyPolicyScreen extends StatelessWidget {
@@ -15,7 +16,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
         elevation: 0,
         leading: IconButton(
           icon: Icon(Icons.arrow_back_rounded, color: colors.primaryText),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => safePopOrGo(context, fallbackLocation: '/'),
         ),
         title: Text(
           'Gizlilik Politikası',

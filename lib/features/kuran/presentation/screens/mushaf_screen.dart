@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../app/router/safe_navigation.dart';
 import '../../../../core/constants/surah_data_provider.dart';
 import '../../../../core/database/app_database.dart';
 import '../../../../core/layout/foldable_layout_info.dart';
@@ -82,11 +83,14 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   Timer? _hideReadBannerTimer;
   Timer? _debtReminderTimer;
   MushafHatimAutoSaver? _hatimAutoSaver;
+  late final KuranAudioNotifier _audioNotifier;
+  bool _isExiting = false;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _audioNotifier = ref.read(kuranAudioNotifierProvider.notifier);
     _readingMode = widget.initialReadingMode ??
         (widget.initialMealOnlyMode
             ? MushafReadingMode.mealOnly
@@ -105,6 +109,7 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       source: 'mushaf',
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
       unawaited(CloudSyncEngine.instance.pullAndMerge(ref, isBackground: true));
       final clampedInitial = targetPage.clamp(1, 605);
       ref.read(currentMushafPageProvider.notifier).state = clampedInitial;
@@ -183,12 +188,14 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
     _debtReminderTimer?.cancel();
     _focusNode.dispose();
     _nav.dispose();
-    CloudSyncEngine.instance
-        .triggerDebouncedSync(null, delay: const Duration(seconds: 1));
-    try {
-      ref.read(kuranAudioNotifierProvider.notifier).stop();
-    } catch (e) {
-      debugPrint('[mushaf_screen.dart] suppressed error: $e');
+    unawaited(
+      Future<void>(() {
+        CloudSyncEngine.instance
+            .triggerDebouncedSync(null, delay: const Duration(seconds: 1));
+      }),
+    );
+    if (_audioNotifier.mounted) {
+      unawaited(_audioNotifier.stop());
     }
     super.dispose();
   }
@@ -228,18 +235,28 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
   }
 
   Future<void> _handleExit() async {
-    _hasCompletedActiveHatimInSession = await handleMushafScreenExit(
-      context: context,
-      ref: ref,
-      activeHatim: widget.activeHatim,
-      startPage: _startPage,
-      currentPage: ref.read(currentMushafPageProvider),
-      hasCompletedActiveHatimInSession: _hasCompletedActiveHatimInSession,
-      hatimAutoSaver: _hatimAutoSaver,
-      secdeTracker: _secdeTracker,
-      saveIndependentPage: (p) => _saveIndependentMushafPage(p),
-      isMounted: () => mounted,
-    );
+    if (_isExiting) return;
+    _isExiting = true;
+    final currentRoute = ModalRoute.of(context);
+    try {
+      _hasCompletedActiveHatimInSession = await handleMushafScreenExit(
+        context: context,
+        ref: ref,
+        activeHatim: widget.activeHatim,
+        startPage: _startPage,
+        currentPage: ref.read(currentMushafPageProvider),
+        hasCompletedActiveHatimInSession: _hasCompletedActiveHatimInSession,
+        hatimAutoSaver: _hatimAutoSaver,
+        secdeTracker: _secdeTracker,
+        saveIndependentPage: (p) => _saveIndependentMushafPage(p),
+        isMounted: () => mounted,
+        expectedRoute: currentRoute,
+      );
+    } finally {
+      if (mounted && (currentRoute == null || currentRoute.isCurrent)) {
+        _isExiting = false;
+      }
+    }
   }
 
   Future<void> _handleSurahCompleted(SureItem surah) async {
@@ -264,13 +281,28 @@ class _MushafScreenState extends ConsumerState<MushafScreen>
       surahName: surah.name,
       result: result,
       onCompleteAndExit: () async {
-        await promptMushafSecdeDebtIfNeeded(
-          context: context,
-          ref: ref,
-          secdeTracker: _secdeTracker,
-          isMounted: () => mounted,
-        );
-        if (mounted) Navigator.of(context).pop();
+        if (_isExiting) return;
+        _isExiting = true;
+        final currentRoute = ModalRoute.of(context);
+        try {
+          await promptMushafSecdeDebtIfNeeded(
+            context: context,
+            ref: ref,
+            secdeTracker: _secdeTracker,
+            isMounted: () => mounted,
+          );
+          if (mounted) {
+            safePopOrGo(
+              context,
+              fallbackLocation: '/kuran',
+              expectedRoute: currentRoute,
+            );
+          }
+        } finally {
+          if (mounted && (currentRoute == null || currentRoute.isCurrent)) {
+            _isExiting = false;
+          }
+        }
       },
     );
     if (mounted) {

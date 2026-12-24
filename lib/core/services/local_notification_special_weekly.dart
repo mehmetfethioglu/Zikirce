@@ -241,7 +241,7 @@ List<IosAlarmKitRequest> buildSpecialWeeklyAlarmKitRequests({
     final channelCfg = resolveNotificationChannelConfig(spec.sound);
     return IosAlarmKitRequest(
       title: spec.title,
-      soundFileName: channelCfg.darwinSound ?? 'bulbul.wav',
+      soundFileName: channelCfg.darwinSound ?? 'kumru.wav',
       payload: spec.payload,
       weekday: spec.targetWeekday,
       hour: targetTime.hour,

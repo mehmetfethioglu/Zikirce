@@ -193,6 +193,7 @@ mixin SettingsNotificationsMixin on StateNotifier<SettingsState> {
     state = state.copyWith(selectedCongratulationSound: sound);
     final prefs = await SharedPreferences.getInstance();
     await setSessionPrefString(prefs, 'SelectedCongratulationSound', sound);
+    await prefs.setString('SelectedCongratulationSound', sound);
   }
 
   Future<void> _reschedulePrayersIfActive() async {

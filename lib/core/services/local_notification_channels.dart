@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Bildirim kanal ve temel ID sabitleri.
+const String kDefaultNotificationSound = 'Kumru Sesi';
+
 abstract final class NotificationIds {
   static const String channelBulbul = 'zikirce_channel_bulbul_v3';
   static const String channelKumru = 'zikirce_channel_kumru_v3';
@@ -81,6 +83,17 @@ const _bulbulChannelConfig = NotificationChannelConfig(
   importance: Importance.max,
 );
 
+const _kumruChannelConfig = NotificationChannelConfig(
+  channelId: NotificationIds.channelKumru,
+  channelName: 'Zikirce (Kumru Sesi)',
+  description: 'Kumru kuşu sesi ile hatırlatma',
+  sound: RawResourceAndroidNotificationSound('kumru'),
+  darwinSound: 'kumru.wav',
+  playSound: true,
+  enableVibration: true,
+  importance: Importance.max,
+);
+
 NotificationChannelConfig _soundChannelConfig(
   String id,
   String name,
@@ -127,13 +140,13 @@ NotificationChannelConfig resolveNotificationChannelConfig(String soundName) {
       'feraciye',
     );
   }
-  if (lower.contains('kumru')) {
-    return _soundChannelConfig(
-      NotificationIds.channelKumru,
-      'Zikirce (Kumru Sesi)',
-      'Kumru kuşu sesi ile hatırlatma',
-      'kumru',
-    );
+  if (lower.contains('bülbül') ||
+      lower.contains('bulbul') ||
+      lower.contains('nightingale')) {
+    return _bulbulChannelConfig;
+  }
+  if (lower.contains('kumru') || lower.contains('dove')) {
+    return _kumruChannelConfig;
   }
   if (lower.contains('sessiz') || lower.contains('silent')) {
     return _silentChannelConfig;
@@ -143,7 +156,7 @@ NotificationChannelConfig resolveNotificationChannelConfig(String soundName) {
       lower.contains('click')) {
     return _defaultChannelConfig;
   }
-  return _bulbulChannelConfig;
+  return _kumruChannelConfig;
 }
 
 NotificationDetails createNotificationDetails({
@@ -202,7 +215,7 @@ Future<void> registerAndroidNotificationChannels(
     (NotificationIds.channelSela, 'Zikirce (Salâ Sesi)', 'Cuma ve Perşembe gecesi Salâ bildirimleri', 'sela'),
     (NotificationIds.channelFeraciye, 'Zikirce (Feraciye Duası)', 'Perşembe akşamı Feraciye Duası bildirimleri', 'feraciye'),
     (NotificationIds.channelDefault, 'Zikirce (Standart)', 'Standart bildirim sesi', null),
-    (NotificationIds.channelQuran, 'Zikirce (Kur\'an Hatırlatıcısı)', 'Günlük Kur\'an-ı Kerim okuma hatırlatması', 'bulbul'),
+    (NotificationIds.channelQuran, 'Zikirce (Kur\'an Hatırlatıcısı)', 'Günlük Kur\'an-ı Kerim okuma hatırlatması', 'kumru'),
   ];
 
   for (final s in specs) {

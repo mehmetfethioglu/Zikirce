@@ -1,62 +1,9 @@
 import 'dart:math';
 import '../../../core/services/quran_page_repository.dart';
 import 'hifz_fsrs_models.dart';
+import 'hifz_recitation_models.dart';
 
-/// Status of each Mushaf word evaluated against Arabic STT transcript.
-enum HifzWordEvalStatus { pending, matched, missed }
-
-/// Word-level alignment result for a recited Quran page.
-class HifzEvaluatedWord {
-  final int globalIndex;
-  final int ayahNumber;
-  final int surahId;
-  final String originalWord;
-  final String normalizedWord;
-  final HifzWordEvalStatus status;
-
-  const HifzEvaluatedWord({
-    required this.globalIndex,
-    required this.ayahNumber,
-    required this.surahId,
-    required this.originalWord,
-    required this.normalizedWord,
-    required this.status,
-  });
-
-  HifzEvaluatedWord copyWith({HifzWordEvalStatus? status}) => HifzEvaluatedWord(
-        globalIndex: globalIndex,
-        ayahNumber: ayahNumber,
-        surahId: surahId,
-        originalWord: originalWord,
-        normalizedWord: normalizedWord,
-        status: status ?? this.status,
-      );
-}
-
-/// Complete Dijital Hoca evaluation report including FSRS grade recommendation.
-class HifzRecitationReport {
-  final List<HifzEvaluatedWord> words;
-  final int matchedCount;
-  final int missedCount;
-  final int pendingCount;
-  final double accuracyPercent;
-  final List<int> mistakeAyahs;
-  final HifzReviewGrade suggestedGrade;
-  final String feedbackMessage;
-  final int reachedCursor;
-
-  const HifzRecitationReport({
-    required this.words,
-    required this.matchedCount,
-    required this.missedCount,
-    required this.pendingCount,
-    required this.accuracyPercent,
-    required this.mistakeAyahs,
-    required this.suggestedGrade,
-    required this.feedbackMessage,
-    required this.reachedCursor,
-  });
-}
+export 'hifz_recitation_models.dart';
 
 /// Aligns recognized Arabic STT transcripts against Uthmani/Diyanet Quran verses.
 abstract final class HifzRecitationMatcher {
@@ -97,12 +44,11 @@ abstract final class HifzRecitationMatcher {
         .trim();
     if (cleaned.isEmpty) return '';
 
-    final canonical = cleaned
+    return cleaned
         .split(' ')
         .where((w) => w.isNotEmpty)
         .map((w) => _uthmaniAliases[w] ?? w)
         .join(' ');
-    return canonical;
   }
 
   /// Computes normalized similarity score (0.0..1.0) between two Arabic tokens.
@@ -110,14 +56,11 @@ abstract final class HifzRecitationMatcher {
     final normA = normalizeQuranicArabic(a);
     final normB = normalizeQuranicArabic(b);
     if (normA.isEmpty || normB.isEmpty) return 0.0;
-    if (normA == normB) return 1.0;
-    final maxLen = max(normA.length, normB.length);
-    if (maxLen == 0) return 0.0;
-    final dist = _levenshtein(normA, normB);
-    return (1.0 - (dist / maxLen)).clamp(0.0, 1.0);
+    return _similarityNorm(normA, normB);
   }
 
-  /// Evaluates spoken [transcript] sequentially against ordered [verses].
+  /// Evaluates spoken [transcript] sequentially with omitted (`−`), substituted (`↔`),
+  /// and extra (`+`) token classification.
   static HifzRecitationReport evaluate({
     required List<QuranAyatModel> verses,
     required String transcript,
@@ -151,42 +94,68 @@ abstract final class HifzRecitationMatcher {
         .toList();
 
     final evaluated = List<HifzEvaluatedWord>.from(targetWords);
+    final extraWords = <String>[];
     var targetIdx = 0;
     const maxLookahead = 4;
 
-    for (final spoken in spokenTokens) {
-      if (targetIdx >= evaluated.length) break;
+    for (var sIdx = 0; sIdx < spokenTokens.length; sIdx++) {
+      final spoken = spokenTokens[sIdx];
+      if (targetIdx >= evaluated.length) {
+        extraWords.add(spoken);
+        continue;
+      }
       final limit = min(targetIdx + maxLookahead, evaluated.length - 1);
       int? matchIdx;
       for (var i = targetIdx; i <= limit; i++) {
-        final expected = evaluated[i].normalizedWord;
-        final minScore = expected.length <= 2
-            ? 1.0
-            : expected.length == 3
-                ? 0.66
-                : 0.72;
-        if (_similarityNorm(spoken, expected) >= minScore) {
+        if (_matches(spoken, evaluated[i].normalizedWord)) {
           matchIdx = i;
           break;
         }
       }
       if (matchIdx != null) {
         for (var skip = targetIdx; skip < matchIdx; skip++) {
-          evaluated[skip] = evaluated[skip].copyWith(status: HifzWordEvalStatus.missed);
+          evaluated[skip] = evaluated[skip].copyWith(
+            status: HifzWordEvalStatus.missed,
+            errorKind: HifzWordErrorKind.omitted,
+          );
         }
-        evaluated[matchIdx] = evaluated[matchIdx].copyWith(status: HifzWordEvalStatus.matched);
+        evaluated[matchIdx] = evaluated[matchIdx].copyWith(
+          status: HifzWordEvalStatus.matched,
+          heardWord: spoken,
+        );
         targetIdx = matchIdx + 1;
+        continue;
+      }
+
+      final hasNextAlignment = sIdx + 1 < spokenTokens.length &&
+          targetIdx + 1 < evaluated.length &&
+          _matches(spokenTokens[sIdx + 1], evaluated[targetIdx + 1].normalizedWord);
+      final isFinalSingleTail = isFinalEvaluation && sIdx == spokenTokens.length - 1;
+      if (hasNextAlignment || isFinalSingleTail) {
+        evaluated[targetIdx] = evaluated[targetIdx].copyWith(
+          status: HifzWordEvalStatus.missed,
+          errorKind: HifzWordErrorKind.substituted,
+          heardWord: spoken,
+        );
+        targetIdx++;
+      } else {
+        extraWords.add(spoken);
       }
     }
 
     if (isFinalEvaluation && spokenTokens.isNotEmpty && targetIdx < evaluated.length) {
       for (var i = targetIdx; i < evaluated.length; i++) {
-        evaluated[i] = evaluated[i].copyWith(status: HifzWordEvalStatus.missed);
+        evaluated[i] = evaluated[i].copyWith(
+          status: HifzWordEvalStatus.missed,
+          errorKind: HifzWordErrorKind.omitted,
+        );
       }
     }
 
     var matched = 0;
     var missed = 0;
+    var omitted = 0;
+    var substituted = 0;
     var pending = 0;
     final mistakeAyahSet = <int>{};
     for (final w in evaluated) {
@@ -195,6 +164,11 @@ abstract final class HifzRecitationMatcher {
           matched++;
         case HifzWordEvalStatus.missed:
           missed++;
+          if (w.errorKind == HifzWordErrorKind.substituted) {
+            substituted++;
+          } else {
+            omitted++;
+          }
           mistakeAyahSet.add(w.ayahNumber);
         case HifzWordEvalStatus.pending:
           pending++;
@@ -231,7 +205,19 @@ abstract final class HifzRecitationMatcher {
       suggestedGrade: suggestedGrade,
       feedbackMessage: feedback,
       reachedCursor: targetIdx,
+      omittedCount: omitted,
+      substitutedCount: substituted,
+      extraWords: extraWords,
     );
+  }
+
+  static bool _matches(String spoken, String expected) {
+    final minScore = expected.length <= 2
+        ? 1.0
+        : expected.length == 3
+            ? 0.66
+            : 0.72;
+    return _similarityNorm(spoken, expected) >= minScore;
   }
 
   static HifzReviewGrade _suggestGrade({

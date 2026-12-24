@@ -4,18 +4,20 @@ import 'package:flutter/services.dart';
 /// Stream event type emitted by the native Arabic STT engine.
 enum ArabicSttEventType { partial, finalResult, status, rms, error }
 
-/// Payload delivered from native Android/iOS Arabic speech recognition.
+/// Payload delivered from native or on-device Arabic speech recognition.
 class ArabicSttEvent {
   final ArabicSttEventType type;
   final String text;
   final double rms;
   final String? errorCode;
+  final String? phonemes;
 
   const ArabicSttEvent({
     required this.type,
     this.text = '',
     this.rms = 0.0,
     this.errorCode,
+    this.phonemes,
   });
 
   factory ArabicSttEvent.fromMap(Map<dynamic, dynamic> raw) {
@@ -32,8 +34,17 @@ class ArabicSttEvent {
       text: raw['text']?.toString() ?? '',
       rms: (raw['rms'] as num?)?.toDouble() ?? 0.0,
       errorCode: raw['errorCode']?.toString(),
+      phonemes: raw['phonemes']?.toString(),
     );
   }
+}
+
+/// Optional capability interface for local engines providing QPS phonemes & self-audio export.
+abstract class HifzRichRecitationEngine {
+  bool get emitsPhonemes;
+  String get engineLabel;
+  bool get isOfflineLocal;
+  Future<String?> exportLastUserAudioWav();
 }
 
 /// Abstract contract for Arabic STT engines (platform native or fake in tests).

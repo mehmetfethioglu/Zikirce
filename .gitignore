@@ -64,3 +64,30 @@ marketing/phone_captures_*/
 marketing/assets_day*/
 marketing/cards_ready/
 marketing/videos_ready/
+
+# >>> Antigravity Remote Agents Safety Ignores >>>
+.env
+.env.*
+!.env.example
+*.pfx
+key.properties
+*service-account*.json
+*service_account*.json
+*credentials*.json
+play-store-credentials.json
+secrets.json
+*.pem
+*.key
+*.apk
+*.aab
+*.ipa
+*.pdb
+*.gguf
+windows/flutter/ephemeral/
+app/windows/flutter/ephemeral/
+build/
+__pycache__/
+.venv/
+.venv_npu/
+node_modules/
+# <<< Antigravity Remote Agents Safety Ignores <<<

@@ -25,8 +25,10 @@ import '../../features/zikir/presentation/screens/zikir_counter_screen.dart';
 import 'app_deep_link_router.dart';
 import 'app_startup_route_config.dart';
 import 'main_scaffold_nav_shell.dart';
+import 'safe_navigation.dart';
 
 export 'app_startup_route_config.dart';
+export 'safe_navigation.dart';
 
 final GlobalKey<NavigatorState> appRootNavigatorKey = GlobalKey<NavigatorState>();
 final GlobalKey<NavigatorState> _shellNavigatorKey = GlobalKey<NavigatorState>();
@@ -206,3 +208,6 @@ final appRouter = GoRouter(
     ),
   ],
 );
+
+final SafeRootBackButtonDispatcher appBackButtonDispatcher =
+    SafeRootBackButtonDispatcher(router: appRouter);
