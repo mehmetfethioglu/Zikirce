@@ -1,0 +1,438 @@
+name: Private Apps iOS Dispatcher (Model A)
+
+on:
+  workflow_dispatch:
+    inputs:
+      project:
+        description: Target private iOS project
+        required: true
+        type: choice
+        default: sendio
+        options:
+          - sendio
+          - cuedeck
+          - cuhela
+          - hasibu
+          - kilerce
+          - tahrir
+          - zamera
+      ref:
+        description: Branch, tag, or commit SHA in the target private repo
+        required: true
+        type: string
+        default: main
+      dry_run:
+        description: Verify PAT checkout and structure on Ubuntu without Apple build
+        required: false
+        type: boolean
+        default: false
+  repository_dispatch:
+    types: [build-private-ios]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-ios-${{ inputs.project || github.event.client_payload.project || 'invalid' }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch-ios:
+    name: Dispatch Private iOS (${{ inputs.project || github.event.client_payload.project || 'pending' }})
+    runs-on: ${{ (inputs.dry_run == true || inputs.dry_run == 'true' || github.event.client_payload.dry_run == true || github.event.client_payload.dry_run == 'true') && 'ubuntu-latest' || 'xcode-27' }}
+    timeout-minutes: 60
+
+    steps:
+      - name: 1. Resolve & validate target project
+        id: meta
+        env:
+          REQ_PROJECT: ${{ inputs.project || github.event.client_payload.project }}
+          REQ_REF: ${{ inputs.ref || github.event.client_payload.ref || 'main' }}
+          REQ_DRY_RUN: ${{ inputs.dry_run || github.event.client_payload.dry_run || 'false' }}
+          HAS_PAT: ${{ secrets.PRIVATE_REPOS_PAT != '' }}
+        run: |
+          set -euo pipefail
+          if [ "$HAS_PAT" != "true" ]; then
+            echo "ERROR: PRIVATE_REPOS_PAT secret is missing on Zikirce." >&2
+            exit 1
+          fi
+
+          if ! printf '%s' "$REQ_REF" | grep -Eq '^[A-Za-z0-9._/-]+$'; then
+            echo "ERROR: Invalid ref format." >&2
+            exit 1
+          fi
+          case "$REQ_REF" in
+            -*|*..*)
+              echo "ERROR: Unsafe ref characters." >&2
+              exit 1
+              ;;
+          esac
+
+          DRY_RUN="false"
+          if [ "$REQ_DRY_RUN" = "true" ] || [ "$REQ_DRY_RUN" = "True" ]; then
+            DRY_RUN="true"
+          fi
+
+          case "$REQ_PROJECT" in
+            sendio)
+              REPO="mehmetfethioglu/sendio"
+              APP_DIR="app"
+              BUNDLE_ID="com.akarworks.sendio"
+              APP_NAME="Sendio"
+              CAPABILITIES="IN_APP_PURCHASE,APPLE_ID_AUTH"
+              RUN_GEN_L10N="false"
+              KILERCE_DEFINES="false"
+              RUST_CORE="false"
+              ;;
+            cuedeck)
+              REPO="mehmetfethioglu/CueDeck"
+              APP_DIR="."
+              BUNDLE_ID="com.akarworks.cuedeck"
+              APP_NAME="CueDeck"
+              CAPABILITIES=""
+              RUN_GEN_L10N="true"
+              KILERCE_DEFINES="false"
+              RUST_CORE="false"
+              ;;
+            cuhela)
+              REPO="mehmetfethioglu/cuhela-app"
+              APP_DIR="."
+              BUNDLE_ID="com.akarworks.cuhela"
+              APP_NAME="Cuhela"
+              CAPABILITIES="PUSH_NOTIFICATIONS,APPLE_ID_AUTH"
+              RUN_GEN_L10N="false"
+              KILERCE_DEFINES="false"
+              RUST_CORE="false"
+              ;;
+            hasibu)
+              REPO="mehmetfethioglu/hasibu"
+              APP_DIR="."
+              BUNDLE_ID="com.akarworks.hasibu"
+              APP_NAME="Hasibu"
+              CAPABILITIES=""
+              RUN_GEN_L10N="false"
+              KILERCE_DEFINES="false"
+              RUST_CORE="false"
+              ;;
+            kilerce)
+              REPO="mehmetfethioglu/kilerce-app"
+              APP_DIR="."
+              BUNDLE_ID="com.akarworks.kilerce"
+              APP_NAME="Kilerce"
+              CAPABILITIES=""
+              RUN_GEN_L10N="true"
+              KILERCE_DEFINES="true"
+              RUST_CORE="false"
+              ;;
+            tahrir)
+              REPO="mehmetfethioglu/tahrir"
+              APP_DIR="."
+              BUNDLE_ID="com.akarworks.tahrir"
+              APP_NAME="Tahrir"
+              CAPABILITIES=""
+              RUN_GEN_L10N="false"
+              KILERCE_DEFINES="false"
+              RUST_CORE="false"
+              ;;
+            zamera)
+              REPO="mehmetfethioglu/Zamera"
+              APP_DIR="app"
+              BUNDLE_ID="com.akarworks.zamera"
+              APP_NAME="Zamera"
+              CAPABILITIES=""
+              RUN_GEN_L10N="false"
+              KILERCE_DEFINES="false"
+              RUST_CORE="true"
+              ;;
+            *)
+              echo "ERROR: Unknown project '$REQ_PROJECT'." >&2
+              exit 1
+              ;;
+          esac
+
+          {
+            echo "project=$REQ_PROJECT"
+            echo "repo=$REPO"
+            echo "ref=$REQ_REF"
+            echo "dry_run=$DRY_RUN"
+            echo "app_dir=$APP_DIR"
+            echo "bundle_id=$BUNDLE_ID"
+            echo "app_name=$APP_NAME"
+            echo "capabilities=$CAPABILITIES"
+            echo "run_gen_l10n=$RUN_GEN_L10N"
+            echo "kilerce_defines=$KILERCE_DEFINES"
+            echo "rust_core=$RUST_CORE"
+          } >> "$GITHUB_OUTPUT"
+          echo "Resolved project=$REQ_PROJECT bundle_id=$BUNDLE_ID dry_run=$DRY_RUN"
+
+      - name: 2. Checkout private repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.meta.outputs.repo }}
+          ref: ${{ steps.meta.outputs.ref }}
+          token: ${{ secrets.PRIVATE_REPOS_PAT }}
+          path: private-src
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: 3. Dry-run verification
+        if: steps.meta.outputs.dry_run == 'true'
+        env:
+          APP_DIR: ${{ steps.meta.outputs.app_dir }}
+          RUST_CORE: ${{ steps.meta.outputs.rust_core }}
+        run: |
+          set -euo pipefail
+          APP_PATH="private-src"
+          if [ "$APP_DIR" != "." ]; then
+            APP_PATH="private-src/$APP_DIR"
+          fi
+          test -f "$APP_PATH/pubspec.yaml"
+          test -f "$APP_PATH/ios/fastlane/Fastfile"
+          if [ "$RUST_CORE" = "true" ]; then
+            test -f "private-src/rust/zamera_core/Cargo.toml"
+          fi
+          echo "DRY_RUN_OK: checkout and required iOS Fastlane structure verified."
+
+      - name: 4. Configure Xcode 27 & verify iOS 27+ SDK
+        if: steps.meta.outputs.dry_run != 'true'
+        run: |
+          set -euo pipefail
+          XCODE27_APP=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$XCODE27_APP" ]; then
+            sudo xcode-select -s "$XCODE27_APP/Contents/Developer"
+          fi
+          xcodebuild -version
+          IOS_SDK_VERSION=$(xcrun --sdk iphoneos --show-sdk-version)
+          IOS_SDK_MAJOR="${IOS_SDK_VERSION%%.*}"
+          if [ -z "$IOS_SDK_MAJOR" ] || [ "$IOS_SDK_MAJOR" -lt 27 ]; then
+            echo "ERROR: iOS SDK 27+ is required; found $IOS_SDK_VERSION" >&2
+            exit 1
+          fi
+          echo "Verified iOS SDK $IOS_SDK_VERSION"
+
+      - name: 5. Install Rust iOS target (aarch64-apple-ios)
+        if: steps.meta.outputs.dry_run != 'true' && steps.meta.outputs.rust_core == 'true'
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios
+
+      - name: 5b. Build Rust zamera_core staticlib quietly
+        if: steps.meta.outputs.dry_run != 'true' && steps.meta.outputs.rust_core == 'true'
+        run: |
+          set -euo pipefail
+          (
+            cd private-src/rust/zamera_core
+            cargo test --release
+            cargo build --release --target aarch64-apple-ios
+            mkdir -p ../../packages/zamera_capture/ios/zamera_capture/Frameworks
+            cp target/aarch64-apple-ios/release/libzamera_core.a ../../packages/zamera_capture/ios/zamera_capture/Frameworks/libzamera_core.a
+          ) > /tmp/rust_build.log 2>&1 || {
+            echo "Rust staticlib build failed (last 15 sanitized lines):" >&2
+            tail -n 15 /tmp/rust_build.log | sed -E 's|/Users/[^ ]*/private-src|<private-src>|g' >&2 || true
+            exit 1
+          }
+          echo "Rust staticlib staged successfully."
+
+      - name: 6. Set up Flutter
+        if: steps.meta.outputs.dry_run != 'true'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+          cache-key: "flutter-xcode27-:os:-:channel:-:version:-:arch:-:hash:"
+
+      - name: 7. Prepare Flutter & CocoaPods quietly
+        if: steps.meta.outputs.dry_run != 'true'
+        env:
+          APP_DIR: ${{ steps.meta.outputs.app_dir }}
+          RUN_GEN_L10N: ${{ steps.meta.outputs.run_gen_l10n }}
+          KILERCE_DEFINES: ${{ steps.meta.outputs.kilerce_defines }}
+          KILERCE_HMAC_SECRET: ${{ secrets.KILERCE_HMAC_SECRET }}
+          ADMOB_IOS_BANNER_ID: ${{ secrets.ADMOB_IOS_BANNER_ID }}
+          ADMOB_IOS_INTERSTITIAL_ID: ${{ secrets.ADMOB_IOS_INTERSTITIAL_ID }}
+          ADMOB_IOS_REWARDED_ID: ${{ secrets.ADMOB_IOS_REWARDED_ID }}
+          REVENUECAT_IOS_KEY: ${{ secrets.REVENUECAT_IOS_KEY }}
+          FIREBASE_API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          FIREBASE_IOS_API_KEY: ${{ secrets.FIREBASE_IOS_API_KEY }}
+          FIREBASE_IOS_APP_ID: ${{ secrets.FIREBASE_IOS_APP_ID }}
+          FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          FIREBASE_PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          SENTRY_DSN: ${{ secrets.SENTRY_DSN }}
+          SENTRY_ENVIRONMENT: ${{ secrets.SENTRY_ENVIRONMENT }}
+        run: |
+          set -euo pipefail
+          flutter config --no-enable-swift-package-manager > /dev/null
+          flutter config --no-enable-record-use > /dev/null
+
+          APP_PATH="private-src"
+          if [ "$APP_DIR" != "." ]; then
+            APP_PATH="private-src/$APP_DIR"
+          fi
+
+          (
+            cd "$APP_PATH"
+            flutter pub get
+            if [ "$RUN_GEN_L10N" = "true" ] || [ -f l10n.yaml ]; then
+              flutter gen-l10n
+            fi
+            if [ "$KILERCE_DEFINES" = "true" ]; then
+              CLEAN_HMAC=$(printf '%s' "$KILERCE_HMAC_SECRET" | tr -d '\r\n' | sed -E 's/^[[:space:]]*(KILERCE_)?HMAC_SECRET[[:space:]]*=[[:space:]]*//' | sed -E "s/^[[:space:]\"']+|[[:space:]\"']+$//g")
+              if [ -z "$CLEAN_HMAC" ]; then
+                echo "ERROR: KILERCE_HMAC_SECRET missing." >&2
+                exit 1
+              fi
+              DART_DEFINES=(
+                "--dart-define=KILERCE_HMAC_SECRET=$CLEAN_HMAC"
+                "--dart-define=USE_TEST_ADS=false"
+              )
+              [ -n "$ADMOB_IOS_BANNER_ID" ] && DART_DEFINES+=("--dart-define=ADMOB_IOS_BANNER_ID=$ADMOB_IOS_BANNER_ID")
+              [ -n "$ADMOB_IOS_INTERSTITIAL_ID" ] && DART_DEFINES+=("--dart-define=ADMOB_IOS_INTERSTITIAL_ID=$ADMOB_IOS_INTERSTITIAL_ID")
+              [ -n "$ADMOB_IOS_REWARDED_ID" ] && DART_DEFINES+=("--dart-define=ADMOB_IOS_REWARDED_ID=$ADMOB_IOS_REWARDED_ID")
+              [ -n "$REVENUECAT_IOS_KEY" ] && DART_DEFINES+=("--dart-define=REVENUECAT_IOS_KEY=$REVENUECAT_IOS_KEY")
+              [ -n "$FIREBASE_API_KEY" ] && DART_DEFINES+=("--dart-define=FIREBASE_API_KEY=$FIREBASE_API_KEY")
+              [ -n "$FIREBASE_IOS_API_KEY" ] && DART_DEFINES+=("--dart-define=FIREBASE_IOS_API_KEY=$FIREBASE_IOS_API_KEY")
+              [ -n "$FIREBASE_IOS_APP_ID" ] && DART_DEFINES+=("--dart-define=FIREBASE_IOS_APP_ID=$FIREBASE_IOS_APP_ID")
+              [ -n "$FIREBASE_MESSAGING_SENDER_ID" ] && DART_DEFINES+=("--dart-define=FIREBASE_MESSAGING_SENDER_ID=$FIREBASE_MESSAGING_SENDER_ID")
+              [ -n "$FIREBASE_PROJECT_ID" ] && DART_DEFINES+=("--dart-define=FIREBASE_PROJECT_ID=$FIREBASE_PROJECT_ID")
+              [ -n "$SENTRY_DSN" ] && DART_DEFINES+=("--dart-define=SENTRY_DSN=$SENTRY_DSN")
+              [ -n "$SENTRY_ENVIRONMENT" ] && DART_DEFINES+=("--dart-define=SENTRY_ENVIRONMENT=$SENTRY_ENVIRONMENT")
+              mkdir -p build/symbols/ios
+              flutter build ios --release --config-only --no-codesign --obfuscate --split-debug-info=build/symbols/ios "${DART_DEFINES[@]}"
+            else
+              flutter build ios --release --config-only --no-codesign
+            fi
+            if [ -f ios/Podfile ]; then
+              cd ios
+              pod install --repo-update
+              cd ..
+            fi
+          ) > /tmp/flutter_prep.log 2>&1 || {
+            echo "Flutter/CocoaPods prep failed (last 15 sanitized lines):" >&2
+            tail -n 15 /tmp/flutter_prep.log | sed -E 's|/Users/[^ ]*/private-src|<private-src>|g' >&2 || true
+            exit 1
+          }
+          echo "Flutter iOS config and CocoaPods ready."
+
+      - name: 8. Ensure Apple Bundle ID & capabilities
+        if: steps.meta.outputs.dry_run != 'true'
+        env:
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
+          BUNDLE_ID: ${{ steps.meta.outputs.bundle_id }}
+          APP_NAME: ${{ steps.meta.outputs.app_name }}
+          CAPABILITIES: ${{ steps.meta.outputs.capabilities }}
+        run: |
+          pip3 install --break-system-packages --quiet pyjwt cryptography requests
+          python3 - << 'EOF'
+          import os, time, jwt, requests
+
+          key_id = os.environ["APP_STORE_KEY_ID"].strip()
+          issuer_id = os.environ["APP_STORE_ISSUER_ID"].strip()
+          private_key = os.environ["APP_STORE_PRIVATE_KEY"].strip()
+          bundle_id = os.environ["BUNDLE_ID"].strip()
+          app_name = os.environ["APP_NAME"].strip()
+          caps_raw = [c.strip() for c in os.environ.get("CAPABILITIES", "").split(",") if c.strip()]
+
+          now = int(time.time())
+          token = jwt.encode(
+              {"iss": issuer_id, "iat": now - 30, "exp": now + 900, "aud": "appstoreconnect-v1"},
+              private_key,
+              algorithm="ES256",
+              headers={"kid": key_id, "typ": "JWT"},
+          )
+          headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+          BASE = "https://api.appstoreconnect.apple.com/v1"
+
+          r = requests.get(f"{BASE}/bundleIds?filter[identifier]={bundle_id}", headers=headers, timeout=30)
+          print("Bundle ID lookup status:", r.status_code)
+          data = r.json().get("data", []) if r.status_code == 200 else []
+          bundle_resource_id = data[0]["id"] if data else None
+          if not bundle_resource_id:
+              cr = requests.post(
+                  f"{BASE}/bundleIds",
+                  headers=headers,
+                  timeout=30,
+                  json={
+                      "data": {
+                          "type": "bundleIds",
+                          "attributes": {"identifier": bundle_id, "name": app_name, "platform": "IOS"},
+                      }
+                  },
+              )
+              print("Bundle ID register status:", cr.status_code)
+              if cr.status_code in (200, 201):
+                  bundle_resource_id = cr.json().get("data", {}).get("id")
+
+          if bundle_resource_id and caps_raw:
+              caps_res = requests.get(
+                  f"{BASE}/bundleIds/{bundle_resource_id}/bundleIdCapabilities",
+                  headers=headers,
+                  timeout=30,
+              )
+              existing_caps = {
+                  c.get("attributes", {}).get("capabilityType")
+                  for c in (caps_res.json().get("data", []) if caps_res.status_code == 200 else [])
+              }
+              print("Existing capabilities:", sorted(existing_caps))
+              for cap in caps_raw:
+                  if cap in existing_caps:
+                      continue
+                  attrs = {"capabilityType": cap}
+                  if cap == "APPLE_ID_AUTH":
+                      attrs["settings"] = [
+                          {
+                              "key": "APPLE_ID_AUTH_APP_CONSENT",
+                              "options": [{"key": "PRIMARY_APP_CONSENT", "enabled": True}],
+                          }
+                      ]
+                  rc = requests.post(
+                      f"{BASE}/bundleIdCapabilities",
+                      headers=headers,
+                      timeout=30,
+                      json={
+                          "data": {
+                              "type": "bundleIdCapabilities",
+                              "attributes": attrs,
+                              "relationships": {
+                                  "bundleId": {"data": {"type": "bundleIds", "id": bundle_resource_id}}
+                              },
+                          }
+                      },
+                  )
+                  print(f"{cap} status:", rc.status_code)
+                  if rc.status_code not in (200, 201, 409):
+                      raise SystemExit(1)
+          EOF
+
+      - name: 9. Build, sign & upload to TestFlight quietly
+        if: steps.meta.outputs.dry_run != 'true'
+        env:
+          APP_DIR: ${{ steps.meta.outputs.app_dir }}
+          APP_STORE_KEY_ID: ${{ secrets.APP_STORE_KEY_ID }}
+          APP_STORE_ISSUER_ID: ${{ secrets.APP_STORE_ISSUER_ID }}
+          APP_STORE_PRIVATE_KEY: ${{ secrets.APP_STORE_PRIVATE_KEY }}
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.BUILD_CERTIFICATE_BASE64 }}
+          P12_PASSWORD: ${{ secrets.P12_PASSWORD }}
+          FLUTTER_ROOT: ${{ env.FLUTTER_ROOT }}
+        run: |
+          set +e
+          APP_PATH="private-src"
+          if [ "$APP_DIR" != "." ]; then
+            APP_PATH="private-src/$APP_DIR"
+          fi
+          (
+            cd "$APP_PATH/ios"
+            bundle install --quiet
+            bundle exec fastlane beta
+          ) > /tmp/fastlane_beta.log 2>&1
+          STATUS=$?
+          sed -E 's|/Users/[^ ]*/private-src|<private-src>|g' /tmp/fastlane_beta.log \
+            | grep -E 'Successfully|Uploaded|Distributing|finished processing|Error|ITMS-|Provisioning profile|fastlane finished' \
+            | tail -n 30 || true
+          exit $STATUS
+
+      - name: 10. Wipe private workspace & logs
+        if: always()
+        run: |
+          rm -rf private-src /tmp/rust_build.log /tmp/flutter_prep.log /tmp/fastlane_beta.log ~/Library/Logs/gym || true
