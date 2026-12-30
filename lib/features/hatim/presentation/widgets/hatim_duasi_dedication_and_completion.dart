@@ -1,15 +1,19 @@
 import 'package:flutter/material.dart';
+import '../../../../core/providers/tv_mode_provider.dart';
+import '../../../../core/services/organic_recommend_milestone_service.dart';
 
 class HatimDuasiCompletionBanner extends StatelessWidget {
   final String hatimTitle;
   final bool isMukabele;
   final bool isCompletionCelebration;
+  final OrganicRecommendMilestoneService recommendService;
 
   const HatimDuasiCompletionBanner({
     super.key,
     required this.hatimTitle,
     required this.isMukabele,
     required this.isCompletionCelebration,
+    this.recommendService = const OrganicRecommendMilestoneService(),
   });
 
   @override
@@ -33,77 +37,104 @@ class HatimDuasiCompletionBanner extends StatelessWidget {
           ),
         ],
       ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFFD97706).withValues(alpha: 0.4),
-                  blurRadius: 12,
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Text(
-              isMukabele ? '👑' : '🏆',
-              style: const TextStyle(fontSize: 26),
-            ),
-          ),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
+          Row(
+            children: [
+              Container(
+                width: 52,
+                height: 52,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFF59E0B), Color(0xFFD97706)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFD4AF37).withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    isCompletionCelebration
-                        ? '🎉 Elhamdülillah • Hatim Tamamlandı!'
-                        : '✅ Tamamlanan Hatm-i Şerif (604 Sayfa)',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFFFE082),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFFD97706).withValues(alpha: 0.4),
+                      blurRadius: 12,
                     ),
-                  ),
+                  ],
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  hatimTitle,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
+                alignment: Alignment.center,
+                child: Text(
+                  isMukabele ? '👑' : '🏆',
+                  style: const TextStyle(fontSize: 26),
                 ),
-                const SizedBox(height: 2),
-                const Text(
-                  'Hatminizin kabulü ve sevabının bağışlanması için matbû hatim duasını okuyabilirsiniz.',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: Color(0xFFD4EBE4),
-                    height: 1.3,
-                  ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        isCompletionCelebration
+                            ? '🎉 Elhamdülillah • Hatim Tamamlandı!'
+                            : '✅ Tamamlanan Hatm-i Şerif (604 Sayfa)',
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFFFE082),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      hatimTitle,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'Hatminizin kabulü ve sevabının bağışlanması için matbû hatim duasını okuyabilirsiniz.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFFD4EBE4),
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+          if (isCompletionCelebration &&
+              !TvModeService.isHardwareTv &&
+              !TvModeService.isTvModeActive) ...[
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                key: const Key('hatim_optional_recommend_btn'),
+                onPressed: () => recommendService.launchRecommendShare(
+                  isTurkish: Localizations.maybeLocaleOf(context)?.languageCode != 'en',
+                  context: context,
+                ),
+                icon: const Icon(Icons.share_rounded, size: 15, color: Color(0xFFFFE082)),
+                label: Text(
+                  Localizations.maybeLocaleOf(context)?.languageCode == 'en'
+                      ? 'Recommend to Loved Ones'
+                      : 'Sevdiklerine Tavsiye Et',
+                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFFFFE082)),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

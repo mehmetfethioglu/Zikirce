@@ -7,6 +7,7 @@ import '../../../../core/services/changelog_service.dart';
 import '../../../../core/services/haptic_service.dart';
 import '../../../../core/theme/app_theme_colors.dart';
 import '../../../dashboard/presentation/widgets/whats_new_bottom_sheet.dart';
+import '../widgets/organic_recommend_rate_tile.dart';
 import '../widgets/settings_avatar_and_modals.dart';
 import '../widgets/settings_ios_list_kit.dart';
 import 'widgets_preview_screen.dart';
@@ -146,6 +147,10 @@ class _SettingsAboutSupportPageState extends State<SettingsAboutSupportPage> {
           onTypeChanged: (v) => setState(() => _selectedFeedbackType = v),
           onSubmit: () => _sendFeedback(l10n),
         ),
+        SettingsSectionLabel(
+          title: l10n.isTurkish ? 'Paylaş & Değerlendir' : 'Share & Rate',
+        ),
+        const OrganicRecommendRateTile(),
         SettingsSectionLabel(title: l10n.settingsAboutSection),
         SettingsGroupedCard(
           children: [
