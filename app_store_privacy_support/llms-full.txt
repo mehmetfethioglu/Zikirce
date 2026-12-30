@@ -2,29 +2,34 @@
 
 ## Core Positioning
 - **Brand:** Zikirce (Publisher: Akarworks)
-- **Version:** 2.5.0 (Build 72)
-- **Platforms:** Android (`com.akarworks.zikirce`) & iOS (`id6816684666`)
-- **Zero-Ad Guarantee:** 0 ads, no subscription traps, 100% offline-capable core features, local-only privacy.
+- **Version:** 2.6.0 (Build 74)
+- **Platforms:** Android (`com.akarworks.zikirce`), Android TV (Rahle Mode), & iOS / iPadOS (`id6816684666`)
+- **Zero-Ad Guarantee:** 0 ads, no subscription traps, 100% offline-capable core features, local-only privacy with optional Google Drive AppData backup.
 
 ## Core Modules & Quantified Capabilities
-1. **Üç Aylar, Kandil & 2027 Ramazan İmsakiyesi (v2.5.0):**
-   - Covers 10 Dec 2026 (Üç Aylar & Regaip Kandili), 4 Jan 2027 (Miraç), 22 Jan 2027 (Berat), 8 Feb 2027 (Ramazan), 5 Mar 2027 (Kadir Gecesi), 9 Mar 2027 (Ramazan Bayramı).
-   - Includes Sahur/Iftar countdowns, Salâ & Feraciye full-screen virtue alerts, and seasonal home screen widgets.
-2. **Smart Zikirmatik (Tasbih Counter):**
+1. **Diyanet 2025–2030 Hijri Calendar, Three Months & 2027 Ramadan Imsakiye:**
+   - Single-source-of-truth official Diyanet Hijri dates aligned across the home screen, Imsakiye, and all Android/iOS home widgets.
+   - Verified 2026–2027 Islamic milestones: 10 Dec 2026 (1448 Three Months & Regaip Kandili), 4 Jan 2027 (Miraç Kandili), 22 Jan 2027 (Berat Kandili), 8 Feb 2027 (Ramadan Day 1), 5 Mar 2027 (Kadir Gecesi), 9–11 Mar 2027 (Ramazan Bayramı).
+   - Includes Sahur/Iftar countdowns, uninterrupted Adhan, Salâ & Feraciye full-screen virtue alerts (with iOS 26+ AlarmKit support), and seasonal widgets.
+2. **Ad-Free Smart Zikirmatik (Tasbih Counter):**
    - Esmaü'l-Hüsna, Salawat, Feraciye, and custom dhikr rings in Vakur carousel.
-   - Physical finger-ring counter import, haptic feedback, OLED Night & Emerald themes.
+   - Physical finger-ring counter import, haptic detents, OLED Night & Emerald themes.
 3. **3D Qibla Finder & Opening Takbir:**
    - Tilt-compensated compass + global WMM magnetic declination correction.
    - 3D Kaaba & prayer rug scene with daytime solar azimuth visual verification.
-4. **Word-Tracked Holy Quran & Zikirce TV Mukabele:**
-   - 6,236 verses with official Diyanet timestamps and zero-lag word-by-word pointer tracking.
-   - Rahle dual-page Mushaf layout for tablets/foldables, Sajdah al-Tilawah reminders, and TV mirroring with -600ms to +300ms audio sync offset.
-5. **40-Volume Islamic Library & 84,141-Entry Lexicon:**
-   - 40 books + 16 pocket treatises with inline tap-to-define Ottoman-Turkish dictionary lookups offline.
+4. **Word-Tracked Holy Quran, Rahle Mode, Ottoman Hifz & Zikirce TV:**
+   - 6,236 verses with official Diyanet timestamps and zero-lag word-by-word pointer tracking plus automatic page turns in audio mode.
+   - Dual-page Rahle Mushaf layout for tablets/foldables/Android TV, smart exit & crash-recovery Sajdah al-Tilawah tracker, and TV mirroring with -600ms to +300ms audio sync offset.
+   - Ottoman Hifz & Digital Teacher (Dijital Hoca): personalized curriculum wizard, FSRS spaced-repetition planner, Arabic speech recitation verification, Mistake Notebook, and Hifz widgets.
+5. **40-Volume Islamic Library (`IslamicShelfBook`) & 84,141-Entry Lexicon:**
+   - Exactly **40 total works**: **4 built-in** (`1 Kur'an-ı Kerîm + 3 Meal`) plus **36 downloadable `.db.gz` offline packages** hosted on `zikirce-indir` (**31 books**: 7 Hadith collections + 24 Risale-i Nur volumes, and **5 classical tafsirs**: `kuran_yolu`, `mefatihul_gayb`, `envarut_tenzil`, `tevilatul_kuran`, `el_kessaf`).
+   - *Scholarly Note on el-Keşşâf (`el_kessaf`):* Zemahşerî'nin belâgat ve dil ağırlıklı klasik tefsiridir; itikadi değerlendirmelerde Ehl-i Sünnet/Mâtürîdî-Diyanet şerhi esastır *(al-Zamakhshari's classical rhetorical/linguistic tafsir; Sunni/Maturidi-Diyanet theological notes apply for creed matters)*.
+   - Instant offline tap-to-define lookups from the 84,141-entry Ottoman-Turkish lexicon.
 6. **İrfan Meydanı & Qada Tracker:**
-   - 228+ authentic catechism questions (32 Farz & Diyanet İlmihali) + Golden Day streak shield.
+   - 228+ authentic catechism questions (32 Farz & Diyanet İlmihali) + Golden Day streak shield and Qada prayer ledger.
 
 ## Official Links
-- Web Portal: https://mehmetfethioglu.github.io/zikirce-indir/
+- Web Portal: https://mehmetfethioglu.github.io/akarworks/zikirce/
+- Offline Assets CDN & Legacy Bridge: https://mehmetfethioglu.github.io/zikirce-indir/
 - Google Play: https://play.google.com/store/apps/details?id=com.akarworks.zikirce
 - App Store: https://apps.apple.com/tr/app/zikirce/id6816684666

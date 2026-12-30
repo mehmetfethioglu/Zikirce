@@ -4,11 +4,13 @@
     {
       "@type": "SoftwareApplication",
       "name": "Zikirce",
-      "alternateName": "Zikirce: Zikir, Namaz, Kur'an",
+      "alternateName": "Zikirce: Namaz, Zikir, Kur'an",
       "applicationCategory": "LifestyleApplication",
-      "operatingSystem": "Android, iOS",
-      "softwareVersion": "2.5.0",
-      "url": "https://mehmetfethioglu.github.io/zikirce-indir/",
+      "operatingSystem": "Android, iOS, iPadOS, Android TV",
+      "softwareVersion": "2.6.0",
+      "inLanguage": ["tr-TR", "en-US"],
+      "description": "Zikirce; %100 reklamsız ve çevrimdışı çalışan Diyanet uyumlu ezan ve namaz vakitleri, 2027 Ramazan imsakiyesi, akıllı zikirmatik, 3B kıble bulucu, kelime takipli ve sesli Kur'an-ı Kerim, Android TV Rahle modu, Osmanlı Hafızlık (FSRS) ve 40 eserlik Külliyat (4 yerleşik Kur'an/Meal + 31 indirilebilir kitap + 5 klasik tefsir) sunan ibadet uygulamasıdır.",
+      "url": "https://mehmetfethioglu.github.io/akarworks/zikirce/",
       "downloadUrl": [
         "https://play.google.com/store/apps/details?id=com.akarworks.zikirce",
         "https://apps.apple.com/tr/app/zikirce/id6816684666"
@@ -20,7 +22,8 @@
       },
       "publisher": {
         "@type": "Organization",
-        "name": "Akarworks"
+        "name": "Akarworks",
+        "url": "https://mehmetfethioglu.github.io/akarworks/"
       }
     },
     {
@@ -31,7 +34,7 @@
           "name": "Zikirce gerçekten reklamsız mı?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Evet. Zikirce ibadet sırasında reklam göstermez ve abonelik tuzağı içermez."
+            "text": "Evet. Zikirce ibadet sırasında tam ekran, sesli veya uygunsuz hiçbir reklam göstermez ve abonelik tuzağı içermez."
           }
         },
         {
@@ -39,7 +42,15 @@
           "name": "Zikirce çevrimdışı çalışır mı?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Evet. Zikirmatik, namaz vakitleri, 3B kıble bulucu, Mushaf, 40 eserlik Külliyat ve 84.141 maddelik Büyük Lügat tamamen çevrimdışı çalışır."
+            "text": "Evet. Zikirmatik, Diyanet uyumlu namaz vakitleri, 2027 Ramazan imsakiyesi, 3B kıble bulucu, 6.236 ayetlik Kur'an Mushafı, 40 eserlik Külliyat (4 yerleşik Kur'an/Meal, 31 hadis/risale kitabı ve 5 klasik tefsir) ile 84.141 maddelik Büyük Lügat tamamen çevrimdışı çalışır."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Zikirce Android TV ve tabletlerde Rahle Modu destekliyor mu?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Evet. Zikirce tablet ve katlanabilir cihazlarda çift sayfa Rahle Mushaf görünümü, Android TV ve AirPlay cihazlarda ise ses-ok senkronizasyonlu Zikirce TV Mukabele modu sunar."
           }
         }
       ]

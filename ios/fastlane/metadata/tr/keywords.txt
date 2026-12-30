@@ -1,1 +1,1 @@
-ezan,vakit,imsakiye,ramazan,kandil,tesbih,mukabele,hatim,esma,dua,kabe,kulliyat,risale,ilmihal
+vakit,imsakiye,ramazan,kandil,zikirmatik,mukabele,hatim,esma,dua,kabe,kulliyat,hifz,iftar,sahur,kaza

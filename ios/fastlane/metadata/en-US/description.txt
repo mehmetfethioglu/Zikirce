@@ -1,24 +1,22 @@
-Zikirce is a 100% ad-free, offline-first daily worship companion combining a tactile tasbih dhikr counter, accurate five-daily prayer times, Three Months and Ramadan imsakiye, a 3D Qibla finder, word-tracked Holy Quran recitation, and a 40-volume Islamic library.
+Zikirce is a 100% ad-free, offline-first daily worship companion combining accurate Adhan and five-daily prayer times, 2027 Three Months and Ramadan imsakiye, a tactile tasbih counter, a 3D Qibla finder, word-tracked audio Quran, Ottoman Hifz (FSRS), and a 40-volume Islamic library.
 
-• Three Months, Ramadan Imsakiye & iOS Home Widgets
-Track Recep, Sha'ban, and Ramadan milestones with Raghaib, Mi'raj, Bara'at, and Laylat al-Qadr reminders, Suhoor/Iftar countdowns, Sala & Feraciye alerts, and seasonal iOS home screen widgets.
+• Zero Ads, Zero Subscription Traps, Privacy-First
+Never get interrupted by pop-up, audio, or inappropriate ads during worship. Zikirce works completely offline and keeps all worship data on your device, with optional encrypted Google Drive AppData backup.
+
+• Three Months, Kandil Nights & 2027 Ramadan Imsakiye
+Unified on the official Diyanet 2025–2030 Hijri calendar: follow Mi'raj (Jan 4, 2027), Bara'at (Jan 22, 2027), Ramadan Day 1 (Feb 8, 2027), Laylat al-Qadr (Mar 5, 2027), and Eid al-Fitr (Mar 9, 2027) with Suhoor/Iftar countdowns, Sala & Feraciye alerts, and seasonal iOS home widgets.
 
 • iOS 26+ AlarmKit & Lock-Screen Audio Continuation
 Full native AlarmKit support on iOS 26+ for uninterrupted Adhan, Sala, and Feraciye alerts, plus lock-screen audio continuation on earlier iOS versions.
 
-• Ad-Free Smart Tasbih Counter & Asma ul-Husna
-Never get interrupted by pop-up or inappropriate ads during worship. Browse Asma ul-Husna, Salawat, daily tasbihat, and custom dhikr rings in the Vakur carousel, import counts from a physical finger ring counter, and practice with gentle haptics across OLED Night and Emerald themes.
+• Smart Tasbih Counter & Physical Ring Import
+Browse Asma ul-Husna, Salawat, Feraciye, and custom dhikr rings in the Vakur carousel, import counts from a physical finger ring counter, and practice with gentle haptics across OLED Night and Emerald themes.
 
 • 3D Qibla Finder & Opening Takbir Experience
 Locate the exact direction of the Kaaba with tilt-compensated compass fusion, global WMM magnetic declination correction, and daytime solar azimuth verification.
 
-• Word-Tracked Holy Quran, Rahle Mushaf & AirPlay TV Mukabele
-Follow smooth right-to-left Arabic word tracking across all 6,236 verses, read in dual-page Rahle Mushaf layout on iPad, and mirror to Apple TV / AirPlay / HDMI with adjustable audio-pointer sync offset.
+• Word-Tracked Audio Quran, iPad Rahle Mushaf & AirPlay TV Mukabele
+Follow zero-lag Arabic word tracking across all 6,236 verses with automatic page turns during audio playback. Read in dual-page Rahle Mushaf layout on iPad, cast to Apple TV / AirPlay / HDMI with adjustable audio sync offset (-600ms to +300ms), manage Sajdah al-Tilawah accurately, and memorize with Ottoman Hifz (FSRS planner, Digital Hoca speech check, Mistake Notebook).
 
-• 40-Volume Islamic Library & 84,141-Entry Lexicon
-Explore 40 books and 16 pocket treatises with instant offline tap-to-define Ottoman-Turkish dictionary lookups.
-
-• Arena of Wisdom, Qada Tracker & Golden Day Streak Shield
-Practice 228+ authentic catechism questions with spaced repetition and track daily prayers effortlessly.
-
-Zikirce works completely offline, displays zero ads, has no subscription traps, and keeps all worship data private on your device.
+• 40-Volume Islamic Library (4 Built-In + 31 Books + 5 Tafsirs) & 84,141-Entry Lexicon
+Explore 40 works offline—4 built-in (1 Quran + 3 translations) plus 36 downloadable packages (7 Hadith + 24 Risale books and 5 classical tafsirs, including al-Kashshaf with Sunni/Maturidi-Diyanet theological notes alongside al-Zamakhshari's linguistic commentary)—with instant tap-to-define Ottoman-Turkish dictionary lookups, 228+ authentic catechism questions, Qada tracker, and Golden Day streak shield.

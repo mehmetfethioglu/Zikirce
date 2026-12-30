@@ -1,24 +1,22 @@
-Zikirce is a 100% ad-free, offline-first daily worship companion combining a tactile tasbih dhikr counter, accurate five-daily prayer times, Three Months and Ramadan imsakiye, a 3D Qibla finder, word-tracked Holy Quran recitation, and a 40-volume Islamic library.
+Zikirce is a 100% ad-free, offline-first Islamic worship companion uniting accurate Adhan and five-daily prayer times, 2027 Three Months and Ramadan imsakiye, a tactile tasbih dhikr counter, a 3D Qibla finder, word-tracked audio Quran with Android TV Rahle mode, Ottoman Hifz (FSRS), and a 40-volume Islamic library.
 
-• Three Months, Ramadan Imsakiye & Seasonal Widgets
-Track Recep, Sha'ban, and Ramadan milestones with Raghaib, Mi'raj, Bara'at, and Laylat al-Qadr reminders, Suhoor/Iftar countdowns, Sala & Feraciye alerts, and seasonal home screen widgets.
+• Zero Ads, Zero Subscriptions, Privacy-First
+Never get interrupted by full-screen, audio, or inappropriate ads during prayer or dhikr. Zikirce works 100% offline with local storage and optional encrypted Google Drive AppData backup—no paywalls and no tracking.
 
-• Ad-Free Smart Tasbih Counter & Asma ul-Husna
-Never get interrupted by pop-up or inappropriate ads during worship. Browse Asma ul-Husna, Salawat, daily tasbihat, and custom dhikr rings in the Vakur carousel. Import counts from a physical finger ring counter and practice with gentle haptic detents across OLED Night and Emerald themes.
+• Three Months, Kandil Nights & 2027 Ramadan Imsakiye
+Unified on the official Diyanet 2025–2030 Hijri calendar: follow Mi'raj (Jan 4, 2027), Bara'at (Jan 22, 2027), Ramadan Day 1 (Feb 8, 2027), Laylat al-Qadr (Mar 5, 2027), and Eid al-Fitr (Mar 9, 2027) with city-based Suhoor/Iftar countdowns, Sala & Feraciye alerts, and seasonal home widgets.
 
-• Five Daily Prayer Times, Adhan Alerts & Qada Tracker
-Follow accurate city-based prayer timetables offline, receive timely Adhan and Sala notifications, and maintain your missed prayers ledger effortlessly.
+• Offline Prayer Times, Adhan Alerts & Qada Ledger
+Check accurate city-based prayer schedules completely offline, receive reliable Adhan and Sala alerts, and manage your missed prayers (Qada) log effortlessly.
+
+• Smart Tasbih Counter & Physical Ring Import
+Browse Asma ul-Husna, Salawat, Feraciye, and custom dhikr rings in the Vakur carousel. Import counts from physical finger counters and enjoy tactile haptics across OLED Night and Emerald themes.
 
 • 3D Qibla Finder & Opening Takbir Experience
-Locate the exact direction of the Kaaba with tilt-compensated compass fusion and global WMM magnetic declination correction. Hold your phone flat toward the Kaaba to see the 3D prayer mat align, with daytime solar azimuth verification for added confidence.
+Locate the Kaaba accurately with tilt-compensated compass fusion, global WMM magnetic declination correction, 3D prayer mat alignment, and daytime solar azimuth verification.
 
-• Word-Tracked Holy Quran, Rahle Mushaf & Zikirce TV Mukabele
-Follow smooth right-to-left Arabic word tracking synchronized across all 6,236 verses, read in dual-page Rahle Mushaf view, complete daily Mukabele Khatm portions, and cast to your TV with adjustable audio-pointer sync offset and Sajdah al-Tilawah reminders.
+• Word-Tracked Audio Quran, Android TV Rahle Mode & Ottoman Hifz
+Follow zero-lag right-to-left word tracking across all 6,236 verses with automatic page turns during recitation. Read in dual-page Rahle Mushaf spread on tablets and Android TV, cast family Mukabele with -600ms to +300ms audio sync offset, manage Sajdah al-Tilawah reminders accurately, and memorize with the Ottoman Hifz curriculum wizard, FSRS spaced planner, Arabic speech checker (Digital Hoca), and Mistake Notebook.
 
-• 40-Volume Islamic Library & 84,141-Entry Lexicon
-Explore a rich 40-volume collection and 16 pocket treatises with instant offline tap-to-define lookups from an 84,141-entry Ottoman-Turkish lexicon.
-
-• Arena of Wisdom & Golden Day Streak Shield
-Strengthen your Islamic knowledge with 228+ authentic catechism questions and stay consistent with daily Golden Day habit rings.
-
-Zikirce works completely offline, displays zero ads, has no subscription traps, and keeps all worship data private on your device.
+• 40-Volume Islamic Library (4 Built-In + 31 Books + 5 Tafsirs) & 84,141-Entry Lexicon
+Explore 40 works offline—4 built-in (1 Quran + 3 translations) plus 36 downloadable packages (7 Hadith + 24 Risale books and 5 classical tafsirs, including al-Kashshaf with Sunni/Maturidi-Diyanet theological notes alongside al-Zamakhshari's linguistic commentary)—with tap-to-define Ottoman-Turkish dictionary lookups, 228+ verified questions in Arena of Wisdom, and Golden Day streak protection.

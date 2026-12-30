@@ -1,24 +1,22 @@
-Zikirce; reklamsız ve çevrimdışı çalışan akıllı zikirmatik, Diyanet uyumlu ezan ve namaz vakitleri, Üç Aylar ve Ramazan imsakiyesi, 3B kıble bulucu, kelime takipli Kur'ân-ı Kerîm ve 40 eserlik Külliyat sunan sade günlük ibadet asistanıdır.
+Zikirce; %100 reklamsız ve çevrimdışı çalışan Diyanet uyumlu ezan ve namaz vakitleri, 2027 Üç Aylar ve Ramazan imsakiyesi, akıllı zikirmatik, 3B kıble bulucu, kelime takipli ve sesli Kur'ân-ı Kerîm, Osmanlı Hafızlık (FSRS) ve 40 eserlik Külliyat sunan sade günlük ibadet asistanıdır.
 
-• Üç Aylar, Ramazan İmsakiyesi & Sezonluk Widget'lar
-Recep, Şaban ve Ramazan takvimi ile Regaip, Miraç, Berat ve Kadir Gecesi hatırlatıcılarını takip edin. Ramazan imsakiyesi, sahur ve iftar geri sayımı, Salâ & Feraciye fazilet ekranı ve iOS ana ekran widget'ları ile mübarek günleri kaçırmayın.
+• %100 Reklamsız, Abonelik Tuzağı Yok
+Namaz vakitlerine bakarken, ezan dinlerken veya zikir çekerken tam ekran, sesli veya uygunsuz reklam görmezsiniz. Tüm ibadet verileriniz cihazınızda güvenle saklanır; dilerseniz Google Drive özel uygulama klasörüne şifreli yedekleyebilirsiniz.
+
+• Üç Aylar, Kandiller & 2027 Ramazan İmsakiyesi (Diyanet 2025–2030 Hicrî SSOT)
+4 Ocak Miraç, 22 Ocak Berat, 8 Şubat Ramazan başlangıcı, 5 Mart Kadir Gecesi ve 9 Mart Ramazan Bayramı tarihleriyle hizalı imsakiye, sahur ve iftar geri sayımı, Salâ & Feraciye fazilet ekranı ve iOS ana ekran widget'ları ile mübarek vakitleri kaçırmayın.
 
 • iOS 26+ AlarmKit & Kesintisiz Ezan / Salâ Uyarıları
-iOS 26 ve üzeri cihazlarda AlarmKit ile kesintisiz Ezan, Salâ ve Feraciye alarm desteği; önceki iOS sürümlerinde doğal cümle durağında bitip kilit ekranından dokunarak kaldığı yerden devam eden bildirim deneyimi sunar.
+iOS 26 ve üzeri cihazlarda AlarmKit ile kesintisiz Ezan, Salâ ve Feraciye alarm desteği; önceki iOS sürümlerinde kilit ekranından dokunarak kaldığı yerden devam eden bildirim deneyimi sunar.
 
-• Reklamsız Akıllı Zikirmatik & Esmâü'l-Hüsnâ
-İbadet sırasında asla tam ekran veya uygunsuz reklam görmezsiniz. Vakur kart karuseliyle Esmâü'l-Hüsnâ, salavat-ı şerifeler, Feraciye duası ve tesbihat seçin; dokunsal titreşim, yüzük sayacı aktarımı, OLED gece ve Zümrüt temalarıyla huzurlu bir zikir ritmi oluşturun.
+• Akıllı Zikirmatik & Fiziksel Yüzük Sayacı Aktarımı
+Vakur kart karuseliyle Esmâü'l-Hüsnâ, salavat-ı şerifeler, Feraciye duası ve özel zikir halkaları seçin; fiziksel yüzük sayacı aktarımı, dokunsal titreşim, OLED gece ve Zümrüt temalarıyla huzurlu bir zikir ritmi oluşturun.
 
 • 3B Kıble Bulucu & İftitah Tekbiri Deneyimi
-Eğim düzeltmeli pusula ve küresel WMM manyetik sapma düzeltmesiyle gerçek Kâbe yönünü bulun. Telefonu düz tutup Kâbe'ye yöneldiğinizde 3B seccade hizalanır; gündüz güneş açısıyla yönünüzü görsel olarak teyit edebilirsiniz.
+Eğim düzeltmeli pusula ve küresel WMM manyetik sapma düzeltmesiyle gerçek Kâbe yönünü bulun. Telefonu düz tuttuğunuzda 3B seccade hizalanır; gündüz güneş açısıyla yönünüzü görsel olarak teyit edebilirsiniz.
 
-• Kelime Takipli Kur'ân-ı Kerîm, Rahle Mushaf & AirPlay Zikirce TV
-Resmî Diyanet zaman damgalarıyla 6.236 âyette sıfır gecikmeli ses-kelime senkronizasyonunu deneyimleyin. iPad'de Rahle çift sayfa Mushaf görünümünü kullanın; AirPlay, Apple TV veya HDMI ile televizyonda gecikme telafili mukabele izleyin.
+• Kelime Takipli Sesli Kur'ân, iPad Rahle Mushaf & AirPlay Zikirce TV
+6.236 âyette sıfır gecikmeli ses-kelime senkronizasyonu ve dinlerken otomatik sayfa geçişi sunar. iPad'de Rahle çift sayfa Mushaf görünümünü kullanın; AirPlay / Apple TV / HDMI ile televizyonda -600 ms ile +300 ms gecikme telafili mukabele izleyin. Osmanlı Hafızlık, FSRS ezber planlayıcısı, Arapça sesli dinletme (Dijital Hoca), Hata Defteri ve akıllı Tilâvet Secdesi takibiyle ezberinizi güçlendirin.
 
-• 40 Eserlik Külliyat & 84.141 Maddelik Büyük Lügat
-40 eser ve 16 Cep Risalesi'nde Osmanlıca kelimelere dokunduğunuzda 84.141 maddelik Risale-i Nur Büyük Lügati'nden anlamı çevrimdışı olarak anında açılır.
-
-• İrfan Meydanı, Kaza Takibi & Altın Gün Seri Kalkanı
-228+ sahih soru ile 32 Farz ve İlmihal bilginizi pekiştirin, kaza namazı çetelenizi ve günlük hedeflerinizi takip edin.
-
-Zikirce tamamen çevrimdışı çalışır, reklam göstermez, abonelik tuzağı içermez ve tüm ibadet verilerinizi cihazınızda güvenle saklar.
+• 40 Eserlik Külliyat (4 Yerleşik + 31 Kitap + 5 Tefsir) & 84.141 Maddelik Büyük Lügat
+40 eserlik kütüphanede (4 yerleşik Kur'ân ve meal; 7 hadis + 24 Risale kitabı ve 5 klasik tefsir — el-Keşşâf tefsirinde Zemahşerî'nin belâgat yaklaşımı için Ehl-i Sünnet/Mâtürîdî-Diyanet şerhi esastır) Osmanlıca kelimelere dokunduğunuzda 84.141 maddelik Büyük Lügat anlamı çevrimdışı açılır. İrfan Meydanı'ndaki 228+ soru, Kaza Takibi ve Altın Gün Seri Kalkanı ile istikamet kazanın.
